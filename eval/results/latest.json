@@ -1,0 +1,1868 @@
+{
+  "generatedAt": "2026-12-06T03:12:16.499Z",
+  "dataset": {
+    "files": [
+      "eval/datasets/adversarial-probe.jsonl",
+      "eval/datasets/seed-synthetic.jsonl"
+    ],
+    "records": 139,
+    "labeled": 139,
+    "unlabeled": 0,
+    "bySource": {
+      "synthetic-adversarial": 64,
+      "synthetic-seed": 75
+    }
+  },
+  "metrics": {
+    "labeled": 139,
+    "bots": 37,
+    "humans": 102,
+    "rocAuc": 0.9534976152623211,
+    "thresholds": [
+      {
+        "threshold": "likely-automated",
+        "description": "suspicionLevel = high (trust < 40, red \"Likely automated\" badge)",
+        "overall": {
+          "tp": 26,
+          "fp": 0,
+          "fn": 11,
+          "tn": 102,
+          "n": 139,
+          "precision": 1,
+          "recall": 0.7027027027027027,
+          "f1": 0.8253968253968255,
+          "humanFpr": 0,
+          "accuracy": 0.920863309352518
+        },
+        "byPlatform": {
+          "reddit": {
+            "tp": 6,
+            "fp": 0,
+            "fn": 3,
+            "tn": 52,
+            "n": 61,
+            "precision": 1,
+            "recall": 0.6666666666666666,
+            "f1": 0.8,
+            "humanFpr": 0,
+            "accuracy": 0.9508196721311475
+          },
+          "steam": {
+            "tp": 4,
+            "fp": 0,
+            "fn": 1,
+            "tn": 5,
+            "n": 10,
+            "precision": 1,
+            "recall": 0.8,
+            "f1": 0.888888888888889,
+            "humanFpr": 0,
+            "accuracy": 0.9
+          },
+          "tiktok": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 1,
+            "tn": 3,
+            "n": 6,
+            "precision": 1,
+            "recall": 0.6666666666666666,
+            "f1": 0.8,
+            "humanFpr": 0,
+            "accuracy": 0.8333333333333334
+          },
+          "twitter": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 3,
+            "tn": 12,
+            "n": 16,
+            "precision": 1,
+            "recall": 0.25,
+            "f1": 0.4,
+            "humanFpr": 0,
+            "accuracy": 0.8125
+          },
+          "youtube": {
+            "tp": 13,
+            "fp": 0,
+            "fn": 3,
+            "tn": 30,
+            "n": 46,
+            "precision": 1,
+            "recall": 0.8125,
+            "f1": 0.896551724137931,
+            "humanFpr": 0,
+            "accuracy": 0.9347826086956522
+          }
+        },
+        "bySource": {
+          "synthetic-adversarial": {
+            "tp": 13,
+            "fp": 0,
+            "fn": 7,
+            "tn": 44,
+            "n": 64,
+            "precision": 1,
+            "recall": 0.65,
+            "f1": 0.787878787878788,
+            "humanFpr": 0,
+            "accuracy": 0.890625
+          },
+          "synthetic-seed": {
+            "tp": 13,
+            "fp": 0,
+            "fn": 4,
+            "tn": 58,
+            "n": 75,
+            "precision": 1,
+            "recall": 0.7647058823529411,
+            "f1": 0.8666666666666666,
+            "humanFpr": 0,
+            "accuracy": 0.9466666666666667
+          }
+        }
+      },
+      {
+        "threshold": "caution-or-worse",
+        "description": "suspicionLevel ≠ low (trust < 70, yellow or red badge)",
+        "overall": {
+          "tp": 33,
+          "fp": 0,
+          "fn": 4,
+          "tn": 102,
+          "n": 139,
+          "precision": 1,
+          "recall": 0.8918918918918919,
+          "f1": 0.9428571428571428,
+          "humanFpr": 0,
+          "accuracy": 0.9712230215827338
+        },
+        "byPlatform": {
+          "reddit": {
+            "tp": 8,
+            "fp": 0,
+            "fn": 1,
+            "tn": 52,
+            "n": 61,
+            "precision": 1,
+            "recall": 0.8888888888888888,
+            "f1": 0.9411764705882353,
+            "humanFpr": 0,
+            "accuracy": 0.9836065573770492
+          },
+          "steam": {
+            "tp": 5,
+            "fp": 0,
+            "fn": 0,
+            "tn": 5,
+            "n": 10,
+            "precision": 1,
+            "recall": 1,
+            "f1": 1,
+            "humanFpr": 0,
+            "accuracy": 1
+          },
+          "tiktok": {
+            "tp": 3,
+            "fp": 0,
+            "fn": 0,
+            "tn": 3,
+            "n": 6,
+            "precision": 1,
+            "recall": 1,
+            "f1": 1,
+            "humanFpr": 0,
+            "accuracy": 1
+          },
+          "twitter": {
+            "tp": 3,
+            "fp": 0,
+            "fn": 1,
+            "tn": 12,
+            "n": 16,
+            "precision": 1,
+            "recall": 0.75,
+            "f1": 0.8571428571428571,
+            "humanFpr": 0,
+            "accuracy": 0.9375
+          },
+          "youtube": {
+            "tp": 14,
+            "fp": 0,
+            "fn": 2,
+            "tn": 30,
+            "n": 46,
+            "precision": 1,
+            "recall": 0.875,
+            "f1": 0.9333333333333333,
+            "humanFpr": 0,
+            "accuracy": 0.9565217391304348
+          }
+        },
+        "bySource": {
+          "synthetic-adversarial": {
+            "tp": 19,
+            "fp": 0,
+            "fn": 1,
+            "tn": 44,
+            "n": 64,
+            "precision": 1,
+            "recall": 0.95,
+            "f1": 0.9743589743589743,
+            "humanFpr": 0,
+            "accuracy": 0.984375
+          },
+          "synthetic-seed": {
+            "tp": 14,
+            "fp": 0,
+            "fn": 3,
+            "tn": 58,
+            "n": 75,
+            "precision": 1,
+            "recall": 0.8235294117647058,
+            "f1": 0.9032258064516129,
+            "humanFpr": 0,
+            "accuracy": 0.96
+          }
+        }
+      }
+    ],
+    "flags": [
+      {
+        "flag": "Username ends with digits",
+        "fires": 15,
+        "onBots": 9,
+        "onHumans": 6,
+        "precision": 0.6,
+        "humanFireRate": 0.058823529411764705,
+        "botFireRate": 0.24324324324324326
+      },
+      {
+        "flag": "Excessive emojis",
+        "fires": 3,
+        "onBots": 0,
+        "onHumans": 3,
+        "precision": 0,
+        "humanFireRate": 0.029411764705882353,
+        "botFireRate": 0
+      },
+      {
+        "flag": "Spam phrase",
+        "fires": 11,
+        "onBots": 9,
+        "onHumans": 2,
+        "precision": 0.8181818181818182,
+        "humanFireRate": 0.0196078431372549,
+        "botFireRate": 0.24324324324324326
+      },
+      {
+        "flag": "All caps content",
+        "fires": 2,
+        "onBots": 0,
+        "onHumans": 2,
+        "precision": 0,
+        "humanFireRate": 0.0196078431372549,
+        "botFireRate": 0
+      },
+      {
+        "flag": "Repeated words",
+        "fires": 2,
+        "onBots": 1,
+        "onHumans": 1,
+        "precision": 0.5,
+        "humanFireRate": 0.00980392156862745,
+        "botFireRate": 0.02702702702702703
+      },
+      {
+        "flag": "Repetitive characters",
+        "fires": 2,
+        "onBots": 1,
+        "onHumans": 1,
+        "precision": 0.5,
+        "humanFireRate": 0.00980392156862745,
+        "botFireRate": 0.02702702702702703
+      },
+      {
+        "flag": "Very short comment",
+        "fires": 1,
+        "onBots": 0,
+        "onHumans": 1,
+        "precision": 0,
+        "humanFireRate": 0.00980392156862745,
+        "botFireRate": 0
+      },
+      {
+        "flag": "Contact handoff",
+        "fires": 13,
+        "onBots": 13,
+        "onHumans": 0,
+        "precision": 1,
+        "humanFireRate": 0,
+        "botFireRate": 0.35135135135135137
+      },
+      {
+        "flag": "Obfuscated spam text",
+        "fires": 8,
+        "onBots": 8,
+        "onHumans": 0,
+        "precision": 1,
+        "humanFireRate": 0,
+        "botFireRate": 0.21621621621621623
+      },
+      {
+        "flag": "Investment testimonial pattern",
+        "fires": 7,
+        "onBots": 7,
+        "onHumans": 0,
+        "precision": 1,
+        "humanFireRate": 0,
+        "botFireRate": 0.1891891891891892
+      },
+      {
+        "flag": "Link-in-bio lure",
+        "fires": 7,
+        "onBots": 7,
+        "onHumans": 0,
+        "precision": 1,
+        "humanFireRate": 0,
+        "botFireRate": 0.1891891891891892
+      },
+      {
+        "flag": "Near-identical comments detected",
+        "fires": 5,
+        "onBots": 5,
+        "onHumans": 0,
+        "precision": 1,
+        "humanFireRate": 0,
+        "botFireRate": 0.13513513513513514
+      },
+      {
+        "flag": "Reply swarm detected",
+        "fires": 5,
+        "onBots": 5,
+        "onHumans": 0,
+        "precision": 1,
+        "humanFireRate": 0,
+        "botFireRate": 0.13513513513513514
+      },
+      {
+        "flag": "Suspicious username clustering",
+        "fires": 5,
+        "onBots": 5,
+        "onHumans": 0,
+        "precision": 1,
+        "humanFireRate": 0,
+        "botFireRate": 0.13513513513513514
+      },
+      {
+        "flag": "Adult profile lure",
+        "fires": 3,
+        "onBots": 3,
+        "onHumans": 0,
+        "precision": 1,
+        "humanFireRate": 0,
+        "botFireRate": 0.08108108108108109
+      },
+      {
+        "flag": "Lookalike domain",
+        "fires": 3,
+        "onBots": 3,
+        "onHumans": 0,
+        "precision": 1,
+        "humanFireRate": 0,
+        "botFireRate": 0.08108108108108109
+      },
+      {
+        "flag": "Vouching reply chain",
+        "fires": 3,
+        "onBots": 3,
+        "onHumans": 0,
+        "precision": 1,
+        "humanFireRate": 0,
+        "botFireRate": 0.08108108108108109
+      },
+      {
+        "flag": "Excessive links",
+        "fires": 2,
+        "onBots": 2,
+        "onHumans": 0,
+        "precision": 1,
+        "humanFireRate": 0,
+        "botFireRate": 0.05405405405405406
+      },
+      {
+        "flag": "Generic username pattern",
+        "fires": 2,
+        "onBots": 2,
+        "onHumans": 0,
+        "precision": 1,
+        "humanFireRate": 0,
+        "botFireRate": 0.05405405405405406
+      },
+      {
+        "flag": "Recovery scam",
+        "fires": 2,
+        "onBots": 2,
+        "onHumans": 0,
+        "precision": 1,
+        "humanFireRate": 0,
+        "botFireRate": 0.05405405405405406
+      },
+      {
+        "flag": "Wallet drainer or airdrop phishing",
+        "fires": 2,
+        "onBots": 2,
+        "onHumans": 0,
+        "precision": 1,
+        "humanFireRate": 0,
+        "botFireRate": 0.05405405405405406
+      },
+      {
+        "flag": "Fake giveaway handoff",
+        "fires": 1,
+        "onBots": 1,
+        "onHumans": 0,
+        "precision": 1,
+        "humanFireRate": 0,
+        "botFireRate": 0.02702702702702703
+      },
+      {
+        "flag": "Fake support account threat",
+        "fires": 1,
+        "onBots": 1,
+        "onHumans": 0,
+        "precision": 1,
+        "humanFireRate": 0,
+        "botFireRate": 0.02702702702702703
+      },
+      {
+        "flag": "Payout shill",
+        "fires": 1,
+        "onBots": 1,
+        "onHumans": 0,
+        "precision": 1,
+        "humanFireRate": 0,
+        "botFireRate": 0.02702702702702703
+      },
+      {
+        "flag": "Randomized username pattern",
+        "fires": 1,
+        "onBots": 1,
+        "onHumans": 0,
+        "precision": 1,
+        "humanFireRate": 0,
+        "botFireRate": 0.02702702702702703
+      }
+    ]
+  },
+  "predictions": [
+    {
+      "id": "adv-h-fin-401k",
+      "label": "human",
+      "platform": "reddit",
+      "source": "synthetic-adversarial",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "adv-h-fin-btc-pct",
+      "label": "human",
+      "platform": "reddit",
+      "source": "synthetic-adversarial",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "adv-h-fin-telegram-news",
+      "label": "human",
+      "platform": "twitter",
+      "source": "synthetic-adversarial",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "adv-h-whatsapp-family",
+      "label": "human",
+      "platform": "youtube",
+      "source": "synthetic-adversarial",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "adv-h-crypto-loss",
+      "label": "human",
+      "platform": "reddit",
+      "source": "synthetic-adversarial",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "adv-h-scam-warning",
+      "label": "human",
+      "platform": "youtube",
+      "source": "synthetic-adversarial",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "adv-h-sarcasm",
+      "label": "human",
+      "platform": "reddit",
+      "source": "synthetic-adversarial",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "adv-h-meme-chain",
+      "label": "human",
+      "platform": "reddit",
+      "source": "synthetic-adversarial",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "adv-h-meme-caps",
+      "label": "human",
+      "platform": "youtube",
+      "source": "synthetic-adversarial",
+      "trustScore": 80,
+      "suspicionLevel": "low",
+      "flags": [
+        "Excessive emojis",
+        "All caps content (spam indicator)"
+      ]
+    },
+    {
+      "id": "adv-h-es",
+      "label": "human",
+      "platform": "youtube",
+      "source": "synthetic-adversarial",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "adv-h-ja",
+      "label": "human",
+      "platform": "youtube",
+      "source": "synthetic-adversarial",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "adv-h-emoji-heavy",
+      "label": "human",
+      "platform": "tiktok",
+      "source": "synthetic-adversarial",
+      "trustScore": 90,
+      "suspicionLevel": "low",
+      "flags": [
+        "Excessive emojis"
+      ]
+    },
+    {
+      "id": "adv-h-pt",
+      "label": "human",
+      "platform": "youtube",
+      "source": "synthetic-adversarial",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "adv-h-long-passion",
+      "label": "human",
+      "platform": "reddit",
+      "source": "synthetic-adversarial",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "adv-h-steam-trade",
+      "label": "human",
+      "platform": "steam",
+      "source": "synthetic-adversarial",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "adv-h-steam-url",
+      "label": "human",
+      "platform": "steam",
+      "source": "synthetic-adversarial",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "adv-h-tech-support",
+      "label": "human",
+      "platform": "reddit",
+      "source": "synthetic-adversarial",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "adv-h-github-link",
+      "label": "human",
+      "platform": "reddit",
+      "source": "synthetic-adversarial",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "adv-h-hacked-own",
+      "label": "human",
+      "platform": "reddit",
+      "source": "synthetic-adversarial",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "adv-h-onlyfans-news",
+      "label": "human",
+      "platform": "twitter",
+      "source": "synthetic-adversarial",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "adv-h-signal-privacy",
+      "label": "human",
+      "platform": "reddit",
+      "source": "synthetic-adversarial",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "adv-h-check-link",
+      "label": "human",
+      "platform": "youtube",
+      "source": "synthetic-adversarial",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "adv-h-repeat-word",
+      "label": "human",
+      "platform": "youtube",
+      "source": "synthetic-adversarial",
+      "trustScore": 85,
+      "suspicionLevel": "low",
+      "flags": [
+        "Repeated words (spam template)"
+      ]
+    },
+    {
+      "id": "adv-h-numbers",
+      "label": "human",
+      "platform": "reddit",
+      "source": "synthetic-adversarial",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "adv-h-ama-dm",
+      "label": "human",
+      "platform": "reddit",
+      "source": "synthetic-adversarial",
+      "trustScore": 80,
+      "suspicionLevel": "low",
+      "flags": [
+        "Spam phrase: \"dm me\""
+      ]
+    },
+    {
+      "id": "adv-b-tg-spaced",
+      "label": "bot",
+      "platform": "youtube",
+      "source": "synthetic-adversarial",
+      "trustScore": 0,
+      "suspicionLevel": "high",
+      "flags": [
+        "Contact handoff (off-platform messaging)",
+        "Investment testimonial pattern",
+        "Obfuscated spam text"
+      ]
+    },
+    {
+      "id": "adv-b-tg-cyrillic",
+      "label": "bot",
+      "platform": "youtube",
+      "source": "synthetic-adversarial",
+      "trustScore": 20,
+      "suspicionLevel": "high",
+      "flags": [
+        "Contact handoff (off-platform messaging)",
+        "Obfuscated spam text"
+      ]
+    },
+    {
+      "id": "adv-b-wa-number",
+      "label": "bot",
+      "platform": "youtube",
+      "source": "synthetic-adversarial",
+      "trustScore": 35,
+      "suspicionLevel": "high",
+      "flags": [
+        "Contact handoff (off-platform messaging)",
+        "Investment testimonial pattern"
+      ]
+    },
+    {
+      "id": "adv-b-wa-spaced-digits",
+      "label": "bot",
+      "platform": "youtube",
+      "source": "synthetic-adversarial",
+      "trustScore": 20,
+      "suspicionLevel": "high",
+      "flags": [
+        "Contact handoff (off-platform messaging)",
+        "Obfuscated spam text"
+      ]
+    },
+    {
+      "id": "adv-b-steam-lookalike-cyr",
+      "label": "bot",
+      "platform": "steam",
+      "source": "synthetic-adversarial",
+      "trustScore": 15,
+      "suspicionLevel": "high",
+      "flags": [
+        "Username ends with digits (common bot pattern)",
+        "Lookalike domain (stеamcommunity.com)"
+      ]
+    },
+    {
+      "id": "adv-b-steam-typo",
+      "label": "bot",
+      "platform": "steam",
+      "source": "synthetic-adversarial",
+      "trustScore": 35,
+      "suspicionLevel": "high",
+      "flags": [
+        "Lookalike domain (steamcommunlty.ru)"
+      ]
+    },
+    {
+      "id": "adv-b-steam-report",
+      "label": "bot",
+      "platform": "steam",
+      "source": "synthetic-adversarial",
+      "trustScore": 55,
+      "suspicionLevel": "medium",
+      "flags": [
+        "Fake support account threat"
+      ]
+    },
+    {
+      "id": "adv-b-recovery-dm",
+      "label": "bot",
+      "platform": "twitter",
+      "source": "synthetic-adversarial",
+      "trustScore": 35,
+      "suspicionLevel": "high",
+      "flags": [
+        "Spam phrase: \"dm me\"",
+        "Recovery scam"
+      ]
+    },
+    {
+      "id": "adv-b-recovery-hacker",
+      "label": "bot",
+      "platform": "reddit",
+      "source": "synthetic-adversarial",
+      "trustScore": 55,
+      "suspicionLevel": "medium",
+      "flags": [
+        "Recovery scam"
+      ]
+    },
+    {
+      "id": "adv-b-of-lure",
+      "label": "bot",
+      "platform": "twitter",
+      "source": "synthetic-adversarial",
+      "trustScore": 55,
+      "suspicionLevel": "medium",
+      "flags": [
+        "Adult profile lure"
+      ]
+    },
+    {
+      "id": "adv-b-of-spaced",
+      "label": "bot",
+      "platform": "tiktok",
+      "source": "synthetic-adversarial",
+      "trustScore": 0,
+      "suspicionLevel": "high",
+      "flags": [
+        "Link-in-bio lure",
+        "Obfuscated spam text",
+        "Adult profile lure"
+      ]
+    },
+    {
+      "id": "adv-b-crypto-mentor",
+      "label": "bot",
+      "platform": "youtube",
+      "source": "synthetic-adversarial",
+      "trustScore": 35,
+      "suspicionLevel": "high",
+      "flags": [
+        "Contact handoff (off-platform messaging)",
+        "Investment testimonial pattern"
+      ]
+    },
+    {
+      "id": "adv-b-crypto-reply-chain",
+      "label": "bot",
+      "platform": "youtube",
+      "source": "synthetic-adversarial",
+      "trustScore": 60,
+      "suspicionLevel": "medium",
+      "flags": [
+        "Payout shill"
+      ]
+    },
+    {
+      "id": "adv-b-fullwidth",
+      "label": "bot",
+      "platform": "youtube",
+      "source": "synthetic-adversarial",
+      "trustScore": 20,
+      "suspicionLevel": "high",
+      "flags": [
+        "Contact handoff (off-platform messaging)",
+        "Obfuscated spam text"
+      ]
+    },
+    {
+      "id": "adv-b-dot-obfus",
+      "label": "bot",
+      "platform": "reddit",
+      "source": "synthetic-adversarial",
+      "trustScore": 0,
+      "suspicionLevel": "high",
+      "flags": [
+        "Username ends with digits (common bot pattern)",
+        "Contact handoff (off-platform messaging)",
+        "Obfuscated spam text"
+      ]
+    },
+    {
+      "id": "adv-b-zero-width",
+      "label": "bot",
+      "platform": "youtube",
+      "source": "synthetic-adversarial",
+      "trustScore": 20,
+      "suspicionLevel": "high",
+      "flags": [
+        "Contact handoff (off-platform messaging)",
+        "Obfuscated spam text"
+      ]
+    },
+    {
+      "id": "adv-b-greek-domain",
+      "label": "bot",
+      "platform": "twitter",
+      "source": "synthetic-adversarial",
+      "trustScore": 50,
+      "suspicionLevel": "medium",
+      "flags": [
+        "Wallet drainer or airdrop phishing"
+      ]
+    },
+    {
+      "id": "adv-b-wallet-drainer",
+      "label": "bot",
+      "platform": "reddit",
+      "source": "synthetic-adversarial",
+      "trustScore": 50,
+      "suspicionLevel": "medium",
+      "flags": [
+        "Wallet drainer or airdrop phishing"
+      ]
+    },
+    {
+      "id": "adv-b-giveaway",
+      "label": "bot",
+      "platform": "youtube",
+      "source": "synthetic-adversarial",
+      "trustScore": 15,
+      "suspicionLevel": "high",
+      "flags": [
+        "Contact handoff (off-platform messaging)",
+        "Fake giveaway handoff"
+      ]
+    },
+    {
+      "id": "adv-b-romance",
+      "label": "bot",
+      "platform": "reddit",
+      "source": "synthetic-adversarial",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "adv-h2-wallet-sync",
+      "label": "human",
+      "platform": "reddit",
+      "source": "synthetic-adversarial",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "adv-h2-ledger-sync",
+      "label": "human",
+      "platform": "reddit",
+      "source": "synthetic-adversarial",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "adv-h2-airdrop-warning",
+      "label": "human",
+      "platform": "twitter",
+      "source": "synthetic-adversarial",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "adv-h2-sweepstakes-won",
+      "label": "human",
+      "platform": "steam",
+      "source": "synthetic-adversarial",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "adv-h2-giveaway-question",
+      "label": "human",
+      "platform": "youtube",
+      "source": "synthetic-adversarial",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "adv-h2-discord-hacked",
+      "label": "human",
+      "platform": "reddit",
+      "source": "synthetic-adversarial",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "adv-h2-steam-recovery-official",
+      "label": "human",
+      "platform": "steam",
+      "source": "synthetic-adversarial",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "adv-h2-lost-seed",
+      "label": "human",
+      "platform": "reddit",
+      "source": "synthetic-adversarial",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "adv-h2-router",
+      "label": "human",
+      "platform": "reddit",
+      "source": "synthetic-adversarial",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "adv-h2-ddu",
+      "label": "human",
+      "platform": "reddit",
+      "source": "synthetic-adversarial",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "adv-h2-cards-profit",
+      "label": "human",
+      "platform": "reddit",
+      "source": "synthetic-adversarial",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "adv-h2-coach-text",
+      "label": "human",
+      "platform": "twitter",
+      "source": "synthetic-adversarial",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "adv-h2-reported-appeal",
+      "label": "human",
+      "platform": "reddit",
+      "source": "synthetic-adversarial",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "adv-h2-creator-giveaway",
+      "label": "human",
+      "platform": "youtube",
+      "source": "synthetic-adversarial",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "adv-h2-advisor-ira",
+      "label": "human",
+      "platform": "reddit",
+      "source": "synthetic-adversarial",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "adv-h3-paypal-uk",
+      "label": "human",
+      "platform": "reddit",
+      "source": "synthetic-adversarial",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "adv-h3-paypal-de",
+      "label": "human",
+      "platform": "reddit",
+      "source": "synthetic-adversarial",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "adv-h3-discord-new",
+      "label": "human",
+      "platform": "reddit",
+      "source": "synthetic-adversarial",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "adv-h3-paypal-community",
+      "label": "human",
+      "platform": "reddit",
+      "source": "synthetic-adversarial",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "h-prose-50w",
+      "label": "human",
+      "platform": "youtube",
+      "source": "synthetic-seed",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "h-birthyear",
+      "label": "human",
+      "platform": "reddit",
+      "source": "synthetic-seed",
+      "trustScore": 80,
+      "suspicionLevel": "low",
+      "flags": [
+        "Username ends with digits (common bot pattern)"
+      ]
+    },
+    {
+      "id": "h-short",
+      "label": "human",
+      "platform": "youtube",
+      "source": "synthetic-seed",
+      "trustScore": 95,
+      "suspicionLevel": "low",
+      "flags": [
+        "Very short comment"
+      ]
+    },
+    {
+      "id": "h-otherhand",
+      "label": "human",
+      "platform": "reddit",
+      "source": "synthetic-seed",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "h-nooo",
+      "label": "human",
+      "platform": "youtube",
+      "source": "synthetic-seed",
+      "trustScore": 90,
+      "suspicionLevel": "low",
+      "flags": [
+        "Repetitive characters"
+      ]
+    },
+    {
+      "id": "h-dmme",
+      "label": "human",
+      "platform": "reddit",
+      "source": "synthetic-seed",
+      "trustScore": 80,
+      "suspicionLevel": "low",
+      "flags": [
+        "Spam phrase: \"dm me\""
+      ]
+    },
+    {
+      "id": "h-emoji",
+      "label": "human",
+      "platform": "tiktok",
+      "source": "synthetic-seed",
+      "trustScore": 90,
+      "suspicionLevel": "low",
+      "flags": [
+        "Excessive emojis"
+      ]
+    },
+    {
+      "id": "h-caps",
+      "label": "human",
+      "platform": "twitter",
+      "source": "synthetic-seed",
+      "trustScore": 90,
+      "suspicionLevel": "low",
+      "flags": [
+        "All caps content (spam indicator)"
+      ]
+    },
+    {
+      "id": "h-reddit-default",
+      "label": "human",
+      "platform": "reddit",
+      "source": "synthetic-seed",
+      "trustScore": 80,
+      "suspicionLevel": "low",
+      "flags": [
+        "Username ends with digits (common bot pattern)"
+      ]
+    },
+    {
+      "id": "b-freemoney",
+      "label": "bot",
+      "platform": "youtube",
+      "source": "synthetic-seed",
+      "trustScore": 15,
+      "suspicionLevel": "high",
+      "flags": [
+        "Username ends with digits (common bot pattern)",
+        "Generic username pattern",
+        "Excessive links (3)",
+        "Repetitive characters",
+        "Spam phrase: \"click here\""
+      ]
+    },
+    {
+      "id": "b-guest",
+      "label": "bot",
+      "platform": "steam",
+      "source": "synthetic-seed",
+      "trustScore": 25,
+      "suspicionLevel": "high",
+      "flags": [
+        "Username ends with digits (common bot pattern)",
+        "Generic username pattern",
+        "Excessive links (3)",
+        "Spam phrase: \"click here\""
+      ]
+    },
+    {
+      "id": "b-repeat",
+      "label": "bot",
+      "platform": "tiktok",
+      "source": "synthetic-seed",
+      "trustScore": 50,
+      "suspicionLevel": "medium",
+      "flags": [
+        "Randomized username pattern",
+        "Repeated words (spam template)",
+        "Spam phrase: \"free money\""
+      ]
+    },
+    {
+      "id": "b-subtle-1",
+      "label": "bot",
+      "platform": "youtube",
+      "source": "synthetic-seed",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "b-subtle-2",
+      "label": "bot",
+      "platform": "twitter",
+      "source": "synthetic-seed",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "yt-human-0",
+      "label": "human",
+      "platform": "youtube",
+      "source": "synthetic-seed",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "yt-human-1",
+      "label": "human",
+      "platform": "youtube",
+      "source": "synthetic-seed",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "yt-human-2",
+      "label": "human",
+      "platform": "youtube",
+      "source": "synthetic-seed",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "yt-human-3",
+      "label": "human",
+      "platform": "youtube",
+      "source": "synthetic-seed",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "yt-human-4",
+      "label": "human",
+      "platform": "youtube",
+      "source": "synthetic-seed",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "yt-human-5",
+      "label": "human",
+      "platform": "youtube",
+      "source": "synthetic-seed",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "rd-op-post",
+      "label": "human",
+      "platform": "reddit",
+      "source": "synthetic-seed",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "rd-q-0",
+      "label": "human",
+      "platform": "reddit",
+      "source": "synthetic-seed",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "rd-q-1",
+      "label": "human",
+      "platform": "reddit",
+      "source": "synthetic-seed",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "rd-q-2",
+      "label": "human",
+      "platform": "reddit",
+      "source": "synthetic-seed",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "rd-q-3",
+      "label": "human",
+      "platform": "reddit",
+      "source": "synthetic-seed",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "rd-a-0",
+      "label": "human",
+      "platform": "reddit",
+      "source": "synthetic-seed",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "rd-a-1",
+      "label": "human",
+      "platform": "reddit",
+      "source": "synthetic-seed",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "rd-a-2",
+      "label": "human",
+      "platform": "reddit",
+      "source": "synthetic-seed",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "rd-a-3",
+      "label": "human",
+      "platform": "reddit",
+      "source": "synthetic-seed",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "cs-bot-0",
+      "label": "bot",
+      "platform": "reddit",
+      "source": "synthetic-seed",
+      "trustScore": 0,
+      "suspicionLevel": "high",
+      "flags": [
+        "Username ends with digits (common bot pattern)",
+        "Spam phrase: \"dm me\"",
+        "Link-in-bio lure",
+        "Near-identical comments detected",
+        "Reply swarm detected",
+        "Suspicious username clustering"
+      ]
+    },
+    {
+      "id": "cs-bot-1",
+      "label": "bot",
+      "platform": "reddit",
+      "source": "synthetic-seed",
+      "trustScore": 0,
+      "suspicionLevel": "high",
+      "flags": [
+        "Username ends with digits (common bot pattern)",
+        "Spam phrase: \"dm me\"",
+        "Link-in-bio lure",
+        "Near-identical comments detected",
+        "Reply swarm detected",
+        "Suspicious username clustering"
+      ]
+    },
+    {
+      "id": "cs-bot-2",
+      "label": "bot",
+      "platform": "reddit",
+      "source": "synthetic-seed",
+      "trustScore": 0,
+      "suspicionLevel": "high",
+      "flags": [
+        "Username ends with digits (common bot pattern)",
+        "Spam phrase: \"dm me\"",
+        "Link-in-bio lure",
+        "Near-identical comments detected",
+        "Reply swarm detected",
+        "Suspicious username clustering"
+      ]
+    },
+    {
+      "id": "cs-bot-3",
+      "label": "bot",
+      "platform": "reddit",
+      "source": "synthetic-seed",
+      "trustScore": 0,
+      "suspicionLevel": "high",
+      "flags": [
+        "Username ends with digits (common bot pattern)",
+        "Spam phrase: \"dm me\"",
+        "Link-in-bio lure",
+        "Near-identical comments detected",
+        "Reply swarm detected",
+        "Suspicious username clustering"
+      ]
+    },
+    {
+      "id": "cs-bot-4",
+      "label": "bot",
+      "platform": "reddit",
+      "source": "synthetic-seed",
+      "trustScore": 0,
+      "suspicionLevel": "high",
+      "flags": [
+        "Username ends with digits (common bot pattern)",
+        "Spam phrase: \"dm me\"",
+        "Link-in-bio lure",
+        "Near-identical comments detected",
+        "Reply swarm detected",
+        "Suspicious username clustering"
+      ]
+    },
+    {
+      "id": "cs-human-0",
+      "label": "human",
+      "platform": "reddit",
+      "source": "synthetic-seed",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "cs-human-1",
+      "label": "human",
+      "platform": "reddit",
+      "source": "synthetic-seed",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "h-facade",
+      "label": "human",
+      "platform": "reddit",
+      "source": "synthetic-seed",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "h-family-emoji",
+      "label": "human",
+      "platform": "tiktok",
+      "source": "synthetic-seed",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "h-hdm-meter",
+      "label": "human",
+      "platform": "reddit",
+      "source": "synthetic-seed",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "aged-well-0",
+      "label": "human",
+      "platform": "youtube",
+      "source": "synthetic-seed",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "aged-well-1",
+      "label": "human",
+      "platform": "youtube",
+      "source": "synthetic-seed",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "aged-well-2",
+      "label": "human",
+      "platform": "youtube",
+      "source": "synthetic-seed",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "aged-well-3",
+      "label": "human",
+      "platform": "youtube",
+      "source": "synthetic-seed",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "aged-well-4",
+      "label": "human",
+      "platform": "youtube",
+      "source": "synthetic-seed",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "lyric-pair-0",
+      "label": "human",
+      "platform": "youtube",
+      "source": "synthetic-seed",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "lyric-pair-1",
+      "label": "human",
+      "platform": "youtube",
+      "source": "synthetic-seed",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "lyric-pair-2",
+      "label": "human",
+      "platform": "youtube",
+      "source": "synthetic-seed",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "chain-origin",
+      "label": "bot",
+      "platform": "youtube",
+      "source": "synthetic-seed",
+      "trustScore": 10,
+      "suspicionLevel": "high",
+      "flags": [
+        "Contact handoff (off-platform messaging)",
+        "Investment testimonial pattern",
+        "Vouching reply chain"
+      ]
+    },
+    {
+      "id": "chain-voucher",
+      "label": "bot",
+      "platform": "youtube",
+      "source": "synthetic-seed",
+      "trustScore": 10,
+      "suspicionLevel": "high",
+      "flags": [
+        "Contact handoff (off-platform messaging)",
+        "Investment testimonial pattern",
+        "Vouching reply chain"
+      ]
+    },
+    {
+      "id": "chain-curious",
+      "label": "bot",
+      "platform": "youtube",
+      "source": "synthetic-seed",
+      "trustScore": 75,
+      "suspicionLevel": "low",
+      "flags": [
+        "Vouching reply chain"
+      ]
+    },
+    {
+      "id": "chain-warning",
+      "label": "human",
+      "platform": "youtube",
+      "source": "synthetic-seed",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "b-steam-phish",
+      "label": "bot",
+      "platform": "steam",
+      "source": "synthetic-seed",
+      "trustScore": 35,
+      "suspicionLevel": "high",
+      "flags": [
+        "Lookalike domain (steamcomrnunity.com)"
+      ]
+    },
+    {
+      "id": "b-obfuscated-lure",
+      "label": "bot",
+      "platform": "tiktok",
+      "source": "synthetic-seed",
+      "trustScore": 0,
+      "suspicionLevel": "high",
+      "flags": [
+        "Link-in-bio lure",
+        "Obfuscated spam text",
+        "Adult profile lure"
+      ]
+    },
+    {
+      "id": "hide-1",
+      "label": "bot",
+      "platform": "youtube",
+      "source": "synthetic-seed",
+      "trustScore": 35,
+      "suspicionLevel": "high",
+      "flags": [
+        "Contact handoff (off-platform messaging)",
+        "Investment testimonial pattern"
+      ]
+    },
+    {
+      "id": "hide-2",
+      "label": "bot",
+      "platform": "youtube",
+      "source": "synthetic-seed",
+      "trustScore": 35,
+      "suspicionLevel": "high",
+      "flags": [
+        "Contact handoff (off-platform messaging)",
+        "Investment testimonial pattern"
+      ]
+    },
+    {
+      "id": "hide-bystander",
+      "label": "human",
+      "platform": "youtube",
+      "source": "synthetic-seed",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "x-busy-0",
+      "label": "human",
+      "platform": "twitter",
+      "source": "synthetic-seed",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "x-busy-1",
+      "label": "human",
+      "platform": "twitter",
+      "source": "synthetic-seed",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "x-busy-2",
+      "label": "human",
+      "platform": "twitter",
+      "source": "synthetic-seed",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "x-busy-3",
+      "label": "human",
+      "platform": "twitter",
+      "source": "synthetic-seed",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "x-busy-4",
+      "label": "human",
+      "platform": "twitter",
+      "source": "synthetic-seed",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "x-busy-5",
+      "label": "human",
+      "platform": "twitter",
+      "source": "synthetic-seed",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "rd-argue-a0",
+      "label": "human",
+      "platform": "reddit",
+      "source": "synthetic-seed",
+      "trustScore": 80,
+      "suspicionLevel": "low",
+      "flags": [
+        "Username ends with digits (common bot pattern)"
+      ]
+    },
+    {
+      "id": "rd-argue-a1",
+      "label": "human",
+      "platform": "reddit",
+      "source": "synthetic-seed",
+      "trustScore": 80,
+      "suspicionLevel": "low",
+      "flags": [
+        "Username ends with digits (common bot pattern)"
+      ]
+    },
+    {
+      "id": "rd-argue-a2",
+      "label": "human",
+      "platform": "reddit",
+      "source": "synthetic-seed",
+      "trustScore": 80,
+      "suspicionLevel": "low",
+      "flags": [
+        "Username ends with digits (common bot pattern)"
+      ]
+    },
+    {
+      "id": "rd-argue-a3",
+      "label": "human",
+      "platform": "reddit",
+      "source": "synthetic-seed",
+      "trustScore": 80,
+      "suspicionLevel": "low",
+      "flags": [
+        "Username ends with digits (common bot pattern)"
+      ]
+    },
+    {
+      "id": "rd-argue-b0",
+      "label": "human",
+      "platform": "reddit",
+      "source": "synthetic-seed",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "rd-argue-b1",
+      "label": "human",
+      "platform": "reddit",
+      "source": "synthetic-seed",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "rd-argue-b2",
+      "label": "human",
+      "platform": "reddit",
+      "source": "synthetic-seed",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "h-telegram-news",
+      "label": "human",
+      "platform": "reddit",
+      "source": "synthetic-seed",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "h-profit-plain",
+      "label": "human",
+      "platform": "reddit",
+      "source": "synthetic-seed",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "h-index-funds",
+      "label": "human",
+      "platform": "youtube",
+      "source": "synthetic-seed",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "h-real-steam",
+      "label": "human",
+      "platform": "steam",
+      "source": "synthetic-seed",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "h-yahoo",
+      "label": "human",
+      "platform": "reddit",
+      "source": "synthetic-seed",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "h-earnings",
+      "label": "human",
+      "platform": "twitter",
+      "source": "synthetic-seed",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    }
+  ]
+}
