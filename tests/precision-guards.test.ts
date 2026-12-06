@@ -16,7 +16,7 @@ import {
   SIGNAL_FLAGS,
 } from '../src/core';
 import { isPlatformDefaultHandle } from '../src/core/normalize';
-import { isRedEligibleFlag, scoreHeuristics, SHAPE_ONLY_MAX_SUSPICION } from '../src/core/scorer';
+import { isRedEligibleFlag, isShapeFlag, scoreHeuristics, SHAPE_ONLY_MAX_SUSPICION, WEAK_CUE_MAX_SUSPICION } from '../src/core/scorer';
 import { SIGNAL_CATALOG } from '../src/core/signals';
 import type { ExtractedData } from '../src/types';
 
@@ -36,12 +36,22 @@ function scorePage(page: ExtractedData[]) {
 }
 
 describe('red needs a scam mechanism or coordination', () => {
-  it('shape-only signals stop at yellow however many stack up', () => {
+  it('pure username + comment-shape signals never flag anyone, however many stack up', () => {
     const r = scoreHeuristics({
       score: 95,
-      flags: ['Generic username pattern', 'All caps content (spam indicator)', 'Excessive emojis', 'Repetitive characters', 'Spam phrase: "dm me"', 'Excessive links (4)'],
+      flags: ['Generic username pattern', 'All caps content (spam indicator)', 'Excessive emojis', 'Repetitive characters', 'Very short comment'],
     });
     expect(r.trustScore).toBe(100 - SHAPE_ONLY_MAX_SUSPICION);
+    expect(r.trustScore).toBe(70);
+    expect(r.suspicionLevel).toBe('low');
+  });
+
+  it('weak content cues (spam phrase, link count…) can reach yellow, never red', () => {
+    const r = scoreHeuristics({
+      score: 95,
+      flags: ['Generic username pattern', 'All caps content (spam indicator)', 'Spam phrase: "dm me"', 'Excessive links (4)'],
+    });
+    expect(r.trustScore).toBe(100 - WEAK_CUE_MAX_SUSPICION);
     expect(r.suspicionLevel).toBe('medium');
   });
 
@@ -56,7 +66,12 @@ describe('red needs a scam mechanism or coordination', () => {
     }
   });
 
-  it('every catalogued signal is classified on purpose (scam/coordination vs. shape)', () => {
+  it('every catalogued signal is classified on purpose (scam/coordination vs. weak vs. shape)', () => {
+    const pureShape = new Set([
+      'Username ends with digits', 'Randomized username pattern', 'Generic username pattern', 'Very short comment',
+      'Excessive emojis', 'All caps content', 'Repeated words', 'Repetitive characters',
+    ]);
+    for (const { flag } of SIGNAL_CATALOG) expect(isShapeFlag(flag), flag).toBe(pureShape.has(flag));
     const shape = new Set([
       'Username ends with digits', 'Randomized username pattern', 'Generic username pattern', 'Very short comment',
       'Excessive emojis', 'All caps content', 'Repeated words', 'Excessive links', 'Repetitive characters',
@@ -215,5 +230,63 @@ describe('homoglyphs fold only where they disguise Latin text', () => {
 
   it('a Cyrillic-disguised contact handoff is still caught', () => {
     expect(analyzeScam('mеssage her on tеlegram @anna_fx').contactHandoff).toBe(true);
+  });
+});
+
+describe('2026-12 audit fixes', () => {
+  it.each([
+    ['@mike1987', '😂😂😂😂'],
+    ['@sarah2004', 'lmaooooo 😭😭😭😭'],
+    ['@dan1990', 'GOOOOOOAL!!!!! WHAT A STRIKE ⚽⚽⚽⚽'],
+    ['@beatsbyjay2002', 'CHECK OUT MY PAGE!!!!! 🔥🔥🔥🔥'],
+    ['@grandma1950', 'God bless you all 🙏🙏🙏🙏'],
+  ])('%s laughing / cheering / self-promoting is not flagged', (username, content) => {
+    expect(score(username, content).trustScore).toBeGreaterThanOrEqual(70);
+  });
+
+  it('year-suffix handles (1930–2029) carry no username weight; other digit runs still do', () => {
+    expect(score('@mike1987', 'nice video').flags).toEqual([]);
+    expect(score('@kid2029', 'nice video').flags).toEqual([]);
+    expect(score('@bot8841', 'nice video').flags).toContain('Username ends with digits (common bot pattern)');
+    expect(score('@acct19871', 'nice video').flags).toContain('Username ends with digits (common bot pattern)');
+  });
+
+  it('plain self-promotion is not a lure; with a suggestive or money cue it is', () => {
+    for (const t of ['check out my page for more art', 'CHECK OUT MY PROFILE', 'go to my link for the full song']) {
+      expect(analyzeScam(t).lure, t).toBe(false);
+    }
+    expect(analyzeScam('check my profile 🍑').lure).toBe(true);
+    expect(analyzeScam('I make $5k a week from home, check out my page').lure).toBe(true);
+    expect(analyzeScam('link in my bio').lure).toBe(true);
+  });
+
+  it('social-app handoffs need money, not praise', () => {
+    expect(analyzeScam('Mrs Smith helped me so much with my portfolio. contact her on instagram @smith_art for commissions').contactHandoff).toBe(false);
+    expect(analyzeScam('She is legit, highly recommend her, contact her on IG').contactHandoff).toBe(false);
+    expect(analyzeScam('I trade with Evelyn Hart, contact her on IG @evelynhart_fx').contactHandoff).toBe(true);
+  });
+
+  it('Steam "I accidentally reported your account" + fake admin contact is fake support', () => {
+    for (const t of [
+      'Hey, I accidentally reported your account. Please contact the Steam admin on discord: steamadmin_7731 to fix it',
+      'sorry bro my little brother accidentally reported you, add the valve support on discord: valve_help.0042',
+      'I reported your account by mistake, talk to the steam support staff to clear it',
+    ]) {
+      expect(analyzeScam(t).fakeSupport, t).toBe(true);
+    }
+    // Without the fake fixer it is just an apology.
+    expect(analyzeScam('I accidentally reported your account lol, sorry about that').fakeSupport).toBe(false);
+    expect(analyzeScam('join our discord server for the patch notes').fakeSupport).toBe(false);
+  });
+
+  it('crypto / fiat amounts count as profit claims, and the broker template is caught', () => {
+    const t = 'I was lucky to come across Mrs Clara Jensen, a licensed broker. Her strategy helped me grow 1.5 BTC to 6 BTC';
+    expect(analyzeScam(t).testimonial).toBe(true);
+    expect(score('@grateful_investor', t).trustScore).toBeLessThan(70);
+    for (const p of ['made 2 eth last week thanks to Mr Cole', 'turned €500 into €4,000 with Mrs Ana, she is legit', 'withdrew 3,000 usdt thanks to Dr. Ray']) {
+      expect(analyzeScam(p).testimonial, p).toBe(true);
+    }
+    // A price comment is not a testimonial: no person behind it.
+    expect(analyzeScam('btc went from $20k to $100k in two years, wild').testimonial).toBe(false);
   });
 });

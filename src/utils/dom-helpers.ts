@@ -30,6 +30,34 @@ export function getPlatform(url: string): SupportedPlatform {
   return 'unknown';
 }
 
+/**
+ * YouTube page containers by route. ytd-page-manager keeps pages you left
+ * (the watch page, Shorts, a channel) in the DOM, hidden, so a later page
+ * must never read their comments.
+ */
+const YOUTUBE_PAGES = { watch: 'ytd-watch-flexy', shorts: 'ytd-shorts', browse: 'ytd-browse' } as const;
+
+function youtubeRoute(path: string): keyof typeof YOUTUBE_PAGES {
+  if (path === '/watch') return 'watch';
+  if (path.startsWith('/shorts/')) return 'shorts';
+  return 'browse';
+}
+
+/**
+ * True when `el` belongs to a page the user is not looking at: inside a
+ * `[hidden]` container, or (YouTube) inside a cached page of another route.
+ */
+export function isStaleNode(el: Element, platform: string, path = location.pathname): boolean {
+  if (el.closest('[hidden]')) return true;
+  if (platform !== 'youtube') return false;
+  const route = youtubeRoute(path);
+  const others = Object.entries(YOUTUBE_PAGES)
+    .filter(([name]) => name !== route)
+    .map(([, tag]) => tag)
+    .join(', ');
+  return el.closest(others) !== null;
+}
+
 /** Everything Spambot Guard injects into host pages. */
 export const INJECTED_SELECTOR =
   '[data-spambot-guard-inline], sg-badge, sg-collapsed, #spambot-guard-badge, #spambot-guard-tooltip';

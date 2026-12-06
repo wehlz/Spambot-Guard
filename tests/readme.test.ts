@@ -76,9 +76,10 @@ describe('README permissions table matches the manifest', () => {
     expect(documented).toEqual(declared);
   });
 
-  it('documents the remote-config host and never requests <all_urls>', () => {
-    expect(wxt).toContain("'https://raw.githubusercontent.com/*'");
-    expect(rowFor('Host access to `raw.githubusercontent.com`')).toBeDefined();
+  it('requests no host access beyond the five sites (not even the config host) and never <all_urls>', () => {
+    expect(wxt).not.toContain('raw.githubusercontent.com');
+    expect(rowFor('Host access to `raw.githubusercontent.com`')).toBeUndefined();
+    expect(README).toContain('needs no host\npermission');
     expect(wxt).not.toMatch(/'<all_urls>'/);
   });
 });

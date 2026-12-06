@@ -36,8 +36,8 @@ export const HEURISTIC_POINTS = {
   linkInBioLure: 25,
   /** t.me / wa.me links, "@handle on Telegram", +CC phone numbers, "message her on WhatsApp" */
   contactHandoff: 40,
-  /** profit claim + advisor / "helped me" / vouch ("Mrs X helped me reach $41k") */
-  investmentTestimonial: 25,
+  /** profit claim (money or crypto) + advisor / "helped me" / vouch / credential ("Mrs X, a licensed broker, helped me grow 1.5 BTC to 6 BTC") */
+  investmentTestimonial: 35,
   /** typo-squatted or mixed-script brand domain (steamcomrnunity.com, stеamcommunity.com): red on its own */
   lookalikeDomain: 65,
   /** news / reference outlet spoof: wаshingtonpost.com (Cyrillic а), xn-- hosts, reuter5.com, washingtonpost.pm */
@@ -96,7 +96,10 @@ export function analyzeHeuristics(data: ExtractedData): HeuristicResult {
   if (username && !isPlatformDefaultHandle(username, data.platform)) {
     // One username-shape flag for "user1234": generic, not also "ends with digits".
     if (/^(user|guest|account|player)\d+$/i.test(username.replace(/^@/, ''))) fire(P.genericUsername, 'Generic username pattern');
-    else if (/\d{4,}$/.test(username)) fire(P.usernameEndsWithDigits, 'Username ends with digits (common bot pattern)');
+    // A 4-digit year (mike1987, sarah2004) is how real people pick handles.
+    else if (/\d{4,}$/.test(username) && !YEAR_SUFFIX.test(username)) {
+      fire(P.usernameEndsWithDigits, 'Username ends with digits (common bot pattern)');
+    }
     // The hex run must contain a digit: "my_facade" and "the_decade" are words.
     if (RANDOM_HEX_USERNAME.test(username)) fire(P.randomHexUsername, 'Randomized username pattern');
   }
@@ -156,6 +159,9 @@ export function analyzeHeuristics(data: ExtractedData): HeuristicResult {
 
   return { score: Math.min(score, 100), flags };
 }
+
+/** Exactly four trailing digits that read as a birth / graduation year, 1930–2029. */
+export const YEAR_SUFFIX = /(?<!\d)(?:19[3-9]\d|20[0-2]\d)$/;
 
 /** letters + "_" + a 6+ char hex run that includes at least one digit. */
 const RANDOM_HEX_USERNAME = /[a-z]+_(?=[a-f0-9]*\d)[a-f0-9]{6,}(?![a-z0-9])/i;

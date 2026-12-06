@@ -1,6 +1,6 @@
 # Privacy Policy
 
-_Last updated: 30 November 2026_
+_Last updated: 6 December 2026_
 
 Spambot Guard is a browser extension that shows trust badges next to
 commenters. **All analysis happens locally in your browser. Spambot Guard
@@ -13,7 +13,12 @@ Steam), the extension reads what is **visible on the page you are viewing**:
 
 - commenter usernames,
 - comment text,
-- comment timestamps.
+- comment timestamps,
+- the destinations of links inside comments (to spot a link whose text names
+  one site while it opens another),
+- the page author's name (the channel, post author or tweet author),
+- the main post's text where the page has one (a Reddit post, a tweet, a
+  TikTok description, a Steam post).
 
 This information is used **strictly to compute the trust badges on your
 screen**. It is processed in memory on your device. It is never stored,
@@ -66,7 +71,8 @@ you.
 - No accounts or sign-in.
 - No advertising, and no sale or transfer of data to third parties.
 - No remote code: the downloaded configuration contains selectors only.
-- No access to sites other than the five listed above.
+- No access to sites other than the five listed above. The selector download
+  needs no site access: GitHub serves that public file to anyone.
 
 ## Permissions
 
@@ -74,7 +80,6 @@ you.
 |---|---|
 | `storage` | Save settings and the cached selector configuration locally. |
 | Host access to the five supported sites | Read visible comments and draw badges on those sites only. |
-| Host access to `raw.githubusercontent.com` | Download the selector configuration described above. |
 
 ## Changes and contact
 

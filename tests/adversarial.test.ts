@@ -24,9 +24,9 @@ describe('adversarial probe dataset', () => {
   const humans = preds.filter((p) => p.label === 'human');
   const bots = preds.filter((p) => p.label === 'bot');
 
-  it('has the expected shape (63 humans incl. 38 hard negatives, 31 scams incl. a ring and multilingual handoffs)', () => {
-    expect(humans).toHaveLength(63);
-    expect(bots).toHaveLength(31);
+  it('has the expected shape (68 humans incl. 43 hard negatives, 33 scams incl. a ring and multilingual handoffs)', () => {
+    expect(humans).toHaveLength(68);
+    expect(bots).toHaveLength(33);
   });
 
   it('keeps every human green (human FPR = 0%)', () => {

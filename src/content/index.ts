@@ -17,7 +17,7 @@ import {
   type CoordinatedResult,
 } from '../core';
 import type { DetectionResult, ExtensionSettings, ExtractedData, PageStats, SupportedPlatform } from '../types';
-import { debounce, getPlatform, INJECTED_SELECTOR } from '../utils/dom-helpers';
+import { debounce, getPlatform, INJECTED_SELECTOR, isStaleNode } from '../utils/dom-helpers';
 import { debug } from '../utils/logger';
 import { serialTask } from '../utils/serial-task';
 import { loadSettings, mergeSettings } from '../utils/settings';
@@ -27,7 +27,7 @@ import { extractSubject } from './subject';
 import { placeholderFor, restoreAll, syncCollapsed } from './ui/collapse';
 import { isFlagged } from './ui/details';
 import { clearInlineBadges, renderInlineBadges, setBadgeOptions } from './ui/inline-badge';
-import { removeSummary, renderSummary } from './ui/summary';
+import { disarmKeys, removeSummary, renderSummary } from './ui/summary';
 import { refreshTheme, watchTheme } from './ui/theme';
 import { invalidateScan, resetScan, scanPage, setInlineScanOverrides, type PageScanResult } from './ui/scan';
 
@@ -82,9 +82,14 @@ function onMutations(records: MutationRecord[]): void {
   if (relevant) schedule();
 }
 
-/** Watch the comments area, falling back to the body until it exists. */
+/**
+ * Watch the comments area of the page on screen, falling back to the body
+ * until it exists. Never a hidden cached page's area (YouTube keeps the
+ * watch page around while you're on Shorts or Home).
+ */
 function observeCommentsArea(): void {
-  const area = document.querySelector(COMMENTS_AREA[platform as Platform]) ?? document.body;
+  const candidates = document.querySelectorAll(COMMENTS_AREA[platform as Platform]);
+  const area = [...candidates].find((el) => !isStaleNode(el, platform)) ?? document.body;
   if (!area || area === observed) return;
   observer.disconnect();
   observer.observe(area, { childList: true, subtree: true });
@@ -249,6 +254,8 @@ function takeDown(): void {
 function onNavigate(): void {
   if (location.href === url) return;
   url = location.href;
+  // j / k belong to the new page (YouTube seek, X next post) until asked again.
+  disarmKeys();
   resetPage();
   refreshTheme();
   schedule();

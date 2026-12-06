@@ -6,7 +6,7 @@
  */
 import { normalizeUsername, scoreComments } from '../../core';
 import type { DetectionResult, ExtractedData, InlineScanRule } from '../../types';
-import { ownQuery, visibleText } from '../../utils/dom-helpers';
+import { isStaleNode, ownQuery, visibleText } from '../../utils/dom-helpers';
 import { AUTHOR_HEADER as X_AUTHOR_HEADER, xHandle } from '../subject/twitter';
 import { commentLinks } from './links';
 
@@ -158,6 +158,8 @@ export function scanPage(platform: string): ScanEntry[] {
     const seenContent = new Set<Element>();
     for (const root of roots) {
       if (out.length >= SAFETY_LIMIT) break;
+      // Comments of a page the user left (YouTube keeps it hidden) are not this page's.
+      if (isStaleNode(root, platform)) continue;
       let entry = entries.get(root);
       if (entry === undefined || (entry && !entry.anchor.isConnected)) {
         entry = readComment(root, rule, platform, url);

@@ -23,6 +23,9 @@ describe('Chrome Web Store disclosure', () => {
       'usernames',
       'comment text',
       'timestamps',
+      'destinations of links inside comments',
+      "page author's name",
+      "main post's text",
       'never stored',
       'raw.githubusercontent.com',
       'without cookies',
@@ -103,5 +106,24 @@ describe('AMO / Chrome manifest settings', () => {
 
   it.skipIf(!existsSync(built('chrome-mv3')))('built Chrome manifest has no browser_specific_settings', () => {
     expect(read('chrome-mv3')).not.toHaveProperty('browser_specific_settings');
+  });
+});
+
+describe('hotfix fetch without a host permission', () => {
+  const source = readFileSync('src/utils/remote-config.ts', 'utf8');
+
+  it('neither manifest asks for raw.githubusercontent.com', async () => {
+    for (const [browser, mv] of [['chrome', 3], ['firefox', 2]] as const) {
+      expect(JSON.stringify(await manifestFor(browser, mv)), browser).not.toContain('githubusercontent');
+    }
+  });
+
+  it('is a CORS simple request: no credentials, no custom headers (no preflight)', () => {
+    expect(source).toContain("credentials: 'omit'");
+    expect(source).not.toMatch(/headers\s*:\s*[{n]/); // no `headers: {…}` / `headers: new Headers(…)`
+  });
+
+  it('never runs from a content script', () => {
+    expect(readFileSync('src/content/config-manager.ts', 'utf8')).toMatch(/canFetchDirect: \(\) =>\s*typeof location !== 'undefined' && \/\^\(chrome\|moz\|safari-web\)-extension:\$\//);
   });
 });

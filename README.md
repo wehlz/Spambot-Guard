@@ -154,20 +154,27 @@ comments are left as written.
 | 40–69 | 🟡 yellow | Caution |
 | 0–39 | 🔴 red | Likely automated |
 
-**Red needs real evidence.** Only a scam mechanism (contact handoff, lure,
-testimonial, lookalike or disguised link, and the other scam families below)
-or coordination across accounts can take an account below 40. Username and
-comment-shape signals (digits, generic handles, caps, emoji, repetition, short
-comments, link counts, spam phrases, LLM boilerplate, account metadata,
-username clustering) stop at trust 40 (yellow) however many fire.
+**How far each kind of evidence can go:**
+
+- **Username and comment shape alone never flag anyone.** Digits, generic
+  handles, caps, emoji, repeated letters and short comments stop at trust 70
+  (unflagged) however many fire: that is how people laugh and cheer.
+- **Weak content cues stop at yellow.** Spam phrases, link counts, LLM
+  boilerplate, account metadata, username clustering and shock framing can
+  reach trust 40, never below.
+- **Red needs real evidence:** a scam mechanism (contact handoff, lure,
+  testimonial, lookalike or disguised link, and the other scam families
+  below) or coordination across accounts.
+
 Platform-assigned handles (TikTok `user8273649182`, YouTube `@user-…`, Reddit
-`Adjective_Noun_1234`) carry no username weight at all.
+`Adjective_Noun_1234`) and handles ending in a year (`mike1987`, 1930–2029)
+carry no username weight at all.
 
 ### Per-comment heuristics
 
 | Signal | Points | Scope | Fires when |
 |---|---:|---|---|
-| Username ends with digits | +20 | username | username ends in 4+ digits (not a platform-default handle; a generic `user1234` counts once, as generic) |
+| Username ends with digits | +20 | username | username ends in 4+ digits, except a year (`1930`–`2029`) or a platform-default handle; a generic `user1234` counts once, as generic |
 | Randomized username pattern | +15 | username | letters + `_` + 6+ hex chars containing a digit (`user_4f9a3b`) |
 | Generic username pattern | +20 | username | `user` / `guest` / `account` / `player` followed only by digits (not on TikTok, where `user` + digits is the default handle) |
 | Very short comment | +5 | content | fewer than 10 characters |
@@ -178,12 +185,12 @@ Platform-assigned handles (TikTok `user8273649182`, YouTube `@user-…`, Reddit
 | Repetitive characters | +10 | content | the same character 5+ times in a row |
 | LLM boilerplate text | +15 | content | verbatim self-disclosure such as "as an AI language model" |
 | Spam phrase | +20 | content | whole-word "click here", "free money", "dm me", "limited time offer" |
-| Link-in-bio lure | +25 | content | "check my bio/pfp", "link in bio", "🍑 in bio", including spaced-out "c.h.e.c.k m.y b.i.o". "Check out my channel" is self-promotion and doesn't count. |
-| Contact handoff | +40 | content | `t.me` / `wa.me` / `signal.me` links, an `@handle` next to Telegram/WhatsApp/…, "message her on WhatsApp", "dm me on tg", `tg: anna_invest`, or a `+CC` international phone number. Instagram / Facebook / Discord need a third-person pointer ("contact her on IG"), "search her name on …" or a handle, **plus** a money or vouch context: "add me on discord" and "my ig is @…" never count. Spanish, Portuguese, Russian, Turkish, Indonesian and Hindi (Latin script) need a third-person contact verb + app ("escríbele por WhatsApp", "пишите ей в телеграм") **plus** an earnings claim. A bare mention of "Telegram", a date or a statistic never counts. |
-| Investment testimonial pattern | +25 | content | a profit claim ("$3k → $41k", "made $12,000") **plus** a named advisor, "helped me" or a vouch ("she's legit"). A profit claim alone doesn't count. |
+| Link-in-bio lure | +25 | content | "check my bio/pfp", "link in bio", "🍑 in bio", including spaced-out "c.h.e.c.k m.y b.i.o". "Check out my channel / page / profile / link" is self-promotion and only counts next to a suggestive or money cue ("check my profile 🍑", "make $5k a week, check my page"). |
+| Contact handoff | +40 | content | `t.me` / `wa.me` / `signal.me` links, an `@handle` next to Telegram/WhatsApp/…, "message her on WhatsApp", "dm me on tg", `tg: anna_invest`, or a `+CC` international phone number. Instagram / Facebook / Discord need a third-person pointer ("contact her on IG"), "search her name on …" or a handle, **plus** a money context (earnings, investing, crypto): "add me on discord", "my ig is @…" and "contact her on instagram for commissions" never count. Spanish, Portuguese, Russian, Turkish, Indonesian and Hindi (Latin script) need a third-person contact verb + app ("escríbele por WhatsApp", "пишите ей в телеграм") **plus** an earnings claim. A bare mention of "Telegram", a date or a statistic never counts. |
+| Investment testimonial pattern | +35 | content | a profit claim in money or crypto ("$3k → $41k", "made $12,000", "grew 1.5 BTC to 6 BTC", "withdrew 3,000 USDT", €/£ too) **plus** a named advisor, "helped me", a vouch ("she's legit") or a credential ("a licensed broker"); or a named advisor vouched for or credentialed in a finance context. A profit claim alone doesn't count. |
 | Lookalike domain | +65 | content | a typo-squatted brand domain such as `steamcomrnunity.com`, `steam-community.ru`, `dlscord.gift`, `paypa1.com`, or a **mixed-script** host such as `stеamcommunity.com` with a Cyrillic "е" (checked on the raw text, before normalization folds it back to the real domain). One link is enough. |
 | Lookalike / spoofed news domain | +50 | content | a news or reference outlet faked with Cyrillic or Greek letters (`wаshingtonpost.com`), Punycode (`xn--…`, decoded and compared), digit tricks (`reuter5.com`) or the exact outlet name on a throwaway TLD (`washingtonpost.pm`, the "Doppelgänger" pattern). Real outlets, their subdomains (`world.reuters.com`) and their country editions (`forbes.it`, `dw.de`) never fire. Counted once when the generic lookalike check sees the same host. |
-| Fake support account threat | +45 | content | "your account has been reported / suspended", "pending ban" **plus** "add me", "contact me" or another contact cue |
+| Fake support account threat | +45 | content | "your account has been reported / suspended", "pending ban", or "I accidentally reported your account" **plus** "add me", "contact me", a fake admin / support contact ("contact the Steam admin") or a labelled Discord handle (`discord: steamadmin_7731`) |
 | Recovery scam | +45 | content | recovering stolen / lost / hacked funds, crypto or accounts **plus** "DM me", a contact cue or an `@handle` ("got my stolen BTC back thanks to @…"). Warning people that lost crypto *can't* be recovered doesn't count. |
 | Wallet drainer or airdrop phishing | +50 | content | "wallet out of sync / compromised" **plus** a validate / rectify action or a link, or a `claim` / `airdrop` / `connect-wallet` URL on a high-abuse TLD (`.xyz`, `.top`, `.app`, …) |
 | Fake giveaway handoff | +45 | content | "you've been selected as a winner", "claim your prize" **plus** a messaging app or contact cue |
@@ -279,14 +286,16 @@ in memory for the tooltip only and never change a score.
 |---|---|
 | `storage` | Saves your settings and the cached selector hotfixes, locally only. |
 | Host access to `youtube.com`, `reddit.com`, `twitter.com`, `x.com`, `tiktok.com`, `steamcommunity.com`, `steampowered.com` | Runs the content script that reads comments and draws badges, on these sites only (never `<all_urls>`). |
-| Host access to `raw.githubusercontent.com` | Fetches the selector hotfix file (`config.json`). |
 
 No other permissions are requested: there's no `tabs`, `activeTab`, `scripting`,
 `downloads`, `clipboardWrite` or `<all_urls>`. The popup talks to the current
 tab only by sending a message to Spambot Guard's own content script.
 
 **The one network request:** the background worker fetches `config.json`
-from this repo's `config` branch, without cookies.
+from this repo's `config` branch, without cookies. It needs no host
+permission: GitHub serves the file to any origin, and the request is a plain
+CORS GET with no custom headers, so `raw.githubusercontent.com` never appears
+on the install screen.
 - A valid response is cached for **24 hours**.
 - If the fetch fails (404, offline, invalid document), the extension runs on
   its built-in selectors and **waits 6 hours** before trying again, so a
@@ -313,16 +322,16 @@ For SQL / Power BI / Tableau analysis of eval runs, see [analytics/](analytics/R
 <!-- eval:start (generated by `npm run eval:readme` — do not edit by hand) -->
 > **Seed benchmark — synthetic data.** These numbers come from hand-written regression cases (hard-negative humans, obvious bots, and subtle bots the heuristics are *expected* to miss). They show the scoring logic behaves as designed; they are **not** a real-world accuracy claim. Real labeled snapshots will replace them.
 
-**169 labeled comments** (48 bot / 121 human) · ROC-AUC **0.964**
+**176 labeled comments** (50 bot / 126 human) · ROC-AUC **0.965**
 
 | Threshold | Precision | Recall | F1 | Human false-positive rate |
 |---|---:|---:|---:|---:|
-| Red badge — "Likely automated" (trust < 40) | 100.0% | 54.2% | 70.3% | **0.0%** (0 of 121 humans; 95% upper bound 3.1%) |
-| Yellow or red (trust < 70) | 100.0% | 91.7% | 95.7% | **0.0%** (0 of 121 humans; 95% upper bound 3.1%) |
+| Red badge — "Likely automated" (trust < 40) | 100.0% | 52.0% | 68.4% | **0.0%** (0 of 126 humans; 95% upper bound 3.0%) |
+| Yellow or red (trust < 70) | 100.0% | 92.0% | 95.8% | **0.0%** (0 of 126 humans; 95% upper bound 3.0%) |
 
 Upper bounds are Wilson 95% intervals. Zero flagged humans in a sample this size is not a 0% rate: ruling out a 0.5% rate needs roughly 770 real humans with none flagged.
 
-Signals that most often fire on humans in this set: Excessive emojis (8 of 121), Repetitive characters (5 of 121), All caps content (4 of 121).
+Signals that most often fire on humans in this set: Excessive emojis (12 of 126), Repetitive characters (8 of 126), All caps content (6 of 126).
 <!-- eval:end -->
 
 **Help make these numbers real:** export snapshots of threads you know well,

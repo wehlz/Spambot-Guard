@@ -32,7 +32,7 @@ export interface SignalSpec {
 const P = HEURISTIC_POINTS;
 
 export const HEURISTIC_SIGNALS: SignalSpec[] = [
-  { flag: 'Username ends with digits', category: 'username', points: P.usernameEndsWithDigits, trigger: 'username ends in 4+ digits (not a platform-default handle, not already generic)' },
+  { flag: 'Username ends with digits', category: 'username', points: P.usernameEndsWithDigits, trigger: 'username ends in 4+ digits (not a 1930–2029 year, not a platform-default handle, not already generic)' },
   { flag: 'Randomized username pattern', category: 'username', points: P.randomHexUsername, trigger: 'letters + "_" + 6+ hex chars containing a digit (user_4f9a3b)' },
   { flag: 'Generic username pattern', category: 'username', points: P.genericUsername, trigger: 'user/guest/account/player followed only by digits (not a platform-default handle)' },
   { flag: 'Very short comment', category: 'content', points: P.veryShortComment, trigger: 'fewer than 10 characters' },
@@ -43,12 +43,12 @@ export const HEURISTIC_SIGNALS: SignalSpec[] = [
   { flag: 'Repetitive characters', category: 'content', points: P.repetitiveCharacters, trigger: 'same character 5+ times in a row' },
   { flag: 'LLM boilerplate text', category: 'content', points: P.llmBoilerplate, trigger: 'verbatim "as an AI language model"-style self-disclosure' },
   { flag: 'Spam phrase', category: 'content', points: P.spamPhrase, trigger: 'whole-word "click here", "free money", "dm me", "limited time offer" (after normalization)' },
-  { flag: 'Link-in-bio lure', category: 'content', points: P.linkInBioLure, trigger: '"check my bio/pfp", "link in bio", "🍑 in bio", incl. spaced-out "c.h.e.c.k m.y b.i.o"' },
+  { flag: 'Link-in-bio lure', category: 'content', points: P.linkInBioLure, trigger: '"check my bio/pfp", "link in bio", "🍑 in bio", incl. spaced-out "c.h.e.c.k m.y b.i.o"; "check out my page/profile/link/channel" only with a suggestive or money cue' },
   { flag: 'Contact handoff', category: 'content', points: P.contactHandoff, trigger: 't.me / wa.me / signal.me links, @handle next to Telegram/WhatsApp/…, "message her on WhatsApp", +CC phone numbers' },
-  { flag: 'Investment testimonial pattern', category: 'content', points: P.investmentTestimonial, trigger: 'profit claim + advisor name / "helped me" / vouch, or a vouched-for advisor in a finance context' },
+  { flag: 'Investment testimonial pattern', category: 'content', points: P.investmentTestimonial, trigger: 'profit claim in money or crypto (BTC/ETH/USDT/SOL/USD/EUR/GBP, $ € £) + advisor name / "helped me" / vouch / credential ("licensed broker"), or a vouched-for or credentialed advisor in a finance context' },
   { flag: 'Lookalike domain', category: 'content', points: P.lookalikeDomain, trigger: 'typo-squatted brand domain (steamcomrnunity.com, dlscord.gift, paypa1…) or a mixed-script host (Cyrillic "е" in stеamcommunity.com)' },
   { flag: 'Lookalike / spoofed news domain', category: 'content', points: P.spoofedNewsDomain, trigger: 'a news / reference outlet domain faked with Cyrillic or Greek letters, Punycode (xn--), digit tricks (reuter5.com) or the exact name on a throwaway TLD (washingtonpost.pm); real outlets, their subdomains and country editions never fire' },
-  { flag: 'Fake support account threat', category: 'content', points: P.fakeSupport, trigger: '"your account has been reported/suspended" or "pending ban" plus "add me" / "contact me" / a contact handoff' },
+  { flag: 'Fake support account threat', category: 'content', points: P.fakeSupport, trigger: '"your account has been reported/suspended", "pending ban" or "I accidentally reported your account" plus "add me" / "contact me" / a contact handoff / a fake admin or support contact / a labelled Discord handle' },
   { flag: 'Recovery scam', category: 'content', points: P.recoveryScam, trigger: 'recovering stolen/lost/hacked funds, crypto or accounts plus DM / contact cue / non-leading @handle' },
   { flag: 'Wallet drainer or airdrop phishing', category: 'content', points: P.walletDrainer, trigger: '"wallet out of sync / compromised" plus validate-rectify action or link, or a claim/airdrop/connect-wallet URL on a high-abuse TLD' },
   { flag: 'Fake giveaway handoff', category: 'content', points: P.giveawayHandoff, trigger: '"you\'ve been selected as a winner" / "claim your prize" plus a messaging app or contact cue' },

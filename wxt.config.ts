@@ -38,8 +38,9 @@ export default defineConfig({
     // No activeTab: the popup only uses tab.id with tabs.query + tabs.sendMessage
     // to our own content scripts, which need no permission.
     permissions: ['storage'],
-    // Five supported platforms + the remote-config host. Keep this narrow:
-    // broad host access triggers scary install warnings and slow store review.
+    // The five supported platforms only. Keep this narrow: broad host access
+    // triggers scary install warnings and slow store review. The hotfix fetch
+    // needs no host permission (src/utils/remote-config.ts).
     host_permissions: [
       '*://*.youtube.com/*',
       '*://*.reddit.com/*',
@@ -48,7 +49,6 @@ export default defineConfig({
       '*://*.tiktok.com/*',
       '*://*.steamcommunity.com/*',
       '*://*.steampowered.com/*',
-      'https://raw.githubusercontent.com/*',
     ],
     action: {
       default_title: 'Spambot Guard',

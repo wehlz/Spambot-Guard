@@ -148,7 +148,7 @@ const THIRD_PARTY_SOCIAL = new RegExp(
 );
 const SOCIAL_HANDLE = new RegExp(`\\b${SOCIAL_APP}\\b\\W+(?:[a-z]+\\W+){0,3}?@([a-z0-9_.]{4,32})`, 'g');
 const SEARCH_NAME = /\b(?:search|look up|google|find)\s+(?:her|his|their)\s+(?:full\s+)?name\s+(?:on|in)\s+[a-z]/;
-/** Money / vouch context for the social-app rules ("he trades skins" is not one; "I trade with her" is). */
+/** Money context for the social-app rules ("he trades skins" is not one; "I trade with her" is). */
 const SOCIAL_MONEY =
   /\b(?:invest\w*|crypto|bitcoin|btc|usdt|forex|profits?|income|payouts?|broker|account manager|signals|trad(?:e|ed|ing) with)\b/;
 
@@ -214,12 +214,10 @@ export function detectContactHandoff(deob: string): ContactHandoff {
   // Social apps: pointer (third person / handle / "search her name") + money or vouch.
   const socialHandles = [...deob.matchAll(SOCIAL_HANDLE)].map((m) => m[1]!.replace(/\.+$/, ''));
   const socialPointer = THIRD_PARTY_SOCIAL.test(deob) || SEARCH_NAME.test(deob);
-  const moneyOrVouch =
-    SOCIAL_MONEY.test(deob) ||
-    PROFIT_CLAIM.some((re) => re.test(deob)) ||
-    VOUCH.some((re) => re.test(deob)) ||
-    HELPED_ME.test(deob);
-  if (moneyOrVouch && (socialPointer || (socialHandles.length > 0 && FINANCE.test(deob)))) {
+  // Money, not praise: "she helped me with my portfolio, contact her on
+  // instagram for commissions" is an artist referral.
+  const money = SOCIAL_MONEY.test(deob) || PROFIT_CLAIM.some((re) => re.test(deob));
+  if (money && (socialPointer || (socialHandles.length > 0 && FINANCE.test(deob)))) {
     found = true;
     for (const h of socialHandles) targets.add(`contact:${h}`);
   }
@@ -247,12 +245,20 @@ export function detectContactHandoff(deob: string): ContactHandoff {
 const FINANCE =
   /\b(?:invest(?:ed|ing|ment|ments|or)?|trad(?:e|ed|es|ing|er)|crypto|bitcoin|btc|eth|usdt|forex|portfolio|profits?|returns?|earn(?:ed|ings|ing)?|income|payouts?|withdraw(?:al|n|als)?|financial|broker|account manager)\b/;
 
-/** "$3k … reach(ed) … $41k", "made $12,000", "withdrew $8k" */
+/** An amount of money or crypto: "$3k", "€500", "1.5 btc", "2,000 usdt", "300 dollars". */
+const AMOUNT =
+  '(?:[$€£]\\s?\\d[\\d,.]*\\s?k?\\b|\\b\\d[\\d,.]*\\s?k?\\s?(?:btc|eth|usdt|sol|usd|eur|gbp|bitcoin|dollars|euros|pounds|grand)\\b)';
+
+/** "$3k … reach(ed) … $41k", "grow 1.5 BTC to 6 BTC", "made $12,000", "withdrew 2 eth" */
 const PROFIT_CLAIM = [
-  /\$\s?\d[\d,.]*\s?k?\b[^$]{0,80}?\b(?:to|into|now|reach|reached|turned|grew|became|over|got)\b[^$]{0,40}?\$\s?\d/,
-  /\b(?:made|earned|profit(?:ed)?|returns? of|withdrew|cashed out|received)\s+(?:over\s+|about\s+|around\s+|up to\s+)?\$\s?\d[\d,.]*\s?(?:k|usd|dollars|grand)?\b/,
+  new RegExp(`${AMOUNT}[^\\n]{0,80}?\\b(?:to|into|now|reach|reached|turned|grew|became|over|got)\\b[^\\n]{0,40}?${AMOUNT}`),
+  new RegExp(`\\b(?:made|earned|profit(?:ed)?|returns? of|withdrew|cashed out|received)\\s+(?:over\\s+|about\\s+|around\\s+|up to\\s+)?${AMOUNT}`),
   /\b\d{2,}\s?(?:%|percent|x)\s+(?:profit|returns?|roi|gains?)\b/,
 ];
+
+/** "a licensed broker", "certified trader", "registered financial advisor": the scam's credential line. */
+const CREDENTIAL =
+  /\b(?:licensed|certified|registered|regulated|professional|expert)\s+(?:crypto\s+|forex\s+|financial\s+|investment\s+)?(?:broker|trader|advisor|adviser|account manager|investment manager|analyst|portfolio manager)\b/;
 
 const STOP = new Set(['and', 'the', 'is', 'was', 'a', 'an', 'of', 'to', 'in', 'on', 'for', 'with', 'my', 'me', 'you', 'it']);
 const ADVISOR =
@@ -321,7 +327,8 @@ export function detectTestimonial(norm: string, raw = ''): Testimonial {
 
   // A profit claim plus a person behind it, or a named advisor vouched for in
   // a financial context. A bare "$5k profit" or "Mr Beast helped me" is not.
-  const found = (profit && (advisor || helped || vouch)) || (advisor && vouch && finance);
+  const credential = CREDENTIAL.test(norm);
+  const found = (profit && (advisor || helped || vouch || credential)) || (advisor && (vouch || credential) && finance);
   // Reply-chain shill: a payout claim backed by a person ("you know Sarah
   // Mitchell too? She is amazing, just got my second payout").
   const payoutShill =
@@ -336,13 +343,23 @@ export const isWarning = (norm: string): boolean => WARNING.test(norm);
 // Link-in-bio lures and spam phrases
 
 const LURE_PATTERNS = [
-  // "the" only with bio/pfp; "check out my channel" is how small creators
-  // promote themselves, not a lure.: "see the link in the description" is how humans talk.
-  /\b(?:check|look at|see|visit|peep|tap|click|go to)\s+(?:out\s+)?(?:my\s+(?:bio|pfp|profile pic|profile|page|link)|the\s+(?:bio|pfp))\b/,
+  // "the" only with bio/pfp: "see the link in the description" is how humans talk.
+  /\b(?:check|look at|see|visit|peep|tap|click|go to)\s+(?:out\s+)?(?:my\s+(?:bio|pfp|profile pic)|the\s+(?:bio|pfp))\b/,
   /\b(?:link|links|info|details|pics?|content|more|vids?|🍑|🔞)\s+(?:is\s+|are\s+)?in\s+(?:my\s+|the\s+)?(?:bio|pfp|profile)\b/,
   /\b(?:bio|pfp)\s+(?:for|has)\s+(?:more|the link|pics?|content|details)\b/,
   /(?:🍑|🔞|💦|😈)\s*(?:in|on|→|👉)?\s*(?:my\s+)?(?:bio|pfp|profile)\b/,
 ];
+/**
+ * "check out my page / profile / link / channel" is how creators promote
+ * themselves. It is a lure only next to a suggestive or money cue
+ * ("check my profile 🍑", "make 5k a week, check my page").
+ */
+const SELF_PROMO = /\b(?:check|look at|see|visit|peep|tap|click|go to)\s+(?:out\s+)?my\s+(?:profile|page|link|channel)\b/;
+const EARN_OFFER = /\b(?:make|earn|making|earning)\s+[$€£]?\d[\d,.]*\s?k?\b/;
+const selfPromoLure = (text: string) =>
+  SELF_PROMO.test(text) &&
+  (SUGGESTIVE.test(text) || SOCIAL_MONEY.test(text) || EARN_OFFER.test(text) || PROFIT_CLAIM.some((re) => re.test(text)));
+
 /** Joined spaced-out runs that are lures ("c.h.e.c.k m.y b.i.o"). */
 const LURE_RUNS = ['checkmybio', 'linkinbio', 'linkinmybio', 'checkmyprofile', 'lookatmyprofile', 'checkmypfp', 'lookatmypfp', 'inmybio'];
 
@@ -362,7 +379,7 @@ export function containsPhrase(text: string, phrase: string): boolean {
 }
 
 const lureIn = (text: string, runs: string[]) =>
-  LURE_PATTERNS.some((re) => re.test(text)) || runs.some((r) => LURE_RUNS.some((l) => r.includes(l)));
+  LURE_PATTERNS.some((re) => re.test(text)) || selfPromoLure(text) || runs.some((r) => LURE_RUNS.some((l) => r.includes(l)));
 
 const spamPhraseIn = (text: string, runs: string[]) =>
   SPAM_PHRASES.find(
@@ -520,7 +537,13 @@ const HANDLE_MENTION = /(?<!^)(?<![\w@])@[a-z0-9_]{4,32}\b/;
 
 /** Fake support: "your account has been reported… add me to resolve". */
 const ACCOUNT_THREAT =
-  /\b(?:your|ur)\s+(?:\w+\s+){0,2}?account\s+(?:has been|have been|was|is|will be|got|is being)\s+(?:temporarily\s+|permanently\s+)?(?:reported|flagged|suspended|locked|restricted|banned|disabled|limited|terminated|compromised)\b|\b(?:pending|imminent)\s+(?:ban|suspension|termination)\b|\byou will be (?:permanently\s+)?(?:banned|suspended|locked)\b/;
+  /\b(?:your|ur)\s+(?:\w+\s+){0,2}?account\s+(?:has been|have been|was|is|will be|got|is being)\s+(?:temporarily\s+|permanently\s+)?(?:reported|flagged|suspended|locked|restricted|banned|disabled|limited|terminated|compromised)\b|\b(?:pending|imminent)\s+(?:ban|suspension|termination)\b|\byou will be (?:permanently\s+)?(?:banned|suspended|locked)\b|\b(?:i|we|my (?:little )?(?:brother|sister|friend|son|cousin))\s+(?:have\s+|just\s+)?(?:accidentally|accidently|mistakenly|by mistake)\s+(?:reported|flagged|banned)\s+(?:your|ur|you)\b|\breported\s+(?:your|ur)\s+(?:\w+\s+)?account\s+by\s+(?:mistake|accident)\b/;
+
+/** The fake fixer in "I accidentally reported you… contact the Steam admin". */
+const FAKE_ADMIN_CONTACT =
+  /\b(?:contact|message|msg|add|dm|write to|reach out to|talk to|text)\s+(?:the\s+|a\s+|an\s+)?(?:steam\s+|valve\s+|discord\s+|official\s+|community\s+)?(?:admin|administrator|moderator|support|staff|employee|agent)s?\b/;
+/** "discord: steamadmin_7731", "discord is admin.valve#0001": a labelled handle, not the word "discord". */
+const DISCORD_HANDLE = /\bdiscord\s*(?::|-|\bis\b|\bid\b|\btag\b)\s*@?[a-z0-9_.]*[_\d.#][a-z0-9_.#]*/;
 
 /** Recovery: a recovery claim about a stolen/lost asset … */
 const RECOVERY_CLAIM =
@@ -578,7 +601,7 @@ export function detectScamFamilies(deob: string, contactFound: boolean, lure: bo
   const contact = contactFound || DIRECT_CONTACT.test(deob);
   const hasDomain = /\b(?:[a-z0-9-]+\.)+[a-z]{2,24}\b/.test(deob);
   return {
-    fakeSupport: ACCOUNT_THREAT.test(deob) && contact,
+    fakeSupport: ACCOUNT_THREAT.test(deob) && (contact || FAKE_ADMIN_CONTACT.test(deob) || DISCORD_HANDLE.test(deob)),
     recovery:
       RECOVERY_CLAIM.test(deob) && RECOVERY_ASSET.test(deob) && (contact || HANDLE_MENTION.test(deob)),
     walletDrainer:

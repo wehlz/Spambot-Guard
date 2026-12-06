@@ -6,7 +6,7 @@
  */
 import { normalizeUsername } from '../../core';
 import type { ContextLabel, DetectionResult } from '../../types';
-import { visibleText } from '../../utils/dom-helpers';
+import { isStaleNode, visibleText } from '../../utils/dom-helpers';
 import { CLEAR_TOOLTIP_TEXT, contextText, isClearResult, isFlagged, renderDetails } from './details';
 import { icon } from './icons';
 import { usernameFallbacks, type PageScanResult } from './scan';
@@ -240,6 +240,7 @@ export function renderInlineBadges(page: PageScanResult): number {
       continue;
     }
     for (const node of nodes) {
+      if (isStaleNode(node, platform)) continue;
       const result = page.map.get(normalizeUsername(visibleText(node)));
       if (result && node instanceof HTMLElement && upsert(node, result, touched)) inserted += 1;
     }

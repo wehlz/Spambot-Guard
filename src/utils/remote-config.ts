@@ -1,11 +1,13 @@
 /**
  * Shared remote-config constants and fetch helper.
  *
- * The fetch MUST run in the background service worker (or an extension
- * page like the popup): content scripts inherit the host page's CORS
- * policy since Chrome 85, so fetching from reddit.com/youtube.com throws
- * `TypeError: Failed to fetch`. `host_permissions` only exempts
- * extension-origin contexts.
+ * The fetch runs only in the background worker or an extension page (the
+ * popup), never in a content script, whose requests count as the host page's.
+ *
+ * No host permission: raw.githubusercontent.com answers every origin with
+ * `Access-Control-Allow-Origin: *`, and this is a CORS "simple" request (GET,
+ * no credentials, no custom headers), so there is no preflight and the
+ * install screen lists only the five supported sites.
  */
 
 /**
@@ -65,7 +67,8 @@ export async function fetchRemoteConfigDirect(): Promise<unknown> {
       res = await fetch(CONFIG_URL, {
         cache: 'no-cache',
         credentials: 'omit',
-        headers: { Accept: 'application/json' },
+        // No custom headers: anything beyond the CORS-safelisted ones would
+        // trigger a preflight.
         signal: controller.signal,
       });
     } catch (error) {

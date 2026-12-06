@@ -111,27 +111,36 @@ function iconButton(className: string, name: IconName, label: string): HTMLEleme
   return button;
 }
 
+function onKey(event: KeyboardEvent): void {
+  if (!keysArmed || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (event.key === 'Escape') {
+    disarmKeys();
+    return paint();
+  }
+  if (event.key !== 'j' && event.key !== 'k') return;
+  const t = event.target as HTMLElement | null;
+  if (t?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t?.tagName ?? '')) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  jump(event.key === 'j' ? 1 : -1);
+}
+
 function armKeys(): void {
   keysArmed = true;
   if (keysInstalled) return;
   keysInstalled = true;
-  document.addEventListener(
-    'keydown',
-    (event) => {
-      if (!keysArmed || event.ctrlKey || event.metaKey || event.altKey) return;
-      if (event.key === 'Escape') {
-        keysArmed = false;
-        return paint();
-      }
-      if (event.key !== 'j' && event.key !== 'k') return;
-      const t = event.target as HTMLElement | null;
-      if (t?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t?.tagName ?? '')) return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      jump(event.key === 'j' ? 1 : -1);
-    },
-    true,
-  );
+  document.addEventListener('keydown', onKey, true);
+}
+
+/**
+ * Give j / k back to the page (YouTube seek, X next post): on Escape, when
+ * the pill closes or goes away, and on every navigation.
+ */
+export function disarmKeys(): void {
+  keysArmed = false;
+  if (!keysInstalled) return;
+  keysInstalled = false;
+  document.removeEventListener('keydown', onKey, true);
 }
 
 function paint(): void {
@@ -157,7 +166,6 @@ function paint(): void {
   const close = iconButton('close', 'close', 'Hide the Spambot Guard summary on this page');
   close.addEventListener('click', () => {
     dismissed = true;
-    keysArmed = false;
     removeSummary();
   });
   pill.append(close);
@@ -190,6 +198,7 @@ export function renderSummary(next: PageSummary): void {
 }
 
 export function removeSummary(): void {
+  disarmKeys();
   if (host && tooltipAnchor() === host) hideTooltip();
   host?.remove();
   unlight();

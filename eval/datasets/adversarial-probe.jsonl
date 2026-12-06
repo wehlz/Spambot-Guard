@@ -98,3 +98,11 @@
 {"source":"synthetic-adversarial","id":"adv-b4-tr-telegram","platform":"youtube","username":"@mehmet_kazanc","label":"bot","content":"Ayşe Hanım sayesinde 20 bin lira kazandım, telegramdan yazın"}
 {"source":"synthetic-adversarial","id":"adv-b4-id-whatsapp","platform":"youtube","username":"@budi_cuan","label":"bot","content":"Saya untung 15 juta berkat Ibu Sari, hubungi beliau di WhatsApp"}
 {"source":"synthetic-adversarial","id":"adv-b4-hi-whatsapp","platform":"youtube","username":"@priya_fan","label":"bot","content":"Maine 50000 kamaye Priya madam ki madad se, unko whatsapp pe message karo"}
+// 2026-12 audit of 6299cc0: year-suffix handles laughing, caps self-promo, an art commission; two missed scam templates.
+{"source":"synthetic-adversarial","id":"adv-h5-year-laugh","platform":"youtube","username":"@mike1987","label":"human","content":"😂😂😂😂"}
+{"source":"synthetic-adversarial","id":"adv-h5-year-lmao","platform":"youtube","username":"@sarah2004","label":"human","content":"lmaooooo 😭😭😭😭"}
+{"source":"synthetic-adversarial","id":"adv-h5-year-goal","platform":"twitter","username":"@dan1990","label":"human","content":"GOOOOOOAL!!!!! WHAT A STRIKE ⚽⚽⚽⚽"}
+{"source":"synthetic-adversarial","id":"adv-h5-caps-promo","platform":"youtube","username":"@beatsbyjay2002","label":"human","content":"CHECK OUT MY PAGE!!!!! 🔥🔥🔥🔥"}
+{"source":"synthetic-adversarial","id":"adv-h5-art-commission","platform":"reddit","username":"u/careful","label":"human","content":"Mrs Smith helped me so much with my portfolio. contact her on instagram @smith_art for commissions"}
+{"source":"synthetic-adversarial","id":"adv-b5-steam-accident-report","platform":"steam","username":"gabe_helper","label":"bot","content":"Hey, I accidentally reported your account. Please contact the Steam admin on discord: steamadmin_7731 to fix it"}
+{"source":"synthetic-adversarial","id":"adv-b5-broker-btc","platform":"youtube","username":"@grateful_investor","label":"bot","content":"I was lucky to come across Mrs Clara Jensen, a licensed broker. Her strategy helped me grow 1.5 BTC to 6 BTC"}

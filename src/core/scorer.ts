@@ -78,22 +78,52 @@ export const RED_ELIGIBLE_FLAGS = [
 ] as const;
 
 /**
- * Shape-only signals (username digits / generic handle, caps, emoji,
- * repetition, short comment, links count, spam phrases, LLM boilerplate,
- * account metadata, username clustering, shock framing) describe how real
- * people type too. However many stack up, they stop at yellow.
+ * Pure username and comment-shape signals: how a handle looks and how
+ * someone types (caps, emoji, laughing "lmaooo", one-word replies). Alone,
+ * however many stack up, they never flag anyone: trust stays ≥ 70.
  */
-export const SHAPE_ONLY_MAX_SUSPICION = 60;
+export const SHAPE_FLAGS = [
+  'Username ends with digits',
+  'Randomized username pattern',
+  'Generic username pattern',
+  'Very short comment',
+  'Excessive emojis',
+  'All caps content',
+  'Repeated words',
+  'Repetitive characters',
+] as const;
+
+/** Shape-only ceiling: trust 70, the top of "unflagged". */
+export const SHAPE_ONLY_MAX_SUSPICION = 30;
+
+/**
+ * Weak content cues without a scam mechanism (spam phrases, link counts, LLM
+ * boilerplate, account metadata, username clustering, shock framing) can
+ * reach yellow, never red.
+ */
+export const WEAK_CUE_MAX_SUSPICION = 60;
 
 export function isRedEligibleFlag(flag: string): boolean {
   return RED_ELIGIBLE_FLAGS.some((f) => flag.startsWith(f));
 }
 
-/** Trust = 100 − suspicion, clamped to 0–100; shape-only results never go red. */
+export function isShapeFlag(flag: string): boolean {
+  return SHAPE_FLAGS.some((f) => flag.startsWith(f));
+}
+
+/** Any flag that says something about content or behavior, not just looks. "Page: …" never counts. */
+const isContentCue = (flag: string) => !isShapeFlag(flag) && !flag.startsWith('Page: ');
+
+/**
+ * Trust = 100 − suspicion, clamped to 0–100. Shape-only results stay
+ * unflagged, weak cues stop at yellow, red needs a scam or coordination signal.
+ */
 export function scoreHeuristics(heuristic: HeuristicResult): ScoredResult {
   const suspicion = heuristic.flags.some(isRedEligibleFlag)
     ? heuristic.score
-    : Math.min(heuristic.score, SHAPE_ONLY_MAX_SUSPICION);
+    : heuristic.flags.some(isContentCue)
+      ? Math.min(heuristic.score, WEAK_CUE_MAX_SUSPICION)
+      : Math.min(heuristic.score, SHAPE_ONLY_MAX_SUSPICION);
   const trustScore = Math.max(0, Math.min(100, 100 - suspicion));
   const suspicionLevel = suspicionLevelFromTrust(trustScore);
   return {
