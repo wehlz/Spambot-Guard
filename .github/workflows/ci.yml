@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Typecheck, test, build (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [20, 22]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Typecheck (extension)
+        run: npm run compile
+
+      - name: Typecheck (core, DOM-free)
+        run: npm run compile:core
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Build Chrome (MV3)
+        run: npm run build
+
+      - name: Build Firefox (MV2)
+        run: npm run build:firefox
+
+      # Informational for now: fails only if the harness itself errors.
+      # Gate on regressions once a real labeled baseline exists.
+      - name: Eval
+        if: matrix.node == 22
+        run: |
+          npm run eval -- --quiet --out "$RUNNER_TEMP/eval"
+          cat "$RUNNER_TEMP/eval/latest.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Analytics export (smoke test)
+        if: matrix.node == 22
+        run: npm run analytics:export -- --out "$RUNNER_TEMP/analytics"
+
+      - name: Upload build artifacts
+        if: matrix.node == 22
+        uses: actions/upload-artifact@v4
+        with:
+          name: extension-builds
+          path: |
+            dist/chrome-mv3
+            dist/firefox-mv2
+          retention-days: 7

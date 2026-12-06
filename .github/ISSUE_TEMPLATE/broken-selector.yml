@@ -1,0 +1,52 @@
+name: Broken selector / badges missing
+description: Badges or scores stopped appearing on a supported site (the site probably changed its page structure).
+labels: ["selectors", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks! Most of these can be fixed by a rule in `config.json` — no store release needed.
+        Tip: run a dev build (`npm run dev`) and look for `[Spambot Guard]` warnings in the page console.
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options: [YouTube, Reddit (new), Reddit (old.reddit.com), X / Twitter, TikTok, Steam]
+    validations:
+      required: true
+  - type: dropdown
+    id: logged-in
+    attributes:
+      label: Logged in?
+      options: [Logged in, Logged out, Both]
+    validations:
+      required: true
+  - type: input
+    id: page-type
+    attributes:
+      label: Page type
+      description: e.g. "watch page comments", "post comments", "profile". Please don't paste full private URLs.
+      placeholder: watch page comments
+    validations:
+      required: true
+  - type: checkboxes
+    id: what-broke
+    attributes:
+      label: What is missing?
+      options:
+        - label: Floating corner badge
+        - label: Inline badges next to usernames
+        - label: Popup page stats stay at "—"
+  - type: textarea
+    id: console
+    attributes:
+      label: "`[Spambot Guard]` console warnings"
+      description: e.g. "Found 40 comment containers but extracted 0 usernames — selectors may be stale".
+      render: text
+  - type: input
+    id: versions
+    attributes:
+      label: Extension version / browser
+      placeholder: 1.0.0 / Chrome 131
+    validations:
+      required: true

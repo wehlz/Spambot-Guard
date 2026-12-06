@@ -1,0 +1,51 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+.wxt/
+
+# Environment and secrets
+.env
+.env.local
+*.pem
+
+# Local browser profiles used for manual testing (contain cookies/logins)
+.chrome-test-profile/
+.*-profile/
+*-test-profile/
+.output/
+
+# Test / eval artifacts
+coverage/
+web-ext-artifacts/
+*.zip
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs
+*.log
+npm-debug.log*
+
+# TypeScript
+*.tsbuildinfo
+
+# Eval datasets built from real page snapshots (real usernames/comments)
+eval/datasets/private/*
+!eval/datasets/private/.gitkeep
+
+# Analytics exports (may contain pseudonymized real snapshot data)
+analytics/out/
+
+# Local eval caches and scratch gate output
+.cache/
+.gate/

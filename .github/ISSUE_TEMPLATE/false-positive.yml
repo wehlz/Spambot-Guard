@@ -1,0 +1,52 @@
+name: Wrong score (false positive / negative)
+description: A real person was flagged, or an obvious bot wasn't. These reports directly improve accuracy.
+labels: ["accuracy", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Please be kind to the people involved.** Don't use issues to accuse specific accounts; redact usernames if you can.
+        The most useful thing you can attach is a **page snapshot**: popup → *Download page snapshot (JSON)* (or *Copy JSON*).
+        It contains only the extracted comments, platform and hostname — review it before posting, since it includes public usernames and comment text (and yours, if you commented).
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What went wrong?
+      options:
+        - A human was flagged (false positive)
+        - A bot was not flagged (false negative)
+        - Coordinated-activity flag looks wrong
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options: [YouTube, Reddit, X / Twitter, TikTok, Steam]
+    validations:
+      required: true
+  - type: input
+    id: score
+    attributes:
+      label: Score and flags shown
+      description: From the badge tooltip.
+      placeholder: "32 — Username ends with digits; Reply swarm detected"
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why do you think the score is wrong?
+    validations:
+      required: true
+  - type: textarea
+    id: snapshot
+    attributes:
+      label: Page snapshot (paste JSON or attach the file)
+      description: Drag the downloaded .json file here, or paste the copied JSON. Redact usernames you don't want public.
+      render: json
+  - type: input
+    id: versions
+    attributes:
+      label: Extension version / browser
+      placeholder: 1.0.0 / Firefox 133
