@@ -5,80 +5,134 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Spambot Guard</title>
   <style>
-    /* Follows the OS theme; every text pair is WCAG AA (4.5:1). */
+    /*
+     * One token set, both themes: light-dark() follows color-scheme, which is
+     * the OS ("System") unless Appearance sets data-theme on <html>.
+     * Blue is for controls only; amber / red only for flagged counts.
+     * Every text pair is WCAG AA (4.5:1); tests/popup-ui.test.ts checks it.
+     */
     :root {
-      color-scheme: dark;
-      --bg: #0f0f1a; --text: #e2e8f0; --muted: #94a3b8; --line: rgba(255, 255, 255, 0.08);
-      --surface: rgba(255, 255, 255, 0.04); --surface-2: rgba(255, 255, 255, 0.06); --surface-hover: rgba(255, 255, 255, 0.1);
-      --border: rgba(255, 255, 255, 0.1); --off: #2d3748; --on: #22c55e; --on-text: #0f0f1a; --focus: #86efac;
-      --safe: #22c55e; --caution: #eab308; --bot: #ef4444;
-      --note-bg: rgba(34, 197, 94, 0.08); --note-border: rgba(34, 197, 94, 0.25); --note-text: #cbd5e1; --link: #86efac;
+      color-scheme: light dark;
+      --bg: light-dark(#ffffff, #121316);
+      --surface: light-dark(#f5f6f8, #1b1d21);
+      --border: light-dark(#e5e7eb, #2b2e35);
+      --text: light-dark(#111827, #f3f4f6);
+      --muted: light-dark(#5c6470, #9ca3af);
+      --accent: light-dark(#2c6bed, #5b8ef4);
+      --on-accent: light-dark(#ffffff, #0b0c0e);
+      --track-off: light-dark(#878e99, #6b7280);
+      --caution: light-dark(#a15c07, #f5b841);
+      --danger: light-dark(#c01c28, #ff7b72);
     }
-    @media (prefers-color-scheme: light) {
-      :root {
-        color-scheme: light;
-        --bg: #ffffff; --text: #101828; --muted: #475467; --line: #e4e7ec;
-        --surface: #f2f4f7; --surface-2: #f2f4f7; --surface-hover: #e4e7ec;
-        --border: #d0d5dd; --off: #d0d5dd; --on: #067647; --on-text: #ffffff; --focus: #1d4ed8;
-        --safe: #067647; --caution: #b54708; --bot: #b42318;
-        --note-bg: #ecfdf3; --note-border: #abefc6; --note-text: #344054; --link: #067647;
-      }
-    }
+    :root[data-theme="light"] { color-scheme: light; }
+    :root[data-theme="dark"] { color-scheme: dark; }
+    /* Hidden for the few ms until a forced Light / Dark is applied: no flash. */
+    :root:not([data-ready]) body { visibility: hidden; }
+
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
-      width: 340px;
-      padding: 18px;
-      font: 13px/1.4 system-ui, -apple-system, 'Segoe UI', sans-serif;
-      background: var(--bg);
-      color: var(--text);
+      width: 340px; padding: 14px;
+      font: 13px/1.45 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg); color: var(--text);
+      -webkit-font-smoothing: antialiased;
     }
-    header { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
-    header img { width: 28px; height: 28px; }
-    header h1 { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
-    #version { margin-left: auto; font-size: 11px; color: var(--muted); padding: 2px 8px; border-radius: 10px; background: var(--surface-2); }
-    .note { display: flex; gap: 6px; margin-bottom: 14px; padding: 8px 10px; font-size: 11px; color: var(--note-text); border-radius: 8px; background: var(--note-bg); border: 1px solid var(--note-border); }
-    .note svg { flex: none; margin-top: 1px; }
-    .note a { color: var(--link); white-space: nowrap; }
-    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 14px; }
-    .stat { padding: 8px 4px; text-align: center; border-radius: 8px; background: var(--surface); }
-    .stat b { display: block; font-size: 17px; font-variant-numeric: tabular-nums; }
-    .stat span { font-size: 11px; color: var(--muted); }
-    #stat-safe { color: var(--safe); } #stat-caution { color: var(--caution); } #stat-bot { color: var(--bot); }
-    section { padding: 10px 0; border-top: 1px solid var(--line); }
-    h2 { margin-bottom: 6px; font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
-    .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0; }
-    .row[hidden] { display: none; }
-    .switch { position: relative; flex-shrink: 0; width: 36px; height: 20px; }
-    .switch input { opacity: 0; width: 0; height: 0; }
-    .switch span { position: absolute; inset: 0; cursor: pointer; border-radius: 20px; background: var(--off); transition: 0.2s; }
-    .switch span::before { content: ""; position: absolute; left: 3px; top: 3px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: 0.2s; }
-    .switch input:checked + span { background: var(--on); }
-    .switch input:checked + span::before { transform: translateX(16px); }
-    .switch input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 2px; }
-    .segmented { display: flex; margin-bottom: 6px; border-radius: 8px; overflow: hidden; border: 1px solid var(--border); }
-    .segmented label { flex: 1; padding: 5px 4px; font-size: 11px; text-align: center; color: var(--muted); cursor: pointer; }
-    .segmented input { position: absolute; opacity: 0; }
-    .segmented label:has(input:checked) { background: var(--on); color: var(--on-text); font-weight: 600; }
-    .segmented label:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: -2px; }
-    .hint { font-size: 11px; color: var(--muted); }
-    button { font: inherit; font-size: 12px; padding: 6px 10px; border-radius: 8px; cursor: pointer; color: var(--text); background: var(--surface-2); border: 1px solid var(--border); }
-    button:hover:not(:disabled) { background: var(--surface-hover); }
-    button:disabled { opacity: 0.4; cursor: not-allowed; }
-    .buttons { display: flex; gap: 6px; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    [hidden] { display: none !important; }
+
+    header { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+    header img { width: 28px; height: 28px; flex: none; }
+    .title { flex: 1; min-width: 0; }
+    h1 { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.25; }
+    #site-status { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .card { border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+    .metrics { padding: 12px 14px; }
+    .figures { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .figure { display: flex; align-items: baseline; gap: 6px; }
+    .figure b { font-size: 22px; font-weight: 600; line-height: 1.2; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+    .figure span { font-size: 12px; color: var(--muted); }
+    #stat-flagged[data-tone="caution"] { color: var(--caution); }
+    #stat-flagged[data-tone="danger"] { color: var(--danger); }
+    .breakdown { margin-top: 4px; font-size: 12px; font-weight: 500; }
+    .breakdown .caution { color: var(--caution); }
+    .breakdown .danger { color: var(--danger); }
+    .breakdown .sep { color: var(--muted); }
+    .metrics .hint { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border); }
+    .idle { font-size: 12px; color: var(--muted); }
+
+    .note { display: flex; gap: 8px; margin: 8px 2px 10px; font-size: 12px; color: var(--muted); }
+    .note svg { flex: none; margin-top: 2px; }
+
+    .group { margin-bottom: 10px; }
+    .item { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; padding: 7px 12px; }
+    .item + .item { border-top: 1px solid var(--border); }
+    .item.stack { display: block; }
+    .item.stack .label { display: block; margin-bottom: 2px; }
+    .text { min-width: 0; }
+    .label { font-weight: 500; cursor: pointer; }
+    .desc { font-size: 12px; line-height: 1.35; color: var(--muted); }
+    .hint { font-size: 12px; color: var(--muted); }
+
+    .switch { position: relative; flex: none; width: 34px; height: 20px; cursor: pointer; }
+    .switch input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+    .switch span { position: absolute; inset: 0; border-radius: 999px; background: var(--track-off); transition: background 0.15s; pointer-events: none; }
+    .switch span::before { content: ""; position: absolute; left: 2px; top: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2); transition: transform 0.15s; }
+    .switch input:checked + span { background: var(--accent); }
+    .switch input:checked + span::before { transform: translateX(14px); }
+    .switch input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .switch input:focus-visible { outline: none; }
+
+    .segmented { display: flex; flex: none; width: 176px; padding: 2px; gap: 2px; border-radius: 9px; background: var(--bg); border: 1px solid var(--border); }
+    .segmented label { position: relative; flex: 1; padding: 3px 6px; font-size: 12px; font-weight: 500; text-align: center; color: var(--muted); border-radius: 7px; cursor: pointer; }
+    .segmented label:hover { color: var(--text); }
+    .segmented input { position: absolute; opacity: 0; pointer-events: none; }
+    .segmented label:has(input:checked) { background: var(--accent); color: var(--on-accent); }
+    .segmented label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+    details { margin-bottom: 6px; }
+    summary { display: flex; align-items: center; gap: 6px; padding: 4px 2px; font-size: 12px; font-weight: 600; color: var(--muted); cursor: pointer; list-style: none; border-radius: 6px; }
+    summary::-webkit-details-marker { display: none; }
+    summary::before { content: ""; width: 6px; height: 6px; margin: 0 2px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform 0.15s; }
+    details[open] summary::before { transform: rotate(45deg); }
+    summary:hover { color: var(--text); }
+    details .card { margin-top: 6px; }
+    button { font: inherit; font-size: 12px; font-weight: 500; padding: 5px 10px; border-radius: 8px; cursor: pointer; color: var(--text); background: var(--bg); border: 1px solid var(--border); }
+    button:hover:not(:disabled) { border-color: var(--muted); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .buttons { display: flex; gap: 6px; margin-top: 8px; }
     .buttons button:first-child { flex: 1; }
-    #snapshot-status { margin-top: 6px; min-height: 1em; font-size: 11px; color: var(--muted); text-align: center; }
-    .support { display: flex; gap: 6px; }
-    .support a { flex: 1; padding: 6px; font-size: 11px; text-align: center; text-decoration: none; color: var(--muted); border-radius: 8px; background: var(--surface); border: 1px solid var(--border); }
-    .support a:hover { color: var(--text); }
-    @media (prefers-reduced-motion: reduce) { .switch span, .switch span::before { transition: none; } }
+    #snapshot-status { margin-top: 6px; min-height: 1em; font-size: 12px; color: var(--muted); }
+
+    footer { display: flex; justify-content: center; gap: 8px; font-size: 12px; color: var(--muted); }
+
+    @media (prefers-reduced-motion: reduce) { *, *::before { transition: none !important; } }
   </style>
 </head>
 <body>
   <header>
     <img src="/icons/icon-32.png" alt="" />
-    <h1>Spambot Guard</h1>
-    <span id="version"></span>
+    <div class="title">
+      <h1>Spambot Guard</h1>
+      <div id="site-status">Checking this page…</div>
+    </div>
+    <label class="switch" id="site-row" hidden title="Turn Spambot Guard on or off for this site">
+      <input type="checkbox" id="site-enabled" role="switch" aria-labelledby="site-label" />
+      <span></span>
+      <span id="site-label" hidden>On this site</span>
+    </label>
   </header>
+
+  <section class="card metrics" aria-label="This page">
+    <div class="figures" id="figures">
+      <div class="figure"><b id="stat-checked">0</b><span>Checked</span></div>
+      <div class="figure"><b id="stat-flagged" data-tone="none">0</b><span>Flagged</span></div>
+    </div>
+    <p class="breakdown" id="stat-breakdown" hidden></p>
+    <p class="hint" id="stat-reassure">Most pages show 0 flagged — that's normal. We only flag strong signals.</p>
+    <p class="idle" id="stat-idle" hidden></p>
+  </section>
 
   <p class="note" role="note">
     <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="7" width="10" height="7.5" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>
@@ -86,59 +140,84 @@
     <a href="https://github.com/wehlz/Spambot-Guard/blob/main/PRIVACY.md" target="_blank" rel="noopener noreferrer">Privacy policy</a></span>
   </p>
 
-  <div class="stats" aria-label="This page">
-    <div class="stat"><b id="stat-safe">—</b><span>Safe</span></div>
-    <div class="stat"><b id="stat-caution">—</b><span>Caution</span></div>
-    <div class="stat"><b id="stat-bot">—</b><span>Likely automated</span></div>
+  <div class="card group" role="group" aria-label="Protection">
+    <div class="item">
+      <div class="text">
+        <label class="label" for="enabled">Spambot Guard on</label>
+        <p class="desc" id="enabled-desc">Pauses checks on every site when off</p>
+      </div>
+      <label class="switch"><input type="checkbox" id="enabled" role="switch" aria-describedby="enabled-desc" /><span></span></label>
+    </div>
+    <div class="item">
+      <span class="label" id="badges-label">Badges</span>
+      <div class="segmented" role="radiogroup" aria-labelledby="badges-label">
+        <label><input type="radio" name="badges" value="flagged" />Flagged</label>
+        <label><input type="radio" name="badges" value="all" />All</label>
+        <label><input type="radio" name="badges" value="off" />Off</label>
+      </div>
+    </div>
+    <div class="item">
+      <div class="text">
+        <label class="label" for="collapseScams">Collapse likely scams</label>
+        <p class="desc" id="collapseScams-desc">Folds likely scams behind “Show anyway”</p>
+      </div>
+      <label class="switch"><input type="checkbox" id="collapseScams" role="switch" aria-describedby="collapseScams-desc" /><span></span></label>
+    </div>
+    <div class="item">
+      <div class="text">
+        <label class="label" for="coordinatedDetection">Coordination checks</label>
+        <p class="desc" id="coordinatedDetection-desc">Reply swarms and copy-paste bot rings</p>
+      </div>
+      <label class="switch"><input type="checkbox" id="coordinatedDetection" role="switch" aria-describedby="coordinatedDetection-desc" /><span></span></label>
+    </div>
+    <div class="item">
+      <div class="text">
+        <label class="label" for="showSourceContext">Source context labels</label>
+        <p class="desc" id="showSourceContext-desc">State media &amp; satire tags, never scored</p>
+      </div>
+      <label class="switch"><input type="checkbox" id="showSourceContext" role="switch" aria-describedby="showSourceContext-desc" /><span></span></label>
+    </div>
+    <div class="item">
+      <span class="label" id="appearance-label" title="On sites, System matches each site's own light or dark theme.">Appearance</span>
+      <div class="segmented" role="radiogroup" aria-labelledby="appearance-label">
+        <label><input type="radio" name="appearance" value="auto" />System</label>
+        <label><input type="radio" name="appearance" value="light" />Light</label>
+        <label><input type="radio" name="appearance" value="dark" />Dark</label>
+      </div>
+    </div>
   </div>
 
-  <section>
-    <label class="row">Spambot Guard on
-      <span class="switch"><input type="checkbox" id="enabled" /><span></span></span>
-    </label>
-    <label class="row" id="site-row" hidden><span id="site-label">On this site</span>
-      <span class="switch"><input type="checkbox" id="site-enabled" /><span></span></span>
-    </label>
-  </section>
-
-  <section>
-    <h2>Badges</h2>
-    <div class="segmented" role="radiogroup" aria-label="Badges">
-      <label><input type="radio" name="badges" value="flagged" />Flagged only</label>
-      <label><input type="radio" name="badges" value="all" />All comments</label>
-      <label><input type="radio" name="badges" value="off" />Off</label>
+  <details id="advanced">
+    <summary>Advanced</summary>
+    <div class="card">
+      <div class="item stack">
+        <span class="label">Page snapshot</span>
+        <p class="desc">Analyzed comments as local JSON (hostname only, no profile links). Nothing is uploaded.</p>
+        <div class="buttons">
+          <button id="snapshot-btn" disabled>Download JSON</button>
+          <button id="snapshot-copy-btn" disabled title="Use this if the download doesn't start.">Copy</button>
+        </div>
+        <div id="snapshot-status" role="status"></div>
+      </div>
+      <div class="item">
+        <div class="text">
+          <span class="label">Selector rules</span>
+          <p class="desc" id="config-status">Built-in</p>
+        </div>
+        <button id="refresh-btn">Check for fixes</button>
+      </div>
+      <div class="item">
+        <span class="label">Version</span>
+        <span class="hint" id="version"></span>
+      </div>
     </div>
-    <label class="row" title="Folds comments with a lookalike domain, disguised link, off-platform contact handoff, wallet-drainer or fake-support pattern. Each one has a Show anyway button.">Collapse likely scams
-      <span class="switch"><input type="checkbox" id="collapseScams" /><span></span></span>
-    </label>
-    <label class="row" title="Neutral info pills for state-affiliated media and satire sources. Never affects the score.">Source context labels
-      <span class="switch"><input type="checkbox" id="showSourceContext" /><span></span></span>
-    </label>
-    <label class="row" title="Near-identical comments, reply swarms and vouching chains across accounts on the page.">Coordination checks
-      <span class="switch"><input type="checkbox" id="coordinatedDetection" /><span></span></span>
-    </label>
-  </section>
+  </details>
 
-  <section>
-    <h2>Page snapshot</h2>
-    <div class="buttons">
-      <button id="snapshot-btn" disabled title="Saves the comments analyzed on this page as a local JSON file (hostname only, no full URL or profile links). Nothing is uploaded.">Download JSON</button>
-      <button id="snapshot-copy-btn" disabled title="Copy the same JSON to the clipboard (use this if the download doesn't start).">Copy</button>
-    </div>
-    <div id="snapshot-status" role="status"></div>
-  </section>
-
-  <section>
-    <div class="row">
-      <span class="hint" id="config-status">Selectors: built-in</span>
-      <button id="refresh-btn" title="Check now for selector hotfixes">Check for fixes</button>
-    </div>
-  </section>
-
-  <section class="support">
-    <a id="sponsor-github" target="_blank" rel="noopener">Sponsor on GitHub</a>
-    <a id="buy-coffee" target="_blank" rel="noopener">Buy Me a Coffee</a>
-  </section>
+  <footer>
+    <a id="sponsor-github" target="_blank" rel="noopener">Support the project</a>
+    <span aria-hidden="true">·</span>
+    <a id="github-link" href="https://github.com/wehlz/Spambot-Guard" target="_blank" rel="noopener noreferrer">GitHub</a>
+  </footer>
 
   <script src="./main.ts" type="module"></script>
 </body>

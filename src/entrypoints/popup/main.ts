@@ -4,22 +4,48 @@
  */
 import { browser } from 'wxt/browser';
 import { configManager } from '../../content/config-manager';
+import { HIGH_SUSPICION_LABEL } from '../../core/scorer';
 import { isPageSnapshot } from '../../core/snapshot';
 import type { ExtensionSettings } from '../../types';
 import { DONATION_LINKS } from '../../utils/donations';
 import { warn } from '../../utils/logger';
 import { MESSAGE, NO_CONTENT_SCRIPT_MESSAGE, type PageStatsResponse } from '../../utils/messages';
-import { loadSettings, saveSettings } from '../../utils/settings';
+import { loadSettings, saveSettings, SETTINGS_KEY } from '../../utils/settings';
 import { copyText, snapshotFilename, triggerDownload } from './export';
+import { pageMetrics } from './metrics';
+
+/**
+ * Theme first, before anything renders: a forced Light / Dark is applied
+ * before the body is shown (index.html hides it until data-ready), so the
+ * popup never flashes the OS theme. 'auto' sets nothing and lets CSS follow
+ * the OS.
+ */
+function applyAppearance(appearance: unknown): void {
+  const root = document.documentElement;
+  if (appearance === 'light' || appearance === 'dark') root.dataset.theme = appearance;
+  else delete root.dataset.theme;
+}
+const themeReady = (async () => {
+  try {
+    const stored = await browser.storage.local.get(SETTINGS_KEY);
+    applyAppearance((stored[SETTINGS_KEY] as { appearance?: unknown } | undefined)?.appearance);
+  } catch {
+    // Unreadable storage: stay on the OS theme. The popup is shown either way.
+  } finally {
+    document.documentElement.dataset.ready = '';
+  }
+})();
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const toggles = ['enabled', 'collapseScams', 'showSourceContext', 'coordinatedDetection'] as const;
 const SITE_NAMES: Record<string, string> = { youtube: 'YouTube', reddit: 'Reddit', twitter: 'X', tiktok: 'TikTok', steam: 'Steam' };
+const SUPPORTED = 'YouTube, Reddit, X, TikTok or Steam';
 
 let settings: ExtensionSettings;
 let platform = '';
 let prepared: { json: string; filename: string; summary: string } | null = null;
 let snapshotError = NO_CONTENT_SCRIPT_MESSAGE;
+let stats: PageStatsResponse['stats'] | undefined;
 
 /** Ask the active tab's content script; undefined when there is none. */
 async function askTab<T>(type: string): Promise<T | undefined> {
@@ -36,11 +62,60 @@ function render(): void {
   for (const key of toggles) $<HTMLInputElement>(key).checked = settings[key];
   const badges = settings.showBadges ? settings.badgeDensity : 'off';
   for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="badges"]')) radio.checked = radio.value === badges;
+  for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="appearance"]')) radio.checked = radio.value === settings.appearance;
+  applyAppearance(settings.appearance);
+  const site = SITE_NAMES[platform] ?? platform;
+  const siteOn = !settings.disabledSites.includes(platform);
   if (platform) {
     $('site-row').hidden = false;
-    $('site-label').textContent = `On ${SITE_NAMES[platform] ?? platform}`;
-    $<HTMLInputElement>('site-enabled').checked = !settings.disabledSites.includes(platform);
+    $('site-label').textContent = `On ${site}`;
+    $<HTMLInputElement>('site-enabled').checked = siteOn;
   }
+  $('site-status').textContent = !settings.enabled
+    ? 'Paused everywhere'
+    : !platform
+      ? 'Not active on this page'
+      : siteOn
+        ? `Active on ${site}`
+        : `Off on ${site}`;
+  renderMetrics();
+}
+
+/** Checked / Flagged, or a plain idle line when there is nothing to count. */
+function renderMetrics(): void {
+  const active = stats && settings.enabled && !settings.disabledSites.includes(platform);
+  $('figures').hidden = !active;
+  $('stat-reassure').hidden = !active;
+  const idle = $('stat-idle');
+  idle.hidden = Boolean(active);
+  const breakdown = $('stat-breakdown');
+  if (!active) {
+    breakdown.hidden = true;
+    idle.textContent = !settings.enabled
+      ? 'Paused. Turn Spambot Guard on to check comments.'
+      : platform
+        ? `Off on ${SITE_NAMES[platform] ?? platform}. Use the switch above to check this site.`
+        : `Open a comment thread on ${SUPPORTED} to see results here.`;
+    return;
+  }
+  const m = pageMetrics(stats!);
+  $('stat-checked').textContent = String(m.checked);
+  const flagged = $('stat-flagged');
+  flagged.textContent = String(m.flagged);
+  flagged.dataset.tone = m.tone;
+  breakdown.replaceChildren();
+  const parts: HTMLElement[] = [];
+  if (m.bot > 0) parts.push(span('danger', `${m.bot} ${HIGH_SUSPICION_LABEL.toLowerCase()}`));
+  if (m.caution > 0) parts.push(span('caution', `${m.caution} caution`));
+  parts.forEach((part, i) => breakdown.append(...(i ? [span('sep', ' · '), part] : [part])));
+  breakdown.hidden = parts.length === 0;
+}
+
+function span(className: string, text: string): HTMLElement {
+  const node = document.createElement('span');
+  node.className = className;
+  node.textContent = text;
+  return node;
 }
 
 async function update(patch: Partial<ExtensionSettings>): Promise<void> {
@@ -53,20 +128,13 @@ async function update(patch: Partial<ExtensionSettings>): Promise<void> {
     settings = await loadSettings();
     render();
   }
-  if (!settings.enabled || settings.disabledSites.includes(platform)) showStats(undefined);
-  else setTimeout(() => void loadStats(), 500);
-}
-
-function showStats(stats: PageStatsResponse['stats'] | undefined): void {
-  $('stat-safe').textContent = stats ? String(stats.safe) : '—';
-  $('stat-caution').textContent = stats ? String(stats.caution) : '—';
-  $('stat-bot').textContent = stats ? String(stats.bot) : '—';
+  if (settings.enabled && !settings.disabledSites.includes(platform)) setTimeout(() => void loadStats(), 500);
 }
 
 async function loadStats(): Promise<void> {
   const response = await askTab<PageStatsResponse>(MESSAGE.pageStats);
   platform = response?.platform ?? '';
-  showStats(response?.stats);
+  stats = response?.stats;
   render();
 }
 
@@ -95,13 +163,12 @@ async function prepareSnapshot(): Promise<void> {
 
 async function showConfigStatus(): Promise<void> {
   const { source, version } = await configManager.getConfigStatus();
-  $('config-status').textContent = source === 'built-in' ? 'Selectors: built-in' : `Selector hotfixes: revision ${version}`;
+  $('config-status').textContent = source === 'built-in' ? 'Built-in' : `Hotfix revision ${version}`;
 }
 
 function init(): void {
   $('version').textContent = `v${browser.runtime.getManifest().version}`;
   $<HTMLAnchorElement>('sponsor-github').href = DONATION_LINKS.githubSponsors;
-  $<HTMLAnchorElement>('buy-coffee').href = DONATION_LINKS.buyMeACoffee;
 
   for (const key of toggles) {
     $<HTMLInputElement>(key).addEventListener('change', (e) => void update({ [key]: (e.target as HTMLInputElement).checked }));
@@ -115,6 +182,9 @@ function init(): void {
     radio.addEventListener('change', () => {
       void update(radio.value === 'off' ? { showBadges: false } : { showBadges: true, badgeDensity: radio.value as 'flagged' | 'all' });
     });
+  }
+  for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="appearance"]')) {
+    radio.addEventListener('change', () => void update({ appearance: radio.value as ExtensionSettings['appearance'] }));
   }
 
   const status = $('snapshot-status');
@@ -145,6 +215,7 @@ function init(): void {
 
   void (async () => {
     settings = await loadSettings();
+    await themeReady;
     render();
     await Promise.all([loadStats(), prepareSnapshot(), showConfigStatus()]);
   })();

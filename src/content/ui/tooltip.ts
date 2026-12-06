@@ -13,9 +13,9 @@ const CSS = `
   ${THEME_CSS}
   .tip {
     box-sizing: border-box; min-width: 200px; max-width: 280px; padding: 12px 14px;
-    border-radius: 10px; background: var(--sg-surface); border: 1px solid var(--sg-border);
+    border-radius: 12px; background: var(--sg-surface); border: 1px solid var(--sg-border);
     box-shadow: var(--sg-shadow); color: var(--sg-text);
-    font: 12px/1.5 system-ui, -apple-system, 'Segoe UI', sans-serif;
+    font-size: 12px; font-weight: 400; line-height: 1.5;
     text-align: left; white-space: normal;
   }
   ${DETAILS_CSS}

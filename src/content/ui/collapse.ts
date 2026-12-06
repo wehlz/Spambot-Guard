@@ -3,6 +3,7 @@
  * one-line placeholder with a "Show anyway" button. Nothing is removed:
  * the comment is only hidden, and comes back if the setting is turned off.
  */
+import { icon } from './icons';
 import { createHost } from './shadow';
 import { THEME_CSS } from './theme';
 
@@ -13,13 +14,15 @@ export const FOLDED_ATTR = 'data-spambot-guard-folded';
 const CSS = `
   ${THEME_CSS}
   :host { display: block; margin: 6px 0; }
-  .row { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 8px;
-    background: var(--sg-subtle); border: 1px solid var(--sg-border);
-    font: 12px/1.4 system-ui, -apple-system, 'Segoe UI', sans-serif; color: var(--sg-muted); }
-  b { color: var(--sg-high-fg); font-weight: 600; }
-  button { all: unset; margin-left: auto; padding: 2px 4px; border-radius: 4px; cursor: pointer; color: var(--sg-accent); font-weight: 600; }
-  button:hover { text-decoration: underline; }
-  button:focus-visible { outline: 2px solid var(--sg-accent); outline-offset: 1px; }
+  .row { display: flex; align-items: center; gap: 8px; min-height: 32px; box-sizing: border-box; padding: 4px 4px 4px 12px;
+    border-radius: 10px; background: var(--sg-subtle); border: 1px solid var(--sg-border);
+    font-size: 12px; line-height: 1.4; color: var(--sg-muted); }
+  .icon { color: var(--sg-high-fg); }
+  b { flex: none; color: var(--sg-text); font-weight: 600; }
+  .why { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  button { all: unset; flex: none; margin-left: auto; padding: 4px 10px; border-radius: 999px; cursor: pointer; color: var(--sg-accent); font-weight: 600; }
+  button:hover { background: var(--sg-surface); }
+  button:focus-visible { outline: 2px solid var(--sg-accent); outline-offset: -2px; }
 `;
 
 /** Collapsed comment → its placeholder. */
@@ -38,10 +41,15 @@ function fold(comment: HTMLElement, reason: string): void {
   const { host, root } = createHost(COLLAPSED_TAG, CSS);
   const row = document.createElement('div');
   row.className = 'row';
+  const mark = document.createElement('span');
+  mark.className = 'icon';
+  mark.append(icon('shield', 14));
   const label = document.createElement('b');
   label.textContent = 'Likely scam hidden';
   const why = document.createElement('span');
-  why.textContent = `· ${reason}`;
+  why.className = 'why';
+  why.textContent = reason;
+  why.title = reason;
   const show = document.createElement('button');
   show.type = 'button';
   show.textContent = 'Show anyway';
@@ -50,7 +58,7 @@ function fold(comment: HTMLElement, reason: string): void {
     revealed.add(comment);
     restore(comment);
   });
-  row.append(label, why, show);
+  row.append(mark, label, why, show);
   root.append(row);
   comment.before(host);
   comment.style.setProperty('display', 'none', 'important');

@@ -30,7 +30,7 @@ const AUTHOR_HEADER = '[data-testid="User-Name"], [data-testid="UserName"]';
  */
 const CSS = `
   ${THEME_CSS}
-  :host { cursor: pointer; font: 600 11px/1 system-ui, -apple-system, 'Segoe UI', sans-serif; user-select: none; white-space: nowrap; border-radius: 999px; outline: none; }
+  :host { cursor: pointer; font-size: 11px; font-weight: 600; line-height: 1; user-select: none; white-space: nowrap; border-radius: 999px; outline: none; }
   :host(:focus-visible) { box-shadow: 0 0 0 2px var(--sg-accent); }
   .score, .context { display: inline-flex; align-items: center; gap: 3px; box-sizing: border-box; height: 18px; padding: 0 7px; border-radius: 999px; vertical-align: middle; transition: filter .15s ease; }
   .score { font-variant-numeric: tabular-nums; }

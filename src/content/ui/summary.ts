@@ -16,14 +16,15 @@ export const SUMMARY_ID = 'spambot-guard-badge';
 const CSS = `
   ${THEME_CSS}
   .pill {
-    display: flex; align-items: center; gap: 6px; padding: 6px 6px 6px 12px;
+    display: flex; align-items: center; gap: 6px; padding: 4px 4px 4px 12px;
     border-radius: 999px; background: var(--sg-surface); border: 1px solid var(--sg-border);
     box-shadow: var(--sg-shadow); color: var(--sg-text);
-    font: 600 12px/1.2 system-ui, -apple-system, 'Segoe UI', sans-serif; user-select: none;
+    font-size: 12px; font-weight: 600; line-height: 1.2; user-select: none;
   }
   .shield { color: var(--sg-med-fg); }
   button { all: unset; display: inline-flex; cursor: pointer; padding: 5px; border-radius: 999px; color: var(--sg-muted); }
-  button:hover, button:focus-visible { color: var(--sg-text); background: var(--sg-subtle); }
+  button:hover { color: var(--sg-text); background: var(--sg-subtle); }
+  button:focus-visible { color: var(--sg-text); background: var(--sg-subtle); outline: 2px solid var(--sg-accent); outline-offset: -2px; }
   .next { color: var(--sg-text); }
   .keys { color: var(--sg-muted); font-size: 11px; font-weight: 500; }
   ${DETAILS_CSS}

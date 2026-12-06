@@ -83,10 +83,10 @@ export const DETAILS_CSS = `
   .row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 6px; }
   .headline { font-size: 13px; font-weight: 600; }
   .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
-  .chip { padding: 1px 6px; border-radius: 6px; font-size: 11px; font-weight: 600; background: var(--sg-subtle); color: var(--sg-muted); }
+  .chip { padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 600; background: var(--sg-subtle); color: var(--sg-muted); }
   .chips.high .chip { background: var(--sg-high-bg); color: var(--sg-high-fg); }
   .chips.medium .chip { background: var(--sg-med-bg); color: var(--sg-med-fg); }
-  .heading { color: var(--sg-muted); font-size: 11px; font-weight: 600; letter-spacing: .06em; margin: 8px 0 2px; }
+  .heading { color: var(--sg-muted); font-size: 10px; font-weight: 600; letter-spacing: .05em; margin: 10px 0 2px; }
   ul { margin: 0; padding-left: 16px; line-height: 1.55; }
   .flags { color: var(--sg-text); }
   .muted, .more, .note, .footer { color: var(--sg-muted); }

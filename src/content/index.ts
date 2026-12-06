@@ -30,7 +30,7 @@ import { isFlagged } from './ui/details';
 import { clearInlineBadges, renderInlineBadges, setBadgeOptions } from './ui/inline-badge';
 import { disarmKeys, removeSummary, renderSummary } from './ui/summary';
 import { clearStaleInstance } from './ui/stale';
-import { refreshTheme, watchTheme } from './ui/theme';
+import { refreshTheme, setThemePreference, watchTheme } from './ui/theme';
 import { invalidateScan, resetScan, scanPage, setInlineScanOverrides, type PageScanResult } from './ui/scan';
 
 type Platform = Exclude<SupportedPlatform, 'unknown'>;
@@ -309,6 +309,7 @@ function listen(): void {
   });
   browser.storage.onChanged.addListener((changes, area) => {
     if (area === 'local' && changes.settings) {
+      setThemePreference((changes.settings.newValue as Partial<ExtensionSettings> | undefined)?.appearance);
       applySettings(mergeSettings(changes.settings.newValue as Partial<ExtensionSettings> | undefined));
     }
   });
@@ -346,6 +347,7 @@ async function init(): Promise<void> {
   clearStaleInstance();
   settings = await loadSettings();
   setBadgeOptions({ showSourceContext: settings.showSourceContext, density: settings.badgeDensity });
+  setThemePreference(settings.appearance);
   watchTheme();
   listen();
   void scan();

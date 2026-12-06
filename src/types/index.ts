@@ -154,6 +154,8 @@ export interface ExtensionSettings {
   coordinatedDetection: boolean;
   /** Show neutral source-context pills (state media / satire). Never affects scores. */
   showSourceContext: boolean;
+  /** Popup and on-page theme: 'auto' follows the OS (popup) or the host site (on page). */
+  appearance: 'auto' | 'light' | 'dark';
 }
 
 /** Default extension settings applied on first install. */
@@ -165,6 +167,7 @@ export const DEFAULT_SETTINGS: ExtensionSettings = {
   collapseScams: false,
   coordinatedDetection: true,
   showSourceContext: true,
+  appearance: 'auto',
 };
 
 /** Per-page detection counts, grouped by suspicion level. */

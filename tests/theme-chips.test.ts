@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from 'vitest';
-import { headline, reasonChips } from '../src/content/ui/details';
+import { DETAILS_CSS, headline, reasonChips } from '../src/content/ui/details';
 import { createHost } from '../src/content/ui/shadow';
-import { classifyBackground, currentTheme, refreshTheme } from '../src/content/ui/theme';
+import { classifyBackground, currentTheme, refreshTheme, resolveTheme, setThemePreference, THEME_CSS } from '../src/content/ui/theme';
 import { runDetection } from '../src/core';
 
 afterEach(() => {
@@ -32,6 +32,43 @@ describe('host theme', () => {
     document.documentElement.style.backgroundColor = 'rgb(255, 255, 255)';
     refreshTheme();
     expect(host.getAttribute('data-theme')).toBe('light');
+  });
+});
+
+describe('appearance preference', () => {
+  afterEach(() => setThemePreference('auto'));
+
+  it("'auto' follows the host page (light / dark / dim); 'light' and 'dark' override it", () => {
+    for (const page of ['light', 'dark', 'dim'] as const) {
+      expect(resolveTheme('auto', () => page)).toBe(page);
+      expect(resolveTheme('light', () => page)).toBe('light');
+      expect(resolveTheme('dark', () => page)).toBe('dark');
+    }
+    // Missing or unknown values (older installs, bad storage) behave like 'auto'.
+    expect(resolveTheme(undefined, () => 'dim')).toBe('dim');
+    expect(resolveTheme('sepia', () => 'light')).toBe('light');
+  });
+
+  it('a forced theme repaints our hosts and survives page theme changes; auto hands back to the page', () => {
+    const { host } = createHost('sg-badge', '');
+    document.body.append(host);
+    document.documentElement.style.backgroundColor = 'rgb(255, 255, 255)';
+    setThemePreference('dark');
+    expect(host.getAttribute('data-theme')).toBe('dark');
+    document.documentElement.style.backgroundColor = 'rgb(21, 32, 43)';
+    refreshTheme();
+    expect(host.getAttribute('data-theme')).toBe('dark');
+    setThemePreference('auto');
+    expect(host.getAttribute('data-theme')).toBe('dim');
+    setThemePreference('light');
+    expect(host.getAttribute('data-theme')).toBe('light');
+  });
+
+  it('on-page styles inherit the host font and draw no font, @import or url() of their own', () => {
+    expect(THEME_CSS).toContain('font-family: inherit');
+    for (const css of [THEME_CSS, DETAILS_CSS]) {
+      expect(css).not.toMatch(/system-ui|@import|url\(|@font-face/);
+    }
   });
 });
 
