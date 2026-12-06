@@ -1,0 +1,85 @@
+# Privacy Policy
+
+_Last updated: 30 November 2026_
+
+Spambot Guard is a browser extension that shows trust badges next to
+commenters. **All analysis happens locally in your browser. Spambot Guard
+does not collect, transmit, sell or share any user data or page content.**
+
+## What the extension reads
+
+On the five supported sites only (YouTube, Reddit, X/Twitter, TikTok and
+Steam), the extension reads what is **visible on the page you are viewing**:
+
+- commenter usernames,
+- comment text,
+- comment timestamps.
+
+This information is used **strictly to compute the trust badges on your
+screen**. It is processed in memory on your device. It is never stored,
+logged, uploaded or sent anywhere. The extension does not run on any other
+website.
+
+## What is stored on your device
+
+Using the browser's local extension storage (`storage` permission), and
+never synced to a server by the extension:
+
+- your settings: the switches in the popup, and the names of any of the five
+  supported sites you turned it off for ("youtube", "reddit"…),
+- a cached copy of the selector configuration (see below).
+
+No browsing history, usernames or comment content is stored. The optional
+"State media" / "Satire" source labels are matched against a list bundled
+inside the extension; nothing is looked up online.
+
+## The only network request
+
+To keep working when sites change their page layout, the extension
+periodically downloads a **declarative selector configuration**: a small JSON
+file of CSS selector hotfixes, with no code. It comes from this project's public
+GitHub repository (`raw.githubusercontent.com`):
+
+- It's fetched at most once every 24 hours (6 hours after a failed attempt).
+- It's sent **without cookies** and carries **no information about you or
+  the pages you visit**.
+- It's validated against a strict schema before use; anything invalid is
+  ignored.
+
+As with any web request, GitHub receives your IP address when this file is
+downloaded. GitHub's handling of that is covered by the
+[GitHub Privacy Statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
+Spambot Guard receives nothing from it.
+
+## Optional snapshot export
+
+The popup offers **Download page snapshot (JSON)** and **Copy JSON**. These
+only run when you click them. They save the comments analyzed on the current
+page (usernames, comment text, timestamps, scores and any source-context
+matches, plus the site's hostname, with no full URL) to a file or your clipboard **on your device**.
+The extension never uploads a snapshot. What you do with the file is up to
+you.
+
+## What the extension does not do
+
+- No analytics, telemetry, tracking or crash reporting.
+- No accounts or sign-in.
+- No advertising, and no sale or transfer of data to third parties.
+- No remote code: the downloaded configuration contains selectors only.
+- No access to sites other than the five listed above.
+
+## Permissions
+
+| Permission | Purpose |
+|---|---|
+| `storage` | Save settings and the cached selector configuration locally. |
+| Host access to the five supported sites | Read visible comments and draw badges on those sites only. |
+| Host access to `raw.githubusercontent.com` | Download the selector configuration described above. |
+
+## Changes and contact
+
+Changes to this policy will be committed to this file in the public
+repository, so the full history is visible. For questions, open an issue on
+the [GitHub repository](https://github.com/wehlz/Spambot-Guard/issues). For
+anything sensitive, use its private reporting form
+([Security → Report a vulnerability](https://github.com/wehlz/Spambot-Guard/security/advisories/new)).

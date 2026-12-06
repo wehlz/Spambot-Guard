@@ -1,0 +1,95 @@
+/**
+ * Store-compliance guards: the in-product disclosure and the privacy policy
+ * must stay present and consistent with the manifest.
+ */
+import { existsSync, readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import config, { GECKO_SETTINGS } from '../wxt.config';
+
+const popup = readFileSync('src/entrypoints/popup/index.html', 'utf8');
+const privacy = readFileSync('PRIVACY.md', 'utf8');
+const wxt = readFileSync('wxt.config.ts', 'utf8');
+
+describe('Chrome Web Store disclosure', () => {
+  it('popup shows the local-processing note and links the privacy policy', () => {
+    expect(popup).toContain(
+      'Analyzes visible comments locally on your device. Nothing leaves your browser.',
+    );
+    expect(popup).toMatch(/href="https:\/\/github\.com\/wehlz\/Spambot-Guard\/blob\/main\/PRIVACY\.md"/);
+  });
+
+  it('PRIVACY.md covers what is read, that nothing is sent, and the config fetch', () => {
+    for (const phrase of [
+      'usernames',
+      'comment text',
+      'timestamps',
+      'never stored',
+      'raw.githubusercontent.com',
+      'without cookies',
+      'No analytics, telemetry',
+    ]) {
+      expect(privacy, phrase).toContain(phrase);
+    }
+  });
+
+  it('PRIVACY.md documents exactly the API permissions the manifest declares', () => {
+    const declared = [...(wxt.match(/^\s*permissions: \[([^\]]*)\]/m)?.[1] ?? '').matchAll(/'([^']+)'/g)].map(
+      (m) => m[1]!,
+    );
+    const documented = [...privacy.matchAll(/^\| `([a-zA-Z]+)` \|/gm)].map((m) => m[1]!);
+    expect(documented).toEqual(declared);
+  });
+});
+
+type Manifest = Record<string, unknown> & {
+  browser_specific_settings?: { gecko?: { data_collection_permissions?: { required?: string[] } } };
+};
+
+/** Resolve the manifest exactly as WXT does for a target browser. */
+async function manifestFor(browser: string, manifestVersion: 2 | 3): Promise<Manifest> {
+  const m = config.manifest;
+  if (typeof m !== 'function') throw new Error('wxt.config manifest must be the ({ browser }) => form');
+  return (await m({ browser, manifestVersion, mode: 'production', command: 'build' })) as Manifest;
+}
+
+describe('AMO / Chrome manifest settings', () => {
+  it('Firefox declares data_collection_permissions.required = ["none"]', async () => {
+    const ff = await manifestFor('firefox', 2);
+    expect(ff.browser_specific_settings?.gecko?.data_collection_permissions?.required).toEqual(['none']);
+    expect(GECKO_SETTINGS.id).toBe('{ff7b830f-11c0-4016-8ab1-62a582ed44d3}'); // permanent AMO id
+    // data_collection_permissions exists from Firefox 140; lower minimums warn on AMO.
+    expect(Number.parseFloat(GECKO_SETTINGS.strict_min_version)).toBeGreaterThanOrEqual(140);
+  });
+
+  it('Chrome omits browser_specific_settings', async () => {
+    expect(await manifestFor('chrome', 3)).not.toHaveProperty('browser_specific_settings');
+  });
+
+  it('Firefox for Android minimum is 142 (data_collection_permissions on Android)', async () => {
+    const ff = (await manifestFor('firefox', 2)) as Manifest & {
+      browser_specific_settings?: { gecko_android?: { strict_min_version?: string } };
+    };
+    expect(ff.browser_specific_settings?.gecko_android?.strict_min_version).toBe('142.0');
+  });
+
+  it('store description: ≤ 132 chars (Chrome limit), no unbacked claims, same in package.json', async () => {
+    const description = (await manifestFor('chrome', 3)).description as string;
+    expect(description.length).toBeLessThanOrEqual(132);
+    expect(description).not.toMatch(/misinformation/i);
+    expect(JSON.parse(readFileSync('package.json', 'utf8')).description).toBe(description);
+  });
+
+  // Checks the actual build output when present (CI builds before packaging).
+  const built = (target: string) => `dist/${target}/manifest.json`;
+  const read = (target: string) => JSON.parse(readFileSync(built(target), 'utf8')) as Manifest;
+
+  it.skipIf(!existsSync(built('firefox-mv2')))('built Firefox manifest has data_collection_permissions', () => {
+    expect(read('firefox-mv2').browser_specific_settings?.gecko?.data_collection_permissions?.required).toEqual([
+      'none',
+    ]);
+  });
+
+  it.skipIf(!existsSync(built('chrome-mv3')))('built Chrome manifest has no browser_specific_settings', () => {
+    expect(read('chrome-mv3')).not.toHaveProperty('browser_specific_settings');
+  });
+});
