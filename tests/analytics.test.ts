@@ -115,7 +115,9 @@ interface SqliteDb {
 const sqlite = loadSqlite();
 
 describe.skipIf(!sqlite)('schema_and_queries.sql executes on SQLite', () => {
-  const db = new sqlite!.DatabaseSync(':memory:');
+  // skipIf still collects this body, so it must not touch SQLite when absent.
+  if (!sqlite) return;
+  const db = new sqlite.DatabaseSync(':memory:');
   // DDL from the real loader (dot-commands removed), rows from the exporter.
   db.exec(
     readFileSync('analytics/load_sqlite.sql', 'utf8')
