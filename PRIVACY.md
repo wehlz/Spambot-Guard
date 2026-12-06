@@ -60,8 +60,10 @@ Spambot Guard receives nothing from it.
 
 The popup offers **Download page snapshot (JSON)** and **Copy JSON**. These
 only run when you click them. They save the comments analyzed on the current
-page (usernames, comment text, timestamps, scores and any source-context
-matches, plus the site's hostname, with no full URL) to a file or your clipboard **on your device**.
+page (usernames, comment text, timestamps, scores, any source-context
+matches, the links inside comments with their query strings removed, and the
+page author's handle, plus the site's hostname and the kind of page, such as
+"watch" or "post", with no full page URL) to a file or your clipboard **on your device**.
 The extension never uploads a snapshot. What you do with the file is up to
 you.
 

@@ -8,8 +8,8 @@
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { SNAPSHOT_SCHEMA, SNAPSHOT_SCHEMA_VERSION, type PageSnapshot, type SnapshotComment } from '../src/core';
-import { packageVersion, ROOT } from './private-data';
+import { SNAPSHOT_SCHEMA, SNAPSHOT_SCHEMA_VERSION, type PageKind, type SnapshotComment } from '../src/core';
+import { packageVersion, ROOT, type EvalPageSnapshot, type EvalProvenance, type EvalSnapshotComment } from './private-data';
 
 // Environment
 
@@ -107,6 +107,8 @@ export interface PoliteOptions {
   log?: (line: string) => void;
   /** Wait before retry `attempt` (default 2 s, 4 s, 8 s … capped at 60 s). */
   backoff?: (attempt: number) => number;
+  /** Extra statuses that mean "slow down" (429 and 5xx always retry). */
+  retryStatuses?: number[];
 }
 
 /** GET JSON politely: paced, retried on 429 / 5xx, errors carry the parsed body and never the key. */
@@ -134,7 +136,8 @@ export async function getJson<T>(url: string, opts: PoliteOptions): Promise<T> {
       // keep the text
     }
     if (res.status >= 200 && res.status < 300) return body as T;
-    if ((res.status === 429 || res.status >= 500) && attempt < opts.retries) {
+    const slowDown = res.status === 429 || res.status >= 500 || (opts.retryStatuses ?? []).includes(res.status);
+    if (slowDown && attempt < opts.retries) {
       const retryAfter = Number(res.headers.get('retry-after'));
       const wait = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : backoff(attempt);
       opts.log?.(`  HTTP ${res.status}, waiting ${Math.round(wait / 1000)} s (${attempt + 1}/${opts.retries})`);
@@ -191,14 +194,21 @@ export function formatTimestamp(at: Date | null, mode: TimestampMode, now: Date)
   return mode === 'iso' ? at.toISOString() : relativeLabel(at, now);
 }
 
-/** A page snapshot in the popup's export schema (accepted by eval:ingest as-is). */
+/**
+ * A page snapshot in the popup's export schema (accepted by eval:ingest
+ * as-is) plus the eval-only provenance block. Fetchers only ever fill the
+ * fields the browser extracts: never account age, follower counts, votes,
+ * flair or moderation state.
+ */
 export function makeSnapshot(input: {
   platform: string;
   host: string;
+  pageKind: PageKind;
   primary: SnapshotComment | null;
-  comments: SnapshotComment[];
+  comments: EvalSnapshotComment[];
+  provenance: EvalProvenance;
   now: Date;
-}): PageSnapshot {
+}): EvalPageSnapshot {
   return {
     schema: SNAPSHOT_SCHEMA,
     schemaVersion: SNAPSHOT_SCHEMA_VERSION,
@@ -206,12 +216,14 @@ export function makeSnapshot(input: {
     extensionVersion: `eval-fetch-${packageVersion()}`,
     platform: input.platform,
     host: input.host,
+    pageKind: input.pageKind,
     primary: input.primary,
     comments: input.comments,
+    eval: input.provenance,
   };
 }
 
-export function writeSnapshotFile(file: string, snap: PageSnapshot): void {
+export function writeSnapshotFile(file: string, snap: EvalPageSnapshot): void {
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, `${JSON.stringify(snap, null, 1)}\n`);
 }

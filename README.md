@@ -307,8 +307,9 @@ history, analytics or crash reports. The full policy is in [PRIVACY.md](PRIVACY.
 
 **Snapshot export** (popup → *Download page snapshot* / *Copy JSON*) creates a
 local file on request. It contains only the extracted comments (with their
-scores and any source-context labels), the platform and the hostname, with no
-full URL or profile links. It's used to build labeled
+scores, any source-context labels and their links, query strings removed),
+the page author's handle, the platform, the hostname and the page kind, with
+no full page URL or commenters' profile links. It's used to build labeled
 test data, and it's never uploaded.
 
 ## Evaluation

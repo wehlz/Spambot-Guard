@@ -88,7 +88,8 @@ export function ingest(paths: PrivatePaths): IngestSummary {
     files += page.files.length;
     const scores = scoreRawPage(page, salt);
     const textById = new Map(page.comments.filter((c) => c.commentId).map((c) => [c.commentId!, c.content ?? '']));
-    const threadTitle = clip(page.primary?.content, 200);
+    // Fetched pages carry a title (labeler context only); popup exports use the subject text.
+    const threadTitle = clip(page.pageTitle ?? page.primary?.content, 200);
 
     const records: PoolRecord[] = [];
     const seen = new Set<string>();
@@ -126,6 +127,11 @@ export function ingest(paths: PrivatePaths): IngestSummary {
           ...(looksCapsOrEmoji(text) ? ['caps-emoji'] : []),
         ],
         engineVersion: ENGINE_VERSION,
+        source: c.source,
+        surface: c.surface,
+        ...(page.pageKind ? { pageKind: page.pageKind } : {}),
+        ...(page.pageTitle ? { pageTitle: clip(page.pageTitle, 200)! } : {}),
+        ...(c.captureLagSec !== undefined ? { captureLagSec: c.captureLagSec } : {}),
       });
     }
     // A thread where any account shows a scam mechanism or coordination.

@@ -22,10 +22,14 @@
  *   --delay-ms N       pause before each request (default 1500)
  *   --file PATH        read AppIDs from another list file
  *
- * Steam discussion / profile scam threads still come from browser snapshots.
+ * Store reviews are OFF-SURFACE: the extension scores Steam community
+ * comment threads, never store reviews. Snapshots are tagged
+ * source "steam-reviews", surface "off-surface": cheap human training
+ * negatives that `eval:split` keeps out of the holdout. Steam discussion /
+ * profile scam threads still come from browser snapshots.
  */
 import { join } from 'node:path';
-import type { PageSnapshot, SnapshotComment } from '../src/core';
+import type { SnapshotComment } from '../src/core';
 import {
   formatTimestamp,
   getJson,
@@ -38,7 +42,7 @@ import {
   type FetchLike,
   type TimestampMode,
 } from './fetch-common';
-import { isMain, loadSalt, parseFlags, privatePaths, saltedHash } from './private-data';
+import { isMain, loadSalt, parseFlags, privatePaths, saltedHash, type EvalPageSnapshot } from './private-data';
 
 const REVIEWS_API = 'https://api.steampowered.com/IUserReviewsService/GetAppReviews/v1/';
 const APP_DETAILS = 'https://store.steampowered.com/api/appdetails';
@@ -74,7 +78,7 @@ export function steamSnapshot(
   salt: string,
   mode: TimestampMode,
   now: Date,
-): PageSnapshot {
+): EvalPageSnapshot {
   const comments: SnapshotComment[] = [];
   let n = 0;
   for (const r of reviews) {
@@ -94,9 +98,11 @@ export function steamSnapshot(
   return makeSnapshot({
     platform: 'steam',
     host: 'store.steampowered.com',
-    // Subject text keys the page: re-fetches of one app merge in eval:ingest.
-    primary: { username: null, content: `${app.name} — Steam user reviews` },
+    pageKind: 'review',
+    // No page subject: the title keys the page, so re-fetches of one app merge in eval:ingest.
+    primary: null,
     comments,
+    provenance: { source: 'steam-reviews', surface: 'off-surface', pageTitle: `${app.name} — Steam user reviews` },
     now,
   });
 }

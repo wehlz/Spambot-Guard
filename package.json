@@ -26,6 +26,7 @@
     "eval:split": "tsx eval/split.ts",
     "eval:fetch:youtube": "tsx eval/fetch-youtube.ts",
     "eval:fetch:steam": "tsx eval/fetch-steam.ts",
+    "eval:fetch:reddit": "tsx eval/fetch-reddit.ts",
     "eval:prelabel:export": "tsx eval/prelabel.ts export",
     "eval:prelabel:import": "tsx eval/prelabel.ts import",
     "eval:kappa": "tsx eval/kappa.ts",

@@ -12,6 +12,7 @@ import { normalizeUsername, type DetectionResult } from '../src/core';
 import { computeMetrics } from './metrics';
 import {
   authorHashOf,
+  EXTENSION_SOURCE,
   loadRawPages,
   loadSalt,
   packageVersion,
@@ -36,6 +37,7 @@ export function scoreRawPage(page: RawPage, salt: string): Map<string, Detection
       platform: page.platform,
       username: page.primary.username,
       content: page.primary.content ?? null,
+      ...(page.primary.handle ? { profileHandle: page.primary.handle } : {}),
       isOp: true,
       label: null,
       source: 'raw',
@@ -50,6 +52,7 @@ export function scoreRawPage(page: RawPage, salt: string): Map<string, Detection
       username: c.username,
       content: c.content,
       ...(c.timestamp ? { timestamp: c.timestamp } : {}),
+      ...(c.links?.length ? { links: c.links } : {}),
       ...(c.threadId ? { threadId: c.threadId } : {}),
       ...(c.parentId ? { parentId: c.parentId } : {}),
       label: null,
@@ -96,6 +99,8 @@ export function evaluatePrivateDataset(file: string, paths: PrivatePaths = priva
       trustScore: live?.trustScore ?? r.score,
       suspicionLevel: live?.suspicionLevel ?? r.level,
       flags: live?.flags ?? r.flags,
+      dataSource: r.source ?? EXTENSION_SOURCE,
+      pageKind: r.pageKind ?? 'unknown',
     };
   });
 

@@ -134,6 +134,9 @@ function toExtracted(r: EvalRecord): ExtractedData {
     timestamp: r.timestamp,
     ...(r.threadId ? { threadId: r.threadId } : {}),
     ...(r.parentId ? { parentId: r.parentId } : {}),
+    ...(r.links?.length ? { links: r.links } : {}),
+    // Creator impersonation reads the handle back out of the profile link, as in the browser.
+    ...(r.profileHandle ? { profileLink: `https://${r.platform}.eval.invalid/@${r.profileHandle}` } : {}),
   };
 }
 
@@ -246,6 +249,8 @@ export function toMarkdown(report: EvalReport): string {
     if (Object.keys(t.bySource).length > 1) {
       for (const [k, m] of Object.entries(t.bySource)) lines.push(metricsRow(`source: ${k}`, m));
     }
+    for (const [k, m] of Object.entries(t.byDataSource ?? {})) lines.push(metricsRow(`collected via: ${k}`, m));
+    for (const [k, m] of Object.entries(t.byPageKind ?? {})) lines.push(metricsRow(`page kind: ${k}`, m));
     lines.push('');
   }
 

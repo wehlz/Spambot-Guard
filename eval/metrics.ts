@@ -183,6 +183,9 @@ export interface ThresholdReport {
   overall: BinaryMetrics;
   byPlatform: Record<string, BinaryMetrics>;
   bySource: Record<string, BinaryMetrics>;
+  /** Private toolkit only (absent when no prediction carries it). */
+  byDataSource?: Record<string, BinaryMetrics>;
+  byPageKind?: Record<string, BinaryMetrics>;
 }
 
 export interface MetricsReport {
@@ -203,6 +206,10 @@ function groupBy<T>(items: T[], key: (t: T) => string): Record<string, T[]> {
 export function computeMetrics(preds: Prediction[]): MetricsReport {
   const byPlatform = groupBy(preds, (p) => p.platform);
   const bySource = groupBy(preds, (p) => p.source);
+  // Provenance breakdowns exist only for the private toolkit: the default
+  // CI report (synthetic datasets) stays byte-identical.
+  const byDataSource = preds.some((p) => p.dataSource) ? groupBy(preds, (p) => p.dataSource ?? 'unknown') : null;
+  const byPageKind = preds.some((p) => p.pageKind) ? groupBy(preds, (p) => p.pageKind ?? 'unknown') : null;
   const sub = (groups: Record<string, Prediction[]>, t: Threshold) =>
     Object.fromEntries(
       Object.entries(groups)
@@ -221,6 +228,8 @@ export function computeMetrics(preds: Prediction[]): MetricsReport {
       overall: binaryMetrics(confusion(preds, t.isPositive)),
       byPlatform: sub(byPlatform, t),
       bySource: sub(bySource, t),
+      ...(byDataSource ? { byDataSource: sub(byDataSource, t) } : {}),
+      ...(byPageKind ? { byPageKind: sub(byPageKind, t) } : {}),
     })),
     flags: perFlag(preds),
   };

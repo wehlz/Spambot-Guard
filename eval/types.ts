@@ -1,3 +1,5 @@
+import type { PageLink } from '../src/core';
+
 /**
  * One labeled (or not-yet-labeled) comment in an eval dataset (.jsonl, one
  * record per line). Records sharing a `pageId` within a file are scored as
@@ -17,6 +19,10 @@ export interface EvalRecord {
   /** Reply structure (records sharing a threadId are one reply chain). */
   threadId?: string;
   parentId?: string;
+  /** Links in the comment (anchor text + destination), as the browser extracted them. */
+  links?: PageLink[];
+  /** Page subject only: the author's bare handle (from the profile link), for creator impersonation. */
+  profileHandle?: string;
   /** Ground truth. `null` = not labeled yet (skipped by metrics, counted). */
   label: 'bot' | 'human' | null;
   /** Where the record came from, e.g. "synthetic-seed", "snapshot". */
@@ -36,4 +42,8 @@ export interface Prediction {
   trustScore: number;
   suspicionLevel: 'low' | 'medium' | 'high';
   flags: string[];
+  /** Private toolkit only: where the comment was collected (extension, yt-dlp, arctic-shift …). */
+  dataSource?: string;
+  /** Private toolkit only: page kind (watch, short, post, tweet …). */
+  pageKind?: string;
 }

@@ -25,7 +25,15 @@ import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isPageSnapshot, normalizeText, normalizeUsername, type PageSnapshot, type SnapshotComment } from '../src/core';
+import {
+  isPageSnapshot,
+  normalizeText,
+  normalizeUsername,
+  snapshotLink,
+  type PageLink,
+  type PageSnapshot,
+  type SnapshotComment,
+} from '../src/core';
 import { isPlatformDefaultHandle } from '../src/core/normalize';
 import type { SuspicionLevel } from '../src/core/scorer';
 
@@ -175,6 +183,17 @@ export interface PoolRecord {
   /** Why this comment is interesting for active sampling (borderline, flagged…). */
   stratumHint: string[];
   engineVersion: string;
+  /**
+   * Eval-only provenance (never scored, never shown to the LLM; pageTitle is
+   * labeler context). Missing on records ingested before it existed: those
+   * are all popup snapshots ("extension", on-surface).
+   */
+  source?: string;
+  surface?: Surface;
+  pageKind?: string;
+  pageTitle?: string;
+  /** Seconds between posting and capture (Arctic Shift): small = may predate moderation. */
+  captureLagSec?: number;
 }
 
 export interface QueueRecord extends PoolRecord {
@@ -283,11 +302,72 @@ export function describeHandle(h: HandleTraits): string {
   return parts.join(' · ');
 }
 
+// Provenance (eval-only)
+
+/**
+ * on-surface: a page the extension scans (YouTube watch / Shorts comments,
+ * Reddit threads …). off-surface: text the extension never scores in the
+ * browser (Steam store reviews): training negatives only, never holdout.
+ */
+export type Surface = 'on-surface' | 'off-surface';
+
+/** Who collected a snapshot. Popup exports carry no `eval` block: "extension". */
+export interface EvalProvenance {
+  source: string;
+  surface: Surface;
+  /** Page title (video / post title): labeler context and re-fetch merging only. */
+  pageTitle?: string;
+}
+
+/** A fetched snapshot: the popup schema plus an eval-only provenance block. */
+export interface EvalSnapshotComment extends SnapshotComment {
+  captureLagSec?: number;
+}
+export interface EvalPageSnapshot extends Omit<PageSnapshot, 'comments'> {
+  comments: EvalSnapshotComment[];
+  eval?: EvalProvenance;
+}
+
+export const EXTENSION_SOURCE = 'extension';
+
+export function provenanceOf(snap: unknown): EvalProvenance {
+  const e = (snap as { eval?: Partial<EvalProvenance> } | null)?.eval;
+  const source = typeof e?.source === 'string' && /^[a-z0-9-]{1,40}$/.test(e.source) ? e.source : EXTENSION_SOURCE;
+  const title = typeof e?.pageTitle === 'string' ? e.pageTitle.replace(/\s+/g, ' ').trim().slice(0, 300) : '';
+  return { source, surface: e?.surface === 'off-surface' ? 'off-surface' : 'on-surface', ...(title ? { pageTitle: title } : {}) };
+}
+
+/** Links re-sanitized on read (query / fragment stripped), whatever wrote the file. */
+function cleanLinks(value: unknown): PageLink[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const out = value
+    .filter((l): l is PageLink => typeof l?.text === 'string' && typeof l?.href === 'string')
+    .slice(0, 10)
+    .map(snapshotLink)
+    .filter((l): l is PageLink => l !== null);
+  return out.length ? out : undefined;
+}
+
 // Raw snapshots → pages
 
-export interface RawComment extends SnapshotComment {
+/**
+ * One comment as the toolkit reads it: an explicit allowlist, so nothing an
+ * API or a hand-edited file adds (account age, votes, flair, removal state…)
+ * can reach scoring or labeling.
+ */
+export interface RawComment {
+  username: string | null;
+  content: string | null;
+  timestamp?: string;
+  links?: PageLink[];
+  commentId?: string;
+  parentId?: string;
+  threadId?: string;
   /** Fingerprint for dedup / page matching: hash of (author, text). */
   fp: string;
+  source: string;
+  surface: Surface;
+  captureLagSec?: number;
 }
 
 export interface RawPage {
@@ -296,6 +376,8 @@ export interface RawPage {
   primary: SnapshotComment | null;
   comments: RawComment[];
   files: string[];
+  pageTitle?: string;
+  pageKind?: string;
 }
 
 function listSnapshots(dir: string): string[] {
@@ -329,7 +411,7 @@ const FINGERPRINT_MIN_CHARS = 20;
  */
 export function loadRawPages(paths: PrivatePaths, salt: string): LoadedSnapshots {
   const skipped: string[] = [];
-  const snaps: Array<{ file: string; snap: PageSnapshot; key: string; fps: Set<string> }> = [];
+  const snaps: Array<{ file: string; snap: EvalPageSnapshot; prov: EvalProvenance; key: string; fps: Set<string> }> = [];
   for (const file of listSnapshots(paths.raw)) {
     let parsed: unknown;
     try {
@@ -342,8 +424,10 @@ export function loadRawPages(paths: PrivatePaths, salt: string): LoadedSnapshots
       skipped.push(`${relative(paths.dir, file)} (not a Spambot Guard page snapshot)`);
       continue;
     }
-    const snap = parsed;
-    const subjectText = normalizeText(snap.primary?.content ?? '').slice(0, 300);
+    const snap = parsed as EvalPageSnapshot;
+    const prov = provenanceOf(snap);
+    // Pages without subject text (YouTube) merge by their fetched title, if any.
+    const subjectText = normalizeText(snap.primary?.content || prov.pageTitle || '').slice(0, 300);
     const key = subjectText
       ? saltedHash(salt, 'subject', snap.platform, normalizeUsername(snap.primary?.username), subjectText)
       : saltedHash(salt, 'file', snap.platform, relative(paths.raw, file), snap.exportedAt);
@@ -352,7 +436,7 @@ export function loadRawPages(paths: PrivatePaths, salt: string): LoadedSnapshots
         .filter((c) => c.username && (c.content ?? '').length >= FINGERPRINT_MIN_CHARS)
         .map((c) => saltedHash(salt, 'fp', normalizeUsername(c.username), dedupText(c.content ?? ''))),
     );
-    snaps.push({ file, snap, key, fps });
+    snaps.push({ file, snap, prov, key, fps });
   }
 
   const parent = snaps.map((_, i) => i);
@@ -381,7 +465,9 @@ export function loadRawPages(paths: PrivatePaths, salt: string): LoadedSnapshots
   snaps.forEach((s, i) => groups.set(find(i), [...(groups.get(find(i)) ?? []), s]));
 
   const pages: RawPage[] = [];
-  for (const members of groups.values()) {
+  for (const group of groups.values()) {
+    // Browser exports first: on duplicates, the comment (and subject) the extension saw wins.
+    const members = [...group].sort((a, b) => Number(b.prov.source === EXTENSION_SOURCE) - Number(a.prov.source === EXTENSION_SOURCE));
     // Deterministic thread id: the smallest member key.
     const threadId = `t_${[...members.map((m) => m.key)].sort()[0]!}`;
     const seen = new Set<string>();
@@ -394,13 +480,20 @@ export function loadRawPages(paths: PrivatePaths, salt: string): LoadedSnapshots
         const fp = saltedHash(salt, 'fp', normalizeUsername(c.username), dedupText(c.content));
         if (seen.has(fp)) continue;
         seen.add(fp);
-        const { commentId, parentId, threadId: replyThread, ...rest } = c;
+        const links = cleanLinks(c.links);
+        const lag = c.captureLagSec;
         comments.push({
-          ...rest,
-          ...(commentId ? { commentId: local(commentId) } : {}),
-          ...(parentId ? { parentId: local(parentId) } : {}),
-          ...(replyThread ? { threadId: local(replyThread) } : {}),
+          username: c.username,
+          content: c.content,
+          ...(typeof c.timestamp === 'string' && c.timestamp ? { timestamp: c.timestamp } : {}),
+          ...(links ? { links } : {}),
+          ...(c.commentId ? { commentId: local(c.commentId) } : {}),
+          ...(c.parentId ? { parentId: local(c.parentId) } : {}),
+          ...(c.threadId ? { threadId: local(c.threadId) } : {}),
           fp,
+          source: m.prov.source,
+          surface: m.prov.surface,
+          ...(typeof lag === 'number' && Number.isFinite(lag) && lag >= 0 ? { captureLagSec: Math.round(lag) } : {}),
         });
       }
     });
@@ -410,6 +503,8 @@ export function loadRawPages(paths: PrivatePaths, salt: string): LoadedSnapshots
       primary: members.find((m) => m.snap.primary)?.snap.primary ?? null,
       comments,
       files: members.map((m) => relative(paths.dir, m.file)),
+      ...(members.find((m) => m.prov.pageTitle) ? { pageTitle: members.find((m) => m.prov.pageTitle)!.prov.pageTitle } : {}),
+      ...(members.find((m) => m.snap.pageKind) ? { pageKind: members.find((m) => m.snap.pageKind)!.snap.pageKind } : {}),
     });
   }
   pages.sort((a, b) => a.platform.localeCompare(b.platform) || a.threadId.localeCompare(b.threadId));

@@ -190,7 +190,10 @@ describe('fetch-youtube', () => {
     const { fn, seen } = youtubeApi();
     const snap = await fetchVideo('dQw4w9WgXcQ', opts(fn));
     expect(isPageSnapshot(snap)).toBe(true);
-    expect(snap.primary).toEqual({ username: 'Bike Channel', content: 'How I fixed my bike' });
+    // The live watch page reads no subject text: the title is eval-only context.
+    expect(snap.primary).toEqual({ username: 'Bike Channel', content: null });
+    expect(snap.eval).toEqual({ source: 'youtube-api', surface: 'on-surface', pageTitle: 'How I fixed my bike' });
+    expect(snap.pageKind).toBe('watch');
     expect(snap.comments.map((x) => x.username)).toEqual(['@alice', '@bob', '@carol', '@dave']);
     expect(snap.comments[1]).toMatchObject({ parentId: 'c1', threadId: 'c1', timestamp: '3 hours ago' });
     expect(snap.comments[0]!.timestamp).toBe('5 hours ago');
@@ -597,7 +600,7 @@ describe('LLM pre-labeling', () => {
     const rows = Array.from({ length: 5 }, (_, i) => ({ ...base, id: `x${i}`, ckey: `x${i}`, threadId: `t${i}` }));
     mkdirSync(dir.dir, { recursive: true });
     writeFileSync(dir.labeled, `${rows.map((r) => JSON.stringify(r)).join('\n')}\n`);
-    expect(() => buildSplits(dir, { seed: 1, force: false, minLabels: 3, allowSmall: false })).toThrow(/only 0 human-verified/);
+    expect(() => buildSplits(dir, { seed: 1, force: false, minLabels: 3, allowSmall: false })).toThrow(/only 0 holdout-eligible/);
   });
 });
 

@@ -33,15 +33,18 @@ describe('page snapshot sanitizer', () => {
   });
   const json = JSON.stringify(snap);
 
-  it('keeps only hostname — no path, query, video id or session params', () => {
+  it('keeps only hostname and the page kind — no path, query, video id or session params', () => {
     expect(snap.host).toBe('www.youtube.com');
-    for (const leak of ['watch', 'SECRETVID', 'PLprivate', 'sessiontoken123', 't=42']) {
+    expect(snap.pageKind).toBe('watch');
+    for (const leak of ['/watch', 'SECRETVID', 'PLprivate', 'sessiontoken123', 't=42']) {
       expect(json).not.toContain(leak);
     }
   });
 
   it('drops profile links, page URLs and all metadata (allowlist)', () => {
     expect(json).not.toContain('profileLink');
+    expect(snap.primary!.handle).toBe('viewer');
+    expect(snap.comments[0]).not.toHaveProperty('handle');
     expect(json).not.toContain('https://');
     expect(json).not.toContain('metadata');
     expect(json).not.toContain('accountAge');

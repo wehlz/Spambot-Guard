@@ -106,32 +106,56 @@ fails if either changes or a non-synthetic record is ever committed).
   `real-active`. Keep `raw/`: without it, a record falls back to its
   ingest-time score and the run says how many did.
 
-## Faster labeling: API fetchers, LLM pre-labels, gold and audit
+## Faster labeling: fetchers, LLM pre-labels, gold and audit
 
 Everything below also stays in `eval/datasets/private/`.
 
 | Step | Command | Notes |
 |---|---|---|
-| Fetch YouTube | `npm run eval:fetch:youtube -- <id or URL> …` | Needs `YOUTUBE_API_KEY` in the environment or in `.env` at the repo root (git-ignored). Videos come from the arguments or from `youtube-urls.txt`. |
-| Fetch Steam | `npm run eval:fetch:steam -- <AppID> …` | Public user reviews, no key needed. AppIDs come from the arguments or from `steam-apps.txt`. |
+| Fetch YouTube | `npm run eval:fetch:youtube -- <id or URL> …` | Default `--via yt-dlp`: runs a local `yt-dlp` (not a package dependency) with no account, or converts `*.info.json` files you pass in. `--via api` uses `YOUTUBE_API_KEY` from the environment or `.env` (git-ignored). Videos come from the arguments or from `youtube-urls.txt`. |
+| Fetch Reddit | `npm run eval:fetch:reddit -- <post id or URL> …` | One thread at a time from the Arctic Shift archive, no key needed. Posts come from the arguments or from `reddit-posts.txt`. |
+| Fetch Steam | `npm run eval:fetch:steam -- <AppID> …` | Public store reviews, no key needed, tagged **off-surface**. AppIDs come from the arguments or from `steam-apps.txt`. |
 | Gold (blind) | `npm run eval:label -- --gold` | About 55 `random`-stratum comments per site, labeled with no engine output and no LLM label (`v` is disabled). Saved as `human_gold`. |
 | Pre-label out | `npm run eval:prelabel:export` | Writes `prelabel-batches/batch-NNNN.prompt.md` (rubric plus items) and `.input.jsonl`. |
 | Pre-label in | `npm run eval:prelabel:import` | Reads each `batch-NNNN.output.jsonl` and routes it (see below). |
 | Audit | `npm run eval:label -- --audit` | Walks the audit queue. `v` shows the LLM's label and reason and the engine's flags. Saved as `human_audit`. |
 | Agreement | `npm run eval:kappa` | Cohen's kappa and a confusion matrix of LLM labels against `human_gold`, accuracy by confidence, and the spot-check error rate. |
 
-- **Fetchers** write ordinary page snapshots into `raw/youtube/` and
-  `raw/steam/`, which `eval:ingest` reads as-is. YouTube uses the channel as
-  the page author and the video title as the subject, and keeps reply
-  threading. `--full-replies` also fetches replies beyond the 5 that
-  `commentThreads` includes inline. Quota errors stop the run, and videos
-  already written are kept. Timestamps default to `relative` ("3 hours
-  ago"), which is what the page shows, so coordination timing isn't sharper
-  than in the browser. `--timestamps iso` keeps exact API times.
-  Steam reviews only carry a SteamID, so reviewers get a letters-only
-  pseudonym. Username-shape signals are therefore **not** tested on Steam
-  reviews. Steam discussion and profile threads still come from browser
-  snapshots.
+- **Fetchers** write ordinary page snapshots into `raw/<platform>/`, which
+  `eval:ingest` reads as-is, plus an eval-only `eval` block: `source`
+  (`yt-dlp`, `youtube-api`, `arctic-shift`, `steam-reviews`; popup exports
+  count as `extension`), `surface` and `pageTitle`. They only fill fields the
+  browser extracts. They never fill account age, follower counts, votes,
+  likes, flair, moderation state, or "is uploader" / "is submitter".
+- **YouTube** gives what the watch page shows: commenters as `@handle`; the
+  channel's display name as page author, plus its bare handle for creator
+  impersonation; subject text `null` (the live page reads none); the title
+  only as `pageTitle`; and replies under their thread. With yt-dlp,
+  timestamps are its `_time_text` ("3 hours ago (edited)"), exactly as shown.
+  The yt-dlp arguments are `--skip-download --write-comments
+  --extractor-args "youtube:max_comments=150,100,50,10;comment_sort=top"`,
+  and its JSON is kept in `ytdlp-cache/`. The API path prefers `textDisplay`
+  (the text as shown); `--full-replies` fetches every reply, and quota
+  errors stop the run.
+- **Reddit (Arctic Shift)** renders markdown to visible text and `{text,
+  href}` links (markdown links, bare URLs, r/ and u/ autolinks), unescapes
+  entities, and skips `[deleted]` / `[removed]` comments and "load more"
+  stubs. The archive often captures a comment seconds after posting, before
+  moderators or Reddit's filters remove it. Each comment therefore carries
+  `captureLagSec`, and comments captured within an hour never enter the
+  holdout.
+- **Steam reviews** only carry a SteamID, so reviewers get a letters-only
+  pseudonym. Username-shape signals are therefore **not** tested on them.
+  The extension never scores store reviews, so they are `off-surface`:
+  cheap human negatives for training, never holdout. Steam discussion and
+  profile threads still come from browser snapshots.
+- **Timestamps** default to `relative` ("3 hours ago"), what the page shows,
+  so coordination timing isn't sharper than in the browser. `--timestamps
+  iso` keeps API times (yt-dlp's are approximations from the label).
+- **Links and the creator handle** now travel from the popup snapshot to
+  scoring, so "Disguised link", anchor-only "Lookalike domain" and
+  creator-handle impersonation fire in eval exactly as in the browser.
+  `eval -- --dataset` reports results by collection source and page kind.
 - **Export** reserves the gold set first, then never sends an unlabeled gold
   comment, an already labeled comment, or an already exported one. Batches
   contain the comment, its thread context and handle traits only: no score,
@@ -148,19 +172,25 @@ Everything below also stays in `eval/datasets/private/`.
   audit anyway, which measures how often the auto-accept rule is wrong.
   Note that `llm_agreed` rows are, by construction, cases the engine already
   gets right. They add volume, not new information about engine mistakes.
-- **Split** keeps the holdout human-verified only (`human`, `human_gold`,
-  `human_audit`). Threads are placed by their human labels. `llm_agreed`
-  rows follow their thread into train or val, are left out when their
-  thread is in the holdout, and never count toward the 1,000-label minimum
-  for a new holdout. A human label always beats an `llm_agreed` one.
+- **Split** keeps the holdout human-verified (`human`, `human_gold`,
+  `human_audit`), on-surface, and free of Arctic Shift comments captured
+  less than `--min-capture-lag` seconds (default 3600) after posting.
+  Threads are placed by those holdout-eligible labels. Other human rows
+  follow their thread into train or val. `llm_agreed` rows go to train
+  only, so val stays human-verified. Rows whose thread lands somewhere they
+  may not go are left out and counted. Only holdout-eligible labels count
+  toward the 1,000-label minimum. A human label always beats an
+  `llm_agreed` one.
 
 ## One snapshot at a time (older loop)
 
 1. Load the unpacked extension and open a YouTube video or Reddit thread.
    Scroll until the comments you want are loaded.
 2. In the popup, click **Download page snapshot (JSON)**. The file contains only
-   the extracted comments (username, text, timestamp, the score shown), the
-   platform and the **hostname**. No full URL, profile links or ids.
+   the extracted comments (username, text, timestamp, links with query strings
+   removed, the score shown), the page author's handle, the platform, the
+   **hostname** and the page kind. No full page URL, commenter profile links
+   or ids.
 3. Import it as an unlabeled dataset:
    ```bash
    npm run eval:import -- ~/Downloads/spambot-guard-youtube-*.json
