@@ -21,7 +21,7 @@
 > whether or not the fetch succeeds.
 
 Spambot Guard puts a small trust badge next to the commenters worth a second
-look, and a summary in the corner of the page ("3 flagged · ↓"). Hover a badge
+look, and a summary in the corner of the page when something is flagged ("3 flagged ↓"). Hover a badge
 to see exactly which signals fired and why. Every rule is listed in this
 README, and every rule runs on your machine.
 
@@ -39,9 +39,10 @@ README, and every rule runs on your machine.
 ## Using it
 
 - **Badges on flagged accounts only** (the default) or on every commenter
-  ("All comments (✓)"), from the popup.
-- **Page summary.** The corner pill says how many accounts are flagged; the
-  toolbar icon shows the same count. Click **↓** to scroll to the next flagged
+  ("All comments", a neutral ✓ on unflagged accounts), from the popup.
+- **Page summary.** The corner pill appears only when something is flagged and
+  says how many accounts are; the toolbar icon shows the same count (amber for
+  caution only, red once a high-suspicion account is flagged). Click **↓** to scroll to the next flagged
   comment, then use **j / k** to move between them (**Esc** gives j / k back to
   the site, which uses them for its own shortcuts). **×** hides the pill until
   the page reloads.
@@ -117,7 +118,7 @@ flowchart LR
 
 1. **The scanner** reads each comment's username, text and timestamp with built-in CSS selectors (plus any hotfix rules), and finds the page's subject: the video channel, post author or tweet author.
 2. **`src/core`** scores every comment (heuristics and scam patterns), keeps each account's most suspicious one, then runs coordination checks over the whole page, including reply threads. It has no DOM or extension dependencies: the same code runs in Node for the [eval harness](eval/README.md).
-3. **Badges** show the trust score: green ≥ 70, yellow 40–69, red < 40 ("Likely automated").
+3. **Badges** show the trust score: neutral grey ≥ 70 (never green, so no badge reads as a vouch), yellow 40–69, red < 40 ("Likely automated"). They follow the site's light, dark or dim theme.
 
 ## How scoring works
 
@@ -132,7 +133,7 @@ spaced-out letters (`c.h.e.c.k`, `t . me`) are folded back to plain text first.
 
 | Trust | Badge | Label |
 |---|---|---|
-| 70–100 | 🟢 green | Safe |
+| 70–100 | ⚪ neutral (✓, or the score if a minor signal fired) | Safe |
 | 40–69 | 🟡 yellow | Caution |
 | 0–39 | 🔴 red | Likely automated |
 
@@ -200,7 +201,7 @@ each additional distinct signal** (capped at **−35**). Two or more independent
 signals also raise its confidence one level. Shock framing is the exception: it
 is never an independent signal, and only adds its −15 on top of an account
 that already has one. In practice, a single signal
-leaves an otherwise clean account green, and two independent signals (for
+leaves an otherwise clean account at trust ≥ 70 (unflagged), and two independent signals (for
 example, copypasta plus a reply swarm) put every participant at trust ≤ 65.
 
 **Scale:** coordination analyzes the first 400 comments on the page in DOM
@@ -219,7 +220,7 @@ timestamps can.
 
 ### Source context (neutral labels)
 
-Some sources get a small grey **ℹ️ State media** or **ℹ️ Satire** pill next to
+Some sources get a small grey **ℹ State media** or **ℹ Satire** pill next to
 the badge: when the account *is* a listed outlet (`@rt_com`, `@TheOnion`), or a
 comment *links* to one (`rt.com`, `theonion.com`).
 

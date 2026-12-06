@@ -7,8 +7,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildPageData } from '../src/content/ui/scan';
 import { renderInlineBadges } from '../src/content/ui/inline-badge';
 import { CLEAR_TOOLTIP_TEXT } from '../src/content/ui/details';
-import { BADGE, hover, text, tooltipEl, tooltipText } from './ui-helpers';
-import { TOOLTIP_ID } from '../src/content/ui/tooltip';
+import { BADGE, hover, isClearMark, text, tooltipEl, tooltipText } from './ui-helpers';
+import { HOVER_DELAY_MS, TOOLTIP_ID } from '../src/content/ui/tooltip';
 
 
 /**
@@ -53,7 +53,7 @@ afterEach(() => {
 describe('click a badge', () => {
   it('✓ badge: tooltip portals to <body> with the clear text, page handlers never fire', () => {
     const { badge, articleClick } = setup('janedoe', 'Watching the launch from the beach today.');
-    expect(text(badge)).toBe('✓');
+    expect(isClearMark(badge)).toBe(true);
 
     const notCancelled = click(badge);
     expect(notCancelled).toBe(false); // preventDefault: the status <a> does not navigate
@@ -68,12 +68,15 @@ describe('click a badge', () => {
     expect(tooltipText().trim().endsWith('A signal, not a verdict.')).toBe(true);
   });
 
-  it('flagged badge: tooltip shows the score and the flag list', () => {
+  it('flagged badge: tooltip leads with reason chips and a plain headline, score secondary', () => {
     const { badge } = setup('promo4821', 'DM me for the free money method, click here');
-    expect(Number(text(badge))).toBeLessThan(100);
+    const score = Number(text(badge));
+    expect(score).toBeLessThan(100);
     click(badge);
     const tip = tooltipText();
-    expect(tip).toContain('Trust Score');
+    expect(tip.startsWith('Bot-like account')).toBe(true); // chip first
+    expect(tip).toMatch(/Worth a second look|Likely automated/);
+    expect(tip).toContain(`Trust ${score}/100`);
     expect(tip).toContain('FLAGS');
     expect(tip).toContain('Spam phrase');
   });
@@ -91,6 +94,31 @@ describe('click a badge', () => {
     click(badge);
     badge.dispatchEvent(new Event('mouseleave'));
     expect(tooltip()).not.toBeNull();
+  });
+});
+
+describe('keyboard', () => {
+  const key = (el: Element, k: string) => el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+
+  it('badges are focusable buttons, not live regions', () => {
+    const { badge } = setup('janedoe', 'Hello there everyone');
+    expect(badge.getAttribute('role')).toBe('button');
+    expect(badge.tabIndex).toBe(0);
+  });
+
+  it('Enter pins the tooltip without reaching the page; Space toggles it; Escape closes it', () => {
+    const { badge, article } = setup('promo4821', 'DM me for the free money method, click here');
+    const pageKeys = vi.fn();
+    article.addEventListener('keydown', pageKeys);
+    key(badge, 'Enter');
+    expect(tooltip()).not.toBeNull();
+    expect(pageKeys).not.toHaveBeenCalled();
+    key(badge, ' ');
+    expect(tooltip()).toBeNull();
+    key(badge, ' ');
+    expect(tooltip()).not.toBeNull();
+    escape();
+    expect(tooltip()).toBeNull();
   });
 });
 
@@ -120,11 +148,22 @@ describe('closing a pinned tooltip', () => {
 });
 
 describe('hover still works', () => {
-  it('mouseenter shows the portal tooltip, mouseleave hides it', () => {
+  it('mouseenter shows the portal tooltip after the hover delay, mouseleave hides it', () => {
     const { badge } = setup('janedoe', 'Hello there everyone');
-    badge.dispatchEvent(new Event('mouseenter'));
+    hover(badge);
     expect(tooltip()?.parentElement).toBe(document.body);
     badge.dispatchEvent(new Event('mouseleave'));
+    expect(tooltip()).toBeNull();
+  });
+
+  it('a pointer passing over a badge (leaving within the delay) shows nothing', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const { badge } = setup('janedoe', 'Hello there everyone');
+    badge.dispatchEvent(new Event('mouseenter'));
+    vi.advanceTimersByTime(HOVER_DELAY_MS - 20);
+    badge.dispatchEvent(new Event('mouseleave'));
+    vi.advanceTimersByTime(200);
+    vi.useRealTimers();
     expect(tooltip()).toBeNull();
   });
 

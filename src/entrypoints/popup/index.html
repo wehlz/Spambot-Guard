@@ -5,51 +5,72 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Spambot Guard</title>
   <style>
+    /* Follows the OS theme; every text pair is WCAG AA (4.5:1). */
+    :root {
+      color-scheme: dark;
+      --bg: #0f0f1a; --text: #e2e8f0; --muted: #94a3b8; --line: rgba(255, 255, 255, 0.08);
+      --surface: rgba(255, 255, 255, 0.04); --surface-2: rgba(255, 255, 255, 0.06); --surface-hover: rgba(255, 255, 255, 0.1);
+      --border: rgba(255, 255, 255, 0.1); --off: #2d3748; --on: #22c55e; --on-text: #0f0f1a; --focus: #86efac;
+      --safe: #22c55e; --caution: #eab308; --bot: #ef4444;
+      --note-bg: rgba(34, 197, 94, 0.08); --note-border: rgba(34, 197, 94, 0.25); --note-text: #cbd5e1; --link: #86efac;
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        color-scheme: light;
+        --bg: #ffffff; --text: #101828; --muted: #475467; --line: #e4e7ec;
+        --surface: #f2f4f7; --surface-2: #f2f4f7; --surface-hover: #e4e7ec;
+        --border: #d0d5dd; --off: #d0d5dd; --on: #067647; --on-text: #ffffff; --focus: #1d4ed8;
+        --safe: #067647; --caution: #b54708; --bot: #b42318;
+        --note-bg: #ecfdf3; --note-border: #abefc6; --note-text: #344054; --link: #067647;
+      }
+    }
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
       width: 340px;
       padding: 18px;
       font: 13px/1.4 system-ui, -apple-system, 'Segoe UI', sans-serif;
-      background: #0f0f1a;
-      color: #e2e8f0;
+      background: var(--bg);
+      color: var(--text);
     }
     header { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
     header img { width: 28px; height: 28px; }
     header h1 { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
-    #version { margin-left: auto; font-size: 10px; color: #94a3b8; padding: 2px 8px; border-radius: 10px; background: rgba(255, 255, 255, 0.06); }
-    .note { margin-bottom: 14px; padding: 8px 10px; font-size: 11px; color: #cbd5e1; border-radius: 8px; background: rgba(34, 197, 94, 0.08); border: 1px solid rgba(34, 197, 94, 0.25); }
-    .note a { color: #86efac; white-space: nowrap; }
+    #version { margin-left: auto; font-size: 11px; color: var(--muted); padding: 2px 8px; border-radius: 10px; background: var(--surface-2); }
+    .note { display: flex; gap: 6px; margin-bottom: 14px; padding: 8px 10px; font-size: 11px; color: var(--note-text); border-radius: 8px; background: var(--note-bg); border: 1px solid var(--note-border); }
+    .note svg { flex: none; margin-top: 1px; }
+    .note a { color: var(--link); white-space: nowrap; }
     .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 14px; }
-    .stat { padding: 8px 4px; text-align: center; border-radius: 8px; background: rgba(255, 255, 255, 0.04); }
+    .stat { padding: 8px 4px; text-align: center; border-radius: 8px; background: var(--surface); }
     .stat b { display: block; font-size: 17px; font-variant-numeric: tabular-nums; }
-    .stat span { font-size: 9px; color: #64748b; text-transform: uppercase; letter-spacing: 0.06em; }
-    #stat-safe { color: #22c55e; } #stat-caution { color: #eab308; } #stat-bot { color: #ef4444; }
-    section { padding: 10px 0; border-top: 1px solid rgba(255, 255, 255, 0.06); }
-    h2 { margin-bottom: 6px; font-size: 10px; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: 0.08em; }
+    .stat span { font-size: 11px; color: var(--muted); }
+    #stat-safe { color: var(--safe); } #stat-caution { color: var(--caution); } #stat-bot { color: var(--bot); }
+    section { padding: 10px 0; border-top: 1px solid var(--line); }
+    h2 { margin-bottom: 6px; font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
     .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0; }
     .row[hidden] { display: none; }
     .switch { position: relative; flex-shrink: 0; width: 36px; height: 20px; }
     .switch input { opacity: 0; width: 0; height: 0; }
-    .switch span { position: absolute; inset: 0; cursor: pointer; border-radius: 20px; background: #2d3748; transition: 0.2s; }
+    .switch span { position: absolute; inset: 0; cursor: pointer; border-radius: 20px; background: var(--off); transition: 0.2s; }
     .switch span::before { content: ""; position: absolute; left: 3px; top: 3px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: 0.2s; }
-    .switch input:checked + span { background: #22c55e; }
+    .switch input:checked + span { background: var(--on); }
     .switch input:checked + span::before { transform: translateX(16px); }
-    .switch input:focus-visible + span { outline: 2px solid #86efac; outline-offset: 2px; }
-    .segmented { display: flex; margin-bottom: 6px; border-radius: 8px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.1); }
-    .segmented label { flex: 1; padding: 5px 4px; font-size: 11px; text-align: center; color: #94a3b8; cursor: pointer; }
+    .switch input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 2px; }
+    .segmented { display: flex; margin-bottom: 6px; border-radius: 8px; overflow: hidden; border: 1px solid var(--border); }
+    .segmented label { flex: 1; padding: 5px 4px; font-size: 11px; text-align: center; color: var(--muted); cursor: pointer; }
     .segmented input { position: absolute; opacity: 0; }
-    .segmented label:has(input:checked) { background: #22c55e; color: #0f0f1a; font-weight: 600; }
-    .segmented label:has(input:focus-visible) { outline: 2px solid #86efac; outline-offset: -2px; }
-    .hint { font-size: 11px; color: #64748b; }
-    button { font: inherit; font-size: 12px; padding: 6px 10px; border-radius: 8px; cursor: pointer; color: #e2e8f0; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.1); }
-    button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.1); }
+    .segmented label:has(input:checked) { background: var(--on); color: var(--on-text); font-weight: 600; }
+    .segmented label:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: -2px; }
+    .hint { font-size: 11px; color: var(--muted); }
+    button { font: inherit; font-size: 12px; padding: 6px 10px; border-radius: 8px; cursor: pointer; color: var(--text); background: var(--surface-2); border: 1px solid var(--border); }
+    button:hover:not(:disabled) { background: var(--surface-hover); }
     button:disabled { opacity: 0.4; cursor: not-allowed; }
     .buttons { display: flex; gap: 6px; }
     .buttons button:first-child { flex: 1; }
-    #snapshot-status { margin-top: 6px; min-height: 1em; font-size: 11px; color: #94a3b8; text-align: center; }
+    #snapshot-status { margin-top: 6px; min-height: 1em; font-size: 11px; color: var(--muted); text-align: center; }
     .support { display: flex; gap: 6px; }
-    .support a { flex: 1; padding: 6px; font-size: 11px; text-align: center; text-decoration: none; color: #94a3b8; border-radius: 8px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08); }
-    .support a:hover { color: #e2e8f0; }
+    .support a { flex: 1; padding: 6px; font-size: 11px; text-align: center; text-decoration: none; color: var(--muted); border-radius: 8px; background: var(--surface); border: 1px solid var(--border); }
+    .support a:hover { color: var(--text); }
+    @media (prefers-reduced-motion: reduce) { .switch span, .switch span::before { transition: none; } }
   </style>
 </head>
 <body>
@@ -60,8 +81,9 @@
   </header>
 
   <p class="note" role="note">
-    🔒 Analyzes visible comments locally on your device. Nothing leaves your browser.
-    <a href="https://github.com/wehlz/Spambot-Guard/blob/main/PRIVACY.md" target="_blank" rel="noopener noreferrer">Privacy policy</a>
+    <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="7" width="10" height="7.5" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>
+    <span>Analyzes visible comments locally on your device. Nothing leaves your browser.
+    <a href="https://github.com/wehlz/Spambot-Guard/blob/main/PRIVACY.md" target="_blank" rel="noopener noreferrer">Privacy policy</a></span>
   </p>
 
   <div class="stats" aria-label="This page">
@@ -83,7 +105,7 @@
     <h2>Badges</h2>
     <div class="segmented" role="radiogroup" aria-label="Badges">
       <label><input type="radio" name="badges" value="flagged" />Flagged only</label>
-      <label><input type="radio" name="badges" value="all" />All comments (✓)</label>
+      <label><input type="radio" name="badges" value="all" />All comments</label>
       <label><input type="radio" name="badges" value="off" />Off</label>
     </div>
     <label class="row" title="Folds comments with a lookalike domain, disguised link, off-platform contact handoff, wallet-drainer or fake-support pattern. Each one has a Show anyway button.">Collapse likely scams

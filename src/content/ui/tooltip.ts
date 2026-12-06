@@ -5,16 +5,17 @@
  */
 import { createHost, shadow } from './shadow';
 import { DETAILS_CSS } from './details';
+import { currentTheme, THEME_CSS } from './theme';
 
 export const TOOLTIP_ID = 'spambot-guard-tooltip';
 
 const CSS = `
+  ${THEME_CSS}
   .tip {
-    box-sizing: border-box; min-width: 200px; max-width: 280px; padding: 14px 16px;
-    border-radius: 12px; background: rgba(26, 26, 46, .96);
-    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-    box-shadow: 0 12px 40px rgba(0, 0, 0, .55), 0 0 0 1px rgba(255, 255, 255, .06);
-    color: #e2e8f0; font: 12px/1.55 system-ui, -apple-system, 'Segoe UI', sans-serif;
+    box-sizing: border-box; min-width: 200px; max-width: 280px; padding: 12px 14px;
+    border-radius: 10px; background: var(--sg-surface); border: 1px solid var(--sg-border);
+    box-shadow: var(--sg-shadow); color: var(--sg-text);
+    font: 12px/1.5 system-ui, -apple-system, 'Segoe UI', sans-serif;
     text-align: left; white-space: normal;
   }
   ${DETAILS_CSS}
@@ -27,6 +28,10 @@ let host: HTMLElement | null = null;
 let anchor: HTMLElement | null = null;
 let pinned = false;
 let listening = false;
+let pending: ReturnType<typeof setTimeout> | undefined;
+
+/** Hover intent: sweeping the pointer across a thread doesn't flash tooltips. */
+export const HOVER_DELAY_MS = 120;
 
 export const tooltipAnchor = (): HTMLElement | null => anchor;
 export const isTooltipPinned = (): boolean => pinned;
@@ -39,6 +44,7 @@ export function showTooltip(target: HTMLElement, content: DocumentFragment, pin 
     host.id = TOOLTIP_ID;
     host.setAttribute('role', 'tooltip');
   }
+  cancelPendingTooltip();
   host.style.cssText = HOST_STYLE;
   const tip = document.createElement('div');
   tip.className = 'tip';
@@ -46,14 +52,32 @@ export function showTooltip(target: HTMLElement, content: DocumentFragment, pin 
   const root = shadow(host)!;
   root.querySelector('.tip')?.remove();
   root.append(tip);
-  if (host.parentNode !== document.body) document.body.append(host);
+  if (host.parentNode !== document.body) {
+    host.setAttribute('data-theme', currentTheme());
+    document.body.append(host);
+  }
   anchor = target;
   pinned = pin;
   position();
   listen();
 }
 
+/** Show after the hover delay, unless the pointer leaves first. */
+export function showTooltipSoon(target: HTMLElement, content: () => DocumentFragment): void {
+  cancelPendingTooltip();
+  pending = setTimeout(() => {
+    pending = undefined;
+    if (target.isConnected) showTooltip(target, content());
+  }, HOVER_DELAY_MS);
+}
+
+export function cancelPendingTooltip(): void {
+  clearTimeout(pending);
+  pending = undefined;
+}
+
 export function hideTooltip(): void {
+  cancelPendingTooltip();
   host?.remove();
   anchor = null;
   pinned = false;

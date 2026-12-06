@@ -4,16 +4,20 @@
  * the comment is only hidden, and comes back if the setting is turned off.
  */
 import { createHost } from './shadow';
+import { THEME_CSS } from './theme';
 
 export const COLLAPSED_TAG = 'sg-collapsed';
 
 const CSS = `
+  ${THEME_CSS}
   :host { display: block; margin: 6px 0; }
   .row { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 8px;
-    background: rgba(239, 68, 68, .08); border: 1px dashed rgba(239, 68, 68, .45);
-    font: 12px/1.4 system-ui, -apple-system, 'Segoe UI', sans-serif; color: #94a3b8; }
-  b { color: #ef4444; font-weight: 600; }
-  button { all: unset; margin-left: auto; cursor: pointer; color: #cbd5e1; text-decoration: underline; }
+    background: var(--sg-subtle); border: 1px solid var(--sg-border);
+    font: 12px/1.4 system-ui, -apple-system, 'Segoe UI', sans-serif; color: var(--sg-muted); }
+  b { color: var(--sg-high-fg); font-weight: 600; }
+  button { all: unset; margin-left: auto; padding: 2px 4px; border-radius: 4px; cursor: pointer; color: var(--sg-accent); font-weight: 600; }
+  button:hover { text-decoration: underline; }
+  button:focus-visible { outline: 2px solid var(--sg-accent); outline-offset: 1px; }
 `;
 
 /** Collapsed comment → its placeholder. */

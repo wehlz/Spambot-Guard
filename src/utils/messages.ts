@@ -6,7 +6,7 @@ export const MESSAGE = {
   pageStats: 'spambotGuard:getPageStats',
   /** popup → tab: sanitized snapshot of the last scan. */
   pageSnapshot: 'spambotGuard:getPageSnapshot',
-  /** tab → background: flagged accounts on the page, for the toolbar badge. */
+  /** tab → background: flagged accounts on the page and their worst level ("high" | "medium"), for the toolbar badge. */
   flaggedCount: 'spambotGuard:flaggedCount',
 } as const;
 

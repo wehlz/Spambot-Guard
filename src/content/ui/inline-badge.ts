@@ -7,10 +7,12 @@
 import { normalizeUsername } from '../../core';
 import type { ContextLabel, DetectionResult } from '../../types';
 import { visibleText } from '../../utils/dom-helpers';
-import { CLEAR_BADGE_TEXT, CLEAR_TOOLTIP_TEXT, contextText, isClearResult, isFlagged, renderDetails } from './details';
+import { CLEAR_TOOLTIP_TEXT, contextText, isClearResult, isFlagged, renderDetails } from './details';
+import { icon } from './icons';
 import { usernameFallbacks, type PageScanResult } from './scan';
 import { createHost, shadow } from './shadow';
-import { hideTooltip, isTooltipPinned, showTooltip, tooltipAnchor } from './tooltip';
+import { THEME_CSS } from './theme';
+import { hideTooltip, isTooltipPinned, showTooltip, showTooltipSoon, tooltipAnchor } from './tooltip';
 
 export const BADGE_TAG = 'sg-badge';
 const BADGE_ATTR = 'data-spambot-guard-inline';
@@ -22,15 +24,22 @@ const BADGE = `${BADGE_TAG}[${BADGE_ATTR}]`;
  */
 const AUTHOR_HEADER = '[data-testid="User-Name"], [data-testid="UserName"]';
 
+/**
+ * Yellow / red tints only for flagged accounts; low and clear stay neutral
+ * so no badge ever reads as a green vouch.
+ */
 const CSS = `
-  :host { cursor: pointer; font: 600 10px/1.6 system-ui, -apple-system, 'Segoe UI', sans-serif; letter-spacing: .01em; user-select: none; white-space: nowrap; }
-  .score { display: inline-block; padding: 1px 8px; border-radius: 12px; color: #fff; font-weight: 700; font-variant-numeric: tabular-nums; transition: transform .15s ease; }
-  :host([data-level="low"]) .score { background: #22c55e; box-shadow: 0 2px 6px #22c55e40; }
-  :host([data-level="medium"]) .score { background: #eab308; box-shadow: 0 2px 6px #eab30840; }
-  :host([data-level="high"]) .score { background: #ef4444; box-shadow: 0 2px 6px #ef444440; }
-  :host([data-level="clear"]) .score { padding: 0 5px; background: none; color: #94a3b8; border: 1px solid rgba(148, 163, 184, .45); font-weight: 600; }
-  :host(:hover) .score { transform: scale(1.15); }
-  .context { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 12px; background: rgba(100, 116, 139, .16); border: 1px solid rgba(100, 116, 139, .35); color: #64748b; }
+  ${THEME_CSS}
+  :host { cursor: pointer; font: 600 11px/1 system-ui, -apple-system, 'Segoe UI', sans-serif; user-select: none; white-space: nowrap; border-radius: 999px; outline: none; }
+  :host(:focus-visible) { box-shadow: 0 0 0 2px var(--sg-accent); }
+  .score, .context { display: inline-flex; align-items: center; gap: 3px; box-sizing: border-box; height: 18px; padding: 0 7px; border-radius: 999px; vertical-align: middle; transition: filter .15s ease; }
+  .score { font-variant-numeric: tabular-nums; }
+  :host([data-level="high"]) .score { background: var(--sg-high-bg); color: var(--sg-high-fg); }
+  :host([data-level="medium"]) .score { background: var(--sg-med-bg); color: var(--sg-med-fg); }
+  :host([data-level="low"]) .score, :host([data-level="clear"]) .score { color: var(--sg-neutral-fg); border: 1px solid var(--sg-neutral-border); }
+  :host([data-level="clear"]) .score { padding: 0 4px; }
+  :host(:hover) .score { filter: var(--sg-hover); }
+  .context { margin-left: 4px; font-weight: 500; background: var(--sg-subtle); border: 1px solid var(--sg-border); color: var(--sg-muted); }
 `;
 
 /** On the host itself: page CSS outranks :host rules, inline !important does not. */
@@ -73,13 +82,14 @@ function paint(badge: HTMLElement, result: DetectionResult): void {
   const score = document.createElement('span');
   score.className = 'score';
   score.dataset.sgPart = 'score';
-  score.textContent = clear ? CLEAR_BADGE_TEXT : String(result.trustScore);
+  if (clear) score.append(icon('check', 10));
+  else score.textContent = String(result.trustScore);
   const parts: Node[] = [score];
   if (labels.length > 0) {
     const pill = document.createElement('span');
     pill.className = 'context';
     pill.dataset.sgPart = 'context';
-    pill.textContent = contextText(labels);
+    pill.append(icon('info', 10), contextText(labels));
     parts.push(pill);
   }
   const root = shadow(badge)!;
@@ -91,11 +101,13 @@ function paint(badge: HTMLElement, result: DetectionResult): void {
 
 function createBadge(result: DetectionResult): HTMLElement {
   const { host } = createHost(BADGE_TAG, CSS);
-  host.setAttribute('role', 'status');
+  // A button, not a live region: inserting badges must not flood screen readers.
+  host.setAttribute('role', 'button');
+  host.tabIndex = 0;
   host.style.cssText = HOST_STYLE;
   paint(host, result);
   host.addEventListener('mouseenter', () => {
-    if (!isTooltipPinned()) showTooltip(host, details(host));
+    if (!isTooltipPinned()) showTooltipSoon(host, () => details(host));
   });
   host.addEventListener('mouseleave', () => {
     if (!isTooltipPinned()) hideTooltip();
@@ -108,6 +120,11 @@ const badgeFrom = (target: EventTarget | null): HTMLElement | null =>
   target instanceof Element ? (target.closest(BADGE) as HTMLElement | null) : null;
 
 let clicksInstalled = false;
+
+function togglePinned(badge: HTMLElement): void {
+  if (isTooltipPinned() && tooltipAnchor() === badge) hideTooltip();
+  else showTooltip(badge, details(badge), true);
+}
 
 /**
  * One capture-phase listener per event type on window, the first stop of
@@ -127,8 +144,20 @@ function listenForClicks(): void {
       }
       event.preventDefault();
       event.stopImmediatePropagation();
-      if (isTooltipPinned() && tooltipAnchor() === badge) hideTooltip();
-      else showTooltip(badge, details(badge), true);
+      togglePinned(badge);
+    },
+    true,
+  );
+  // Enter / Space on a focused badge pins its tooltip (Escape closes it).
+  addEventListener(
+    'keydown',
+    (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      const badge = badgeFrom(event.target);
+      if (!badge) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      togglePinned(badge);
     },
     true,
   );

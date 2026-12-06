@@ -1,15 +1,14 @@
 // @vitest-environment happy-dom
 /**
- * Source-context pills: neutral "ℹ️ State media" / "ℹ️ Satire" next to the
+ * Source-context pills: neutral "ℹ State media" / "ℹ Satire" next to the
  * badge, explained in the tooltip, switchable in the popup, never a score.
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import { removeSummary } from '../src/content/ui/summary';
 import { buildPageData } from '../src/content/ui/scan';
 import { renderInlineBadges, setBadgeOptions } from '../src/content/ui/inline-badge';
-import { CLEAR_BADGE_TEXT } from '../src/content/ui/details';
 import { runDetection, SOURCE_CONTEXT_NOTE } from '../src/core';
-import { BADGE, part, subjectTip, text, tooltipText, tooltipEl } from './ui-helpers';
+import { BADGE, hover, isClearMark, part, subjectTip, text, tooltipText, tooltipEl } from './ui-helpers';
 
 const PILL = '[data-sg-part="context"]';
 
@@ -32,13 +31,14 @@ afterEach(() => {
 });
 
 describe('inline badge', () => {
-  it('@RT_com on X: neutral ✓ plus "ℹ️ State media", no number', () => {
+  it('@RT_com on X: neutral ✓ plus "ℹ State media", no number', () => {
     document.body.innerHTML = xTweet('RT_com', 'Our latest report on the summit.');
     renderInlineBadges(buildPageData('twitter'));
     const badge = document.querySelector<HTMLElement>(BADGE)!;
     expect(badge.getAttribute('data-spambot-guard-inline')).toBe('clear');
-    expect(part(badge, 'score')!.textContent).toBe(CLEAR_BADGE_TEXT);
-    expect(part(badge, 'context')!.textContent).toBe('ℹ️ State media');
+    expect(isClearMark(badge)).toBe(true);
+    expect(part(badge, 'context')!.textContent).toBe('State media');
+    expect(part(badge, 'context')!.querySelector('svg')).not.toBeNull(); // an icon, not an emoji
     expect(text(badge)).not.toMatch(/\b100\b/);
     expect(badge.getAttribute('aria-label')).toContain('source context: State media');
   });
@@ -46,7 +46,7 @@ describe('inline badge', () => {
   it('tooltip explains the source, says it does not affect the score, ends with the disclaimer', () => {
     document.body.innerHTML = xTweet('TheOnion', 'Area man has thoughts.');
     renderInlineBadges(buildPageData('twitter'));
-    document.querySelector(BADGE)!.dispatchEvent(new Event('mouseenter'));
+    hover(document.querySelector(BADGE)!);
     const text = tooltipText();
     expect(text).toContain('SOURCE CONTEXT');
     expect(text).toContain('The Onion, a satire publication');
@@ -65,7 +65,7 @@ describe('inline badge', () => {
     renderInlineBadges(buildPageData('twitter'));
     expect(document.querySelector(BADGE)).toBe(badge); // updated in place
     expect(part(badge, 'context')).toBeNull();
-    expect(text(badge)).toBe(CLEAR_BADGE_TEXT);
+    expect(isClearMark(badge)).toBe(true);
 
     setBadgeOptions({ showSourceContext: true, density: 'all' });
     renderInlineBadges(buildPageData('twitter'));
@@ -77,7 +77,8 @@ describe('inline badge', () => {
     renderInlineBadges(buildPageData('twitter'));
     const badge = document.querySelector<HTMLElement>(BADGE)!;
     expect(part(badge, 'context')).toBeNull();
-    expect(text(badge)).toBe(CLEAR_BADGE_TEXT);
+    expect(text(badge)).toBe('');
+    expect(isClearMark(badge)).toBe(true);
   });
 });
 

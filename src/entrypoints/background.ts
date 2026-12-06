@@ -18,14 +18,19 @@ export default defineBackground(() => {
 
   // MV3 has `action`, Firefox's MV2 build has `browserAction`.
   const action = browser.action ?? browser.browserAction;
-  action.setBadgeBackgroundColor({ color: '#ef4444' }).catch(() => {});
+  // Red only when a high-suspicion account is flagged; amber for caution-only pages (both AA with white text).
+  const BADGE_COLORS = { high: '#d92d20', medium: '#b54708' } as const;
 
   browser.runtime.onMessage.addListener((message: unknown, sender: { tab?: { id?: number } }) => {
     // Flagged accounts on the sender's page → the toolbar icon of that tab.
     if (isMessage(message, MESSAGE.flaggedCount)) {
       const count = Number(message.count) || 0;
       const tabId = sender.tab?.id;
-      if (tabId !== undefined) action.setBadgeText({ tabId, text: count > 0 ? String(count) : '' }).catch(() => {});
+      if (tabId !== undefined) {
+        const color = message.level === 'high' ? BADGE_COLORS.high : BADGE_COLORS.medium;
+        if (count > 0) action.setBadgeBackgroundColor({ tabId, color }).catch(() => {});
+        action.setBadgeText({ tabId, text: count > 0 ? String(count) : '' }).catch(() => {});
+      }
       return undefined;
     }
     // Content scripts fetch through here: they inherit the host page's CORS

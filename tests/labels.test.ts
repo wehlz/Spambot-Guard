@@ -6,7 +6,7 @@ import { renderInlineBadges } from '../src/content/ui/inline-badge';
 import { getTrustLabel } from '../src/core/scorer';
 import { runDetection } from '../src/core/engine';
 import type { DetectionResult } from '../src/types';
-import { subjectTip, tooltipText } from './ui-helpers';
+import { hover, subjectTip, tooltipText } from './ui-helpers';
 
 function highSuspicion(): DetectionResult {
   const r = runDetection({
@@ -28,7 +28,8 @@ describe('High-suspicion wording', () => {
   it('the tooltip says "Likely automated", never a bare "Bot", and carries the disclaimer', () => {
     const tip = subjectTip(highSuspicion());
     expect(tip).toContain('Likely automated');
-    expect(tip).not.toMatch(/\bBot\b/);
+    // Only the hedged category chips ("Bot-like account", "Bot swarm") may say Bot.
+    expect(tip).not.toMatch(/\bBot\b(?!-like account| swarm)/);
     expect(tip).toContain('A signal, not a verdict.');
   });
 
@@ -41,7 +42,7 @@ describe('High-suspicion wording', () => {
     expect(renderInlineBadges(buildPageData('youtube'))).toBe(1);
 
     const badge = document.querySelector('[data-spambot-guard-inline]')!;
-    badge.dispatchEvent(new Event('mouseenter'));
+    hover(badge);
     expect(tooltipText()).toContain('A signal, not a verdict.');
   });
 

@@ -10,7 +10,7 @@ import { buildPageData, type PageScanResult } from '../src/content/ui/scan';
 import { renderInlineBadges } from '../src/content/ui/inline-badge';
 import { annotatePageChecks, buildSnapshot, runDetection } from '../src/core';
 import type { DetectionResult } from '../src/types';
-import { BADGE, subjectTip, tooltipText, tooltipEl } from './ui-helpers';
+import { BADGE, hover, subjectTip, tooltipText, tooltipEl } from './ui-helpers';
 
 
 function xTweet(handle: string, text: string): string {
@@ -37,7 +37,7 @@ function tooltipFor(handle: string): string {
   const header = [...document.querySelectorAll('[data-testid="User-Name"]')].find((h) =>
     h.textContent!.includes(`@${handle}`),
   )!;
-  header.querySelector(BADGE)!.dispatchEvent(new Event('mouseenter'));
+  hover(header.querySelector(BADGE)!);
   const text = tooltipText();
   header.querySelector(BADGE)!.dispatchEvent(new Event('mouseleave'));
   return text;

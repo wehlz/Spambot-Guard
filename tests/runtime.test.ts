@@ -7,7 +7,7 @@ import { renderInlineBadges } from '../src/content/ui/inline-badge';
 import { extractSteam } from '../src/content/subject/steam';
 import { TOOLTIP_ID } from '../src/content/ui/tooltip';
 import { validateRemoteConfig } from '../src/core';
-import { BADGE, text } from './ui-helpers';
+import { BADGE, hover, text } from './ui-helpers';
 
 
 function setUrl(url: string): void {
@@ -100,7 +100,7 @@ describe('inline scanning: no 150 cap, in-place badges', () => {
   it('a hovered tooltip survives a rescan', () => {
     document.body.innerHTML = ytThread(0) + ytThread(1);
     renderInlineBadges(buildPageData('youtube'));
-    document.querySelector(BADGE)!.dispatchEvent(new Event('mouseenter'));
+    hover(document.querySelector(BADGE)!);
     expect(document.getElementById(TOOLTIP_ID)).not.toBeNull();
 
     document.body.insertAdjacentHTML('beforeend', ytThread(2));

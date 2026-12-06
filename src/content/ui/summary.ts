@@ -1,34 +1,37 @@
 /**
- * Page summary pill in the corner: "3 flagged · ↓". The arrow (and then j/k)
- * walks through flagged comments; hovering explains the page and its author.
- * Closing it hides it until the page reloads.
+ * Page summary pill in the corner: "3 flagged ↓", shown only while something
+ * is flagged. The arrow (and then j/k) walks through flagged comments;
+ * hovering explains the page and its author. Closing it hides it until the
+ * page reloads.
  */
 import type { DetectionResult } from '../../types';
 import { DETAILS_CSS, renderDetails } from './details';
+import { icon, type IconName } from './icons';
 import { createHost, shadow } from './shadow';
+import { currentTheme, THEME_CSS } from './theme';
 import { hideTooltip, isTooltipPinned, showTooltip, tooltipAnchor } from './tooltip';
 
 export const SUMMARY_ID = 'spambot-guard-badge';
 
 const CSS = `
+  ${THEME_CSS}
   .pill {
-    display: flex; align-items: center; gap: 8px; padding: 8px 10px 8px 12px;
-    border-radius: 40px; background: rgba(26, 26, 46, .92);
-    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-    box-shadow: 0 8px 32px rgba(0, 0, 0, .5), 0 0 0 1px rgba(255, 255, 255, .06);
-    font: 600 12px/1.2 system-ui, -apple-system, 'Segoe UI', sans-serif; color: #cbd5e1;
-    user-select: none;
+    display: flex; align-items: center; gap: 6px; padding: 6px 6px 6px 12px;
+    border-radius: 999px; background: var(--sg-surface); border: 1px solid var(--sg-border);
+    box-shadow: var(--sg-shadow); color: var(--sg-text);
+    font: 600 12px/1.2 system-ui, -apple-system, 'Segoe UI', sans-serif; user-select: none;
   }
-  .count.flagged { color: #fbbf24; }
-  button { all: unset; cursor: pointer; padding: 2px 6px; border-radius: 10px; color: #94a3b8; }
-  button:hover, button:focus-visible { color: #f1f5f9; background: rgba(255, 255, 255, .08); }
-  .next { color: #fbbf24; }
-  .keys { color: #64748b; font-weight: 500; }
+  .shield { color: var(--sg-med-fg); }
+  button { all: unset; display: inline-flex; cursor: pointer; padding: 5px; border-radius: 999px; color: var(--sg-muted); }
+  button:hover, button:focus-visible { color: var(--sg-text); background: var(--sg-subtle); }
+  .next { color: var(--sg-text); }
+  .keys { color: var(--sg-muted); font-size: 11px; font-weight: 500; }
   ${DETAILS_CSS}
 `;
 
 const HOST_STYLE = 'position:fixed!important;bottom:24px!important;right:24px!important;z-index:2147483646!important;margin:0!important;';
 const HIGHLIGHT = '0 0 0 2px #fbbf24';
+const HIGHLIGHT_MS = 1_500;
 
 export interface PageSummary {
   /** Flagged comments in page order (jump targets). */
@@ -49,6 +52,8 @@ let cursor = -1;
 /** j/k are the page's own shortcuts on YouTube and X; they're ours only after the user asks. */
 let keysArmed = false;
 let keysInstalled = false;
+/** The comment currently ringed, and its own box-shadow to put back. */
+let lit: { target: HTMLElement; value: string; priority: string; timer: ReturnType<typeof setTimeout> } | null = null;
 
 function el(tag: string, className: string, text: string): HTMLElement {
   const node = document.createElement(tag);
@@ -68,16 +73,42 @@ function details(s: PageSummary): DocumentFragment {
   return out;
 }
 
+function unlight(): void {
+  if (!lit) return;
+  const { target, value, priority, timer } = lit;
+  lit = null;
+  clearTimeout(timer);
+  if (value) target.style.setProperty('box-shadow', value, priority);
+  else target.style.removeProperty('box-shadow');
+}
+
+/** One ring at a time: the previous one is restored first, so it can't stick. */
+function highlight(target: HTMLElement): void {
+  unlight();
+  const value = target.style.getPropertyValue('box-shadow');
+  const priority = target.style.getPropertyPriority('box-shadow');
+  target.style.setProperty('box-shadow', HIGHLIGHT, 'important');
+  lit = { target, value, priority, timer: setTimeout(unlight, HIGHLIGHT_MS) };
+}
+
+const reducedMotion = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+
 /** Scroll to the next (+1) or previous (−1) flagged comment and highlight it. */
 export function jump(step: 1 | -1): void {
   const targets = summary?.targets.filter((t) => t.isConnected) ?? [];
   if (targets.length === 0) return;
   cursor = (cursor + step + targets.length) % targets.length;
   const target = targets[cursor]!;
-  target.scrollIntoView({ block: 'center', behavior: 'smooth' });
-  const previous = target.style.getPropertyValue('box-shadow');
-  target.style.setProperty('box-shadow', HIGHLIGHT, 'important');
-  setTimeout(() => target.style.setProperty('box-shadow', previous), 1_500);
+  target.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' });
+  highlight(target);
+}
+
+function iconButton(className: string, name: IconName, label: string): HTMLElement {
+  const button = el('button', className, '');
+  button.setAttribute('aria-label', label);
+  button.title = label;
+  button.append(icon(name, 14));
+  return button;
 }
 
 function armKeys(): void {
@@ -112,20 +143,18 @@ function paint(): void {
 
   host.setAttribute('aria-label', `${s.flagged} flagged on this page`);
   const pill = el('div', 'pill', '');
-  pill.append(el('span', '', '🛡️'), el('span', s.flagged > 0 ? 'count flagged' : 'count', `${s.flagged} flagged`));
-  if (s.flagged > 0) {
-    const next = el('button', 'next', '· ↓');
-    next.title = 'Next flagged comment (then j / k)';
-    next.addEventListener('click', () => {
-      armKeys();
-      paint();
-      jump(1);
-    });
-    pill.append(next);
-    if (keysArmed) pill.append(el('span', 'keys', 'j/k'));
-  }
-  const close = el('button', 'close', '×');
-  close.setAttribute('aria-label', 'Hide the Spambot Guard summary on this page');
+  const shield = el('span', 'shield', '');
+  shield.append(icon('shield', 14));
+  pill.append(shield, el('span', 'count', `${s.flagged} flagged`));
+  const next = iconButton('next', 'next', 'Next flagged comment (then j / k)');
+  next.addEventListener('click', () => {
+    armKeys();
+    paint();
+    jump(1);
+  });
+  pill.append(next);
+  if (keysArmed) pill.append(el('span', 'keys', 'j/k'));
+  const close = iconButton('close', 'close', 'Hide the Spambot Guard summary on this page');
   close.addEventListener('click', () => {
     dismissed = true;
     keysArmed = false;
@@ -144,6 +173,8 @@ function paint(): void {
 export function renderSummary(next: PageSummary): void {
   summary = next;
   if (dismissed || !document.body) return;
+  // Nothing flagged: no pill (it would sit over miniplayers and chat drawers).
+  if (next.flagged === 0) return removeSummary();
   if (!host) {
     host = createHost('div', CSS).host;
     host.id = SUMMARY_ID;
@@ -151,12 +182,17 @@ export function renderSummary(next: PageSummary): void {
     host.style.cssText = HOST_STYLE;
   }
   paint();
-  if (host.parentNode !== document.body) document.body.append(host);
+  // Attached hosts follow theme changes via refreshTheme; a detached one catches up here.
+  if (host.parentNode !== document.body) {
+    host.setAttribute('data-theme', currentTheme());
+    document.body.append(host);
+  }
 }
 
 export function removeSummary(): void {
   if (host && tooltipAnchor() === host) hideTooltip();
   host?.remove();
+  unlight();
   painted = '';
   cursor = -1;
 }

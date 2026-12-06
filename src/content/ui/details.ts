@@ -3,20 +3,36 @@
  * page summary: score and level, flags, recommendation, what was checked,
  * source context, and the "signal, not a verdict" footer.
  */
-import { HIGH_SUSPICION_LABEL, SIGNAL_DISCLAIMER, SOURCE_CONTEXT_NOTE, suspicionLevelFromTrust } from '../../core';
+import { HIGH_SUSPICION_LABEL, SCAM_FAMILY_FLAGS, SIGNAL_DISCLAIMER, SOURCE_CONTEXT_NOTE } from '../../core';
 import type { ContextLabel, DetectionResult } from '../../types';
+import { icon } from './icons';
 
-/** Unflagged accounts get a neutral mark, never a "100" that reads as a vouch. */
-export const CLEAR_BADGE_TEXT = '✓';
+/** Unflagged accounts get a neutral ✓ icon, never a "100" that reads as a vouch. */
 export const CLEAR_TOOLTIP_TEXT = 'No scam or bot signals detected';
 
-const COLORS = { low: '#22c55e', medium: '#eab308', high: '#ef4444' } as const;
+/** Plain-language categories over flag prefixes, most severe first. */
+const CATEGORIES: Array<[string, string[]]> = [
+  ['Scam link', ['Lookalike', 'Disguised link', 'Coordinated domain push', 'Coordinated link sharing']],
+  ['Crypto / money scam', ['Wallet drainer', 'Investment testimonial', 'Payout shill', 'Recovery scam']],
+  ['Impersonator', ['Creator impersonation', 'Creator lookalike', 'Fake support account']],
+  ['Off-platform contact', ['Contact handoff', 'Link-in-bio lure', 'Fake giveaway handoff', 'Adult profile lure']],
+  ['Bot swarm', ['Near-identical', 'Reply swarm', 'Vouching reply chain', 'Burst activity', 'Suspicious username clustering', 'Coordinated']],
+];
+const FALLBACK_CATEGORY = 'Bot-like account';
+const MAX_CHIPS = 3;
 
-export function scoreColor(trustScore: number): string {
-  return COLORS[suspicionLevelFromTrust(trustScore)];
+/** The categories behind `flags`, in severity order. */
+export function reasonChips(flags: string[]): string[] {
+  const found = new Set(flags.map((f) => CATEGORIES.find(([, prefixes]) => prefixes.some((p) => f.startsWith(p)))?.[0] ?? FALLBACK_CATEGORY));
+  return [...CATEGORIES.map(([name]) => name), FALLBACK_CATEGORY].filter((name) => found.has(name));
 }
 
-export const LEVEL_LABEL = { low: 'Low', medium: 'Caution', high: HIGH_SUSPICION_LABEL } as const;
+/** One-line verdict wording, always a likelihood. */
+export function headline(result: DetectionResult, flags: string[]): string {
+  if (isFlagged(result) && flags.some((f) => SCAM_FAMILY_FLAGS.some((p) => f.startsWith(p)))) return 'Likely scam';
+  if (result.suspicionLevel === 'high') return HIGH_SUSPICION_LABEL;
+  return result.suspicionLevel === 'medium' ? 'Worth a second look' : 'Minor signals only';
+}
 
 /**
  * Nothing fired. (A flagless result below 70 is not possible from the
@@ -55,22 +71,29 @@ export function checkSummaryLines(result: DetectionResult): string[] {
   return lines;
 }
 
-/** Context pill text: "ℹ️ State media · Satire". */
+/** Context pill text (after its ℹ icon): "State media · Satire". */
 export function contextText(labels: ContextLabel[]): string {
-  return `ℹ️ ${[...new Set(labels.map((l) => l.label))].join(' · ')}`;
+  return [...new Set(labels.map((l) => l.label))].join(' · ');
 }
 
+/** Tokens come from THEME_CSS, included by every root that uses these classes. */
 export const DETAILS_CSS = `
-  .row { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
-  .row b { font-weight: 700; }
-  .heading { color: #64748b; font-size: 10px; font-weight: 600; letter-spacing: .08em; margin: 8px 0 2px; }
-  ul { margin: 0; padding-left: 14px; line-height: 1.65; }
-  .flags { color: #fbbf24; }
-  .muted { color: #94a3b8; }
-  .more { color: #64748b; font-style: italic; }
-  .rec { border-top: 1px solid rgba(255,255,255,.08); padding-top: 6px; margin-top: 4px; color: #94a3b8; }
-  .note { color: #94a3b8; font-size: 10px; margin-top: 2px; }
-  .footer { margin-top: 6px; color: #64748b; font-size: 10px; font-style: italic; }
+  .row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 6px; }
+  .headline { font-size: 13px; font-weight: 600; }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+  .chip { padding: 1px 6px; border-radius: 6px; font-size: 11px; font-weight: 600; background: var(--sg-subtle); color: var(--sg-muted); }
+  .chips.high .chip { background: var(--sg-high-bg); color: var(--sg-high-fg); }
+  .chips.medium .chip { background: var(--sg-med-bg); color: var(--sg-med-fg); }
+  .heading { color: var(--sg-muted); font-size: 11px; font-weight: 600; letter-spacing: .06em; margin: 8px 0 2px; }
+  ul { margin: 0; padding-left: 16px; line-height: 1.55; }
+  .flags { color: var(--sg-text); }
+  .muted, .more, .note, .footer { color: var(--sg-muted); }
+  .more { font-style: italic; }
+  .rec { border-top: 1px solid var(--sg-border); padding-top: 6px; margin-top: 6px; color: var(--sg-muted); }
+  .note { font-size: 11px; margin-top: 2px; }
+  .ctx { display: flex; gap: 6px; }
+  .ctx svg { margin-top: 3px; color: var(--sg-muted); }
+  .footer { margin-top: 8px; font-size: 11px; font-style: italic; }
 `;
 
 const MAX_FLAGS = 6;
@@ -109,16 +132,14 @@ export function renderDetails(result: DetectionResult, options: DetailsOptions):
       out.append(list('muted', checks));
     }
   } else {
-    const color = scoreColor(result.trustScore);
-    const score = el('div', 'row');
-    const value = el('b', '', String(result.trustScore));
-    value.style.color = color;
-    score.append(el('b', '', 'Trust Score'), value);
-    const level = el('div', 'row');
-    const levelValue = el('b', '', LEVEL_LABEL[result.suspicionLevel]);
-    levelValue.style.color = color;
-    level.append(el('span', '', 'Suspicion'), levelValue);
-    out.append(score, level);
+    if (own.length > 0) {
+      const chips = el('div', `chips ${result.suspicionLevel}`);
+      for (const name of reasonChips(own).slice(0, MAX_CHIPS)) chips.append(el('span', 'chip', name));
+      out.append(chips);
+    }
+    const head = el('div', 'row');
+    head.append(el('span', 'headline', headline(result, own)), el('span', 'muted', `Trust ${result.trustScore}/100`));
+    out.append(head);
     if (own.length > 0) {
       out.append(el('div', 'heading', 'FLAGS'));
       out.append(list('flags', own, MAX_FLAGS));
@@ -134,7 +155,11 @@ export function renderDetails(result: DetectionResult, options: DetailsOptions):
   const labels = options.showSourceContext ? (result.contextLabels ?? []) : [];
   if (labels.length > 0) {
     out.append(el('div', 'heading', 'SOURCE CONTEXT'));
-    for (const l of labels) out.append(el('div', '', `ℹ️ ${l.detail}`));
+    for (const l of labels) {
+      const line = el('div', 'ctx');
+      line.append(icon('info'), el('span', '', l.detail));
+      out.append(line);
+    }
     out.append(el('div', 'note', SOURCE_CONTEXT_NOTE));
   }
 

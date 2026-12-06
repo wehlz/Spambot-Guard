@@ -6,8 +6,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { buildPageData } from '../src/content/ui/scan';
 import { renderInlineBadges } from '../src/content/ui/inline-badge';
-import { CLEAR_BADGE_TEXT, CLEAR_TOOLTIP_TEXT } from '../src/content/ui/details';
-import { BADGE, text, tooltipText, tooltipEl, hover } from './ui-helpers';
+import { CLEAR_TOOLTIP_TEXT } from '../src/content/ui/details';
+import { BADGE, isClearMark, text, tooltipText, tooltipEl, hover } from './ui-helpers';
 
 
 /**
@@ -91,7 +91,7 @@ describe('unflagged accounts get a neutral mark, not a green "100"', () => {
     renderInlineBadges(buildPageData('twitter'));
 
     const badge = document.querySelector<HTMLElement>(BADGE)!;
-    expect(text(badge)).toBe(CLEAR_BADGE_TEXT);
+    expect(isClearMark(badge)).toBe(true);
     expect(text(badge)).not.toContain('100');
     expect(badge.getAttribute('data-spambot-guard-inline')).toBe('clear');
     expect(badge.getAttribute('aria-label')).toBe(CLEAR_TOOLTIP_TEXT);
@@ -105,7 +105,7 @@ describe('unflagged accounts get a neutral mark, not a green "100"', () => {
     expect(tip).not.toMatch(/genuine/i);
   });
 
-  it('a fired signal shows the numeric score with yellow/red styling', () => {
+  it('a flagged account shows the numeric score with yellow/red styling', () => {
     document.body.innerHTML = tweet('promo4821', 'Promo', 'DM me for the free money method, click here');
     renderInlineBadges(buildPageData('twitter'));
 
@@ -114,10 +114,11 @@ describe('unflagged accounts get a neutral mark, not a green "100"', () => {
     expect(Number.isFinite(score)).toBe(true);
     expect(score).toBeLessThan(70);
     expect(badge.getAttribute('data-spambot-guard-inline')).toBe(String(score));
+    expect(['medium', 'high']).toContain(badge.dataset.level);
 
     hover(badge);
     const tip = tooltipText();
-    expect(tip).toContain('Trust Score');
+    expect(tip).toContain(`Trust ${score}/100`);
     expect(tip).toContain('FLAGS');
     expect(tip).toContain('A signal, not a verdict.');
   });
@@ -126,16 +127,17 @@ describe('unflagged accounts get a neutral mark, not a green "100"', () => {
     document.body.innerHTML = tweet('janedoe', 'Jane Doe', 'Watching the launch from the beach today.');
     renderInlineBadges(buildPageData('twitter'));
     const badge = document.querySelector<HTMLElement>(BADGE)!;
-    expect(text(badge)).toBe(CLEAR_BADGE_TEXT);
+    expect(isClearMark(badge)).toBe(true);
 
     // Same account posts spam further down the timeline (worst comment wins).
     document.body.insertAdjacentHTML('beforeend', tweet('janedoe', 'Jane Doe', 'DM me for free money, click here'));
     renderInlineBadges(buildPageData('twitter'));
     expect(document.querySelector(BADGE)).toBe(badge); // same element, updated in place
-    expect(text(badge)).not.toBe(CLEAR_BADGE_TEXT);
-    // One spam phrase fired (+20): flagged, so the number shows (80), even
-    // though it is still in the green range.
+    expect(isClearMark(badge)).toBe(false);
+    // One spam phrase fired (+20): the number shows (80), but low suspicion
+    // stays neutral (level "low", no green), so it never reads as a vouch.
     expect(Number(text(badge))).toBe(80);
     expect(badge.getAttribute('data-spambot-guard-inline')).toBe('80');
+    expect(badge.dataset.level).toBe('low');
   });
 });

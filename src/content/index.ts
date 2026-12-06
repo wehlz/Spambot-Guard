@@ -28,6 +28,7 @@ import { placeholderFor, restoreAll, syncCollapsed } from './ui/collapse';
 import { isFlagged } from './ui/details';
 import { clearInlineBadges, renderInlineBadges, setBadgeOptions } from './ui/inline-badge';
 import { removeSummary, renderSummary } from './ui/summary';
+import { refreshTheme, watchTheme } from './ui/theme';
 import { invalidateScan, resetScan, scanPage, setInlineScanOverrides, type PageScanResult } from './ui/scan';
 
 type Platform = Exclude<SupportedPlatform, 'unknown'>;
@@ -111,12 +112,12 @@ const scored = new WeakSet<ExtractedData>();
 
 const activeHere = () => settings.enabled && !settings.disabledSites.includes(platform);
 
-/** Toolbar badge: the background worker owns the action API. */
-let reportedCount = -1;
-function reportFlagged(count: number): void {
-  if (count === reportedCount) return;
-  reportedCount = count;
-  browser.runtime.sendMessage({ type: MESSAGE.flaggedCount, count }).catch(() => {});
+/** Toolbar badge: the background worker owns the action API. Red only when something is high. */
+let reported = '';
+function reportFlagged(count: number, level: 'high' | 'medium' = 'medium'): void {
+  if (`${count}|${level}` === reported) return;
+  reported = `${count}|${level}`;
+  browser.runtime.sendMessage({ type: MESSAGE.flaggedCount, count, level }).catch(() => {});
 }
 
 /** The comment's own scam family, for the opt-in collapse. */
@@ -126,8 +127,9 @@ function scamFamily(entry: PageScanResult['entries'][number]): string | undefine
 }
 
 function render(page: PageScanResult, subject: DetectionResult | null): void {
-  const flaggedUsers = new Set([...page.map].filter(([, r]) => isFlagged(r)).map(([user]) => user));
-  reportFlagged(flaggedUsers.size);
+  const flagged = [...page.map].filter(([, r]) => isFlagged(r));
+  const flaggedUsers = new Set(flagged.map(([user]) => user));
+  reportFlagged(flaggedUsers.size, flagged.some(([, r]) => r.suspicionLevel === 'high') ? 'high' : 'medium');
 
   const folds = new Map<HTMLElement, string>();
   if (settings.collapseScams) {
@@ -248,6 +250,7 @@ function onNavigate(): void {
   if (location.href === url) return;
   url = location.href;
   resetPage();
+  refreshTheme();
   schedule();
 }
 
@@ -323,6 +326,7 @@ async function init(): Promise<void> {
   if (platform === 'unknown') return;
   settings = await loadSettings();
   setBadgeOptions({ showSourceContext: settings.showSourceContext, density: settings.badgeDensity });
+  watchTheme();
   listen();
   void scan();
 
