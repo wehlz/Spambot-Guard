@@ -1,23 +1,23 @@
 {
-  "generatedAt": "2026-12-06T03:12:16.499Z",
+  "generatedAt": "2026-12-06T04:50:39.589Z",
   "dataset": {
     "files": [
       "eval/datasets/adversarial-probe.jsonl",
       "eval/datasets/seed-synthetic.jsonl"
     ],
-    "records": 139,
-    "labeled": 139,
+    "records": 169,
+    "labeled": 169,
     "unlabeled": 0,
     "bySource": {
-      "synthetic-adversarial": 64,
+      "synthetic-adversarial": 94,
       "synthetic-seed": 75
     }
   },
   "metrics": {
-    "labeled": 139,
-    "bots": 37,
-    "humans": 102,
-    "rocAuc": 0.9534976152623211,
+    "labeled": 169,
+    "bots": 48,
+    "humans": 121,
+    "rocAuc": 0.9642734159779615,
     "thresholds": [
       {
         "threshold": "likely-automated",
@@ -25,51 +25,103 @@
         "overall": {
           "tp": 26,
           "fp": 0,
-          "fn": 11,
-          "tn": 102,
-          "n": 139,
+          "fn": 22,
+          "tn": 121,
+          "n": 169,
           "precision": 1,
-          "recall": 0.7027027027027027,
-          "f1": 0.8253968253968255,
+          "recall": 0.5416666666666666,
+          "f1": 0.7027027027027027,
           "humanFpr": 0,
-          "accuracy": 0.920863309352518
+          "accuracy": 0.8698224852071006,
+          "precisionCi": {
+            "lo": 0.8712710781407846,
+            "hi": 1
+          },
+          "recallCi": {
+            "lo": 0.40291074545649797,
+            "hi": 0.6742475770713254
+          },
+          "humanFprCi": {
+            "lo": 0,
+            "hi": 0.03077069794747827
+          },
+          "humanFprRuleOfThree": 0.024793388429752067
         },
         "byPlatform": {
           "reddit": {
             "tp": 6,
             "fp": 0,
-            "fn": 3,
-            "tn": 52,
-            "n": 61,
+            "fn": 4,
+            "tn": 56,
+            "n": 66,
             "precision": 1,
-            "recall": 0.6666666666666666,
-            "f1": 0.8,
+            "recall": 0.6,
+            "f1": 0.7499999999999999,
             "humanFpr": 0,
-            "accuracy": 0.9508196721311475
+            "accuracy": 0.9393939393939394,
+            "precisionCi": {
+              "lo": 0.6096657120978346,
+              "hi": 1
+            },
+            "recallCi": {
+              "lo": 0.31267376973365824,
+              "hi": 0.8318196702937638
+            },
+            "humanFprCi": {
+              "lo": 0,
+              "hi": 0.06419393671876342
+            },
+            "humanFprRuleOfThree": 0.05357142857142857
           },
           "steam": {
-            "tp": 4,
+            "tp": 3,
             "fp": 0,
-            "fn": 1,
-            "tn": 5,
-            "n": 10,
+            "fn": 2,
+            "tn": 6,
+            "n": 11,
             "precision": 1,
-            "recall": 0.8,
-            "f1": 0.888888888888889,
+            "recall": 0.6,
+            "f1": 0.7499999999999999,
             "humanFpr": 0,
-            "accuracy": 0.9
+            "accuracy": 0.8181818181818182,
+            "precisionCi": {
+              "lo": 0.4385029682449546,
+              "hi": 1
+            },
+            "recallCi": {
+              "lo": 0.2307242812760128,
+              "hi": 0.882379225767352
+            },
+            "humanFprCi": {
+              "lo": 0,
+              "hi": 0.3903342879021653
+            },
+            "humanFprRuleOfThree": 0.5
           },
           "tiktok": {
             "tp": 2,
             "fp": 0,
             "fn": 1,
-            "tn": 3,
-            "n": 6,
+            "tn": 5,
+            "n": 8,
             "precision": 1,
             "recall": 0.6666666666666666,
             "f1": 0.8,
             "humanFpr": 0,
-            "accuracy": 0.8333333333333334
+            "accuracy": 0.875,
+            "precisionCi": {
+              "lo": 0.34238022750665303,
+              "hi": 1
+            },
+            "recallCi": {
+              "lo": 0.2076596008020477,
+              "hi": 0.9385080552796037
+            },
+            "humanFprCi": {
+              "lo": 0,
+              "hi": 0.43448246478317476
+            },
+            "humanFprRuleOfThree": 0.6
           },
           "twitter": {
             "tp": 1,
@@ -81,45 +133,97 @@
             "recall": 0.25,
             "f1": 0.4,
             "humanFpr": 0,
-            "accuracy": 0.8125
+            "accuracy": 0.8125,
+            "precisionCi": {
+              "lo": 0.20654931437723745,
+              "hi": 1
+            },
+            "recallCi": {
+              "lo": 0.04558726080970055,
+              "hi": 0.6993581574175981
+            },
+            "humanFprCi": {
+              "lo": 0,
+              "hi": 0.24249400665524085
+            },
+            "humanFprRuleOfThree": 0.25
           },
           "youtube": {
-            "tp": 13,
+            "tp": 14,
             "fp": 0,
-            "fn": 3,
-            "tn": 30,
-            "n": 46,
+            "fn": 12,
+            "tn": 42,
+            "n": 68,
             "precision": 1,
-            "recall": 0.8125,
-            "f1": 0.896551724137931,
+            "recall": 0.5384615384615384,
+            "f1": 0.7000000000000001,
             "humanFpr": 0,
-            "accuracy": 0.9347826086956522
+            "accuracy": 0.8235294117647058,
+            "precisionCi": {
+              "lo": 0.7846891972623643,
+              "hi": 1
+            },
+            "recallCi": {
+              "lo": 0.35457938746858797,
+              "hi": 0.7124414646960878
+            },
+            "humanFprCi": {
+              "lo": 0,
+              "hi": 0.08379879086570391
+            },
+            "humanFprRuleOfThree": 0.07142857142857142
           }
         },
         "bySource": {
           "synthetic-adversarial": {
-            "tp": 13,
+            "tp": 15,
             "fp": 0,
-            "fn": 7,
-            "tn": 44,
-            "n": 64,
+            "fn": 16,
+            "tn": 63,
+            "n": 94,
             "precision": 1,
-            "recall": 0.65,
-            "f1": 0.787878787878788,
+            "recall": 0.4838709677419355,
+            "f1": 0.6521739130434783,
             "humanFpr": 0,
-            "accuracy": 0.890625
+            "accuracy": 0.8297872340425532,
+            "precisionCi": {
+              "lo": 0.7961166989641515,
+              "hi": 1
+            },
+            "recallCi": {
+              "lo": 0.31970251562417307,
+              "hi": 0.651596045519712
+            },
+            "humanFprCi": {
+              "lo": 0,
+              "hi": 0.05747119958885172
+            },
+            "humanFprRuleOfThree": 0.047619047619047616
           },
           "synthetic-seed": {
-            "tp": 13,
+            "tp": 11,
             "fp": 0,
-            "fn": 4,
+            "fn": 6,
             "tn": 58,
             "n": 75,
             "precision": 1,
-            "recall": 0.7647058823529411,
-            "f1": 0.8666666666666666,
+            "recall": 0.6470588235294118,
+            "f1": 0.7857142857142858,
             "humanFpr": 0,
-            "accuracy": 0.9466666666666667
+            "accuracy": 0.92,
+            "precisionCi": {
+              "lo": 0.7411670330319684,
+              "hi": 1
+            },
+            "recallCi": {
+              "lo": 0.41300363485218694,
+              "hi": 0.8269027960275627
+            },
+            "humanFprCi": {
+              "lo": 0,
+              "hi": 0.062117855787202914
+            },
+            "humanFprRuleOfThree": 0.05172413793103448
           }
         }
       },
@@ -127,53 +231,105 @@
         "threshold": "caution-or-worse",
         "description": "suspicionLevel ≠ low (trust < 70, yellow or red badge)",
         "overall": {
-          "tp": 33,
+          "tp": 44,
           "fp": 0,
           "fn": 4,
-          "tn": 102,
-          "n": 139,
+          "tn": 121,
+          "n": 169,
           "precision": 1,
-          "recall": 0.8918918918918919,
-          "f1": 0.9428571428571428,
+          "recall": 0.9166666666666666,
+          "f1": 0.9565217391304348,
           "humanFpr": 0,
-          "accuracy": 0.9712230215827338
+          "accuracy": 0.9763313609467456,
+          "precisionCi": {
+            "lo": 0.9197043962415192,
+            "hi": 1
+          },
+          "recallCi": {
+            "lo": 0.8044669820963272,
+            "hi": 0.9671162431819081
+          },
+          "humanFprCi": {
+            "lo": 0,
+            "hi": 0.03077069794747827
+          },
+          "humanFprRuleOfThree": 0.024793388429752067
         },
         "byPlatform": {
           "reddit": {
-            "tp": 8,
+            "tp": 9,
             "fp": 0,
             "fn": 1,
-            "tn": 52,
-            "n": 61,
+            "tn": 56,
+            "n": 66,
             "precision": 1,
-            "recall": 0.8888888888888888,
-            "f1": 0.9411764705882353,
+            "recall": 0.9,
+            "f1": 0.9473684210526316,
             "humanFpr": 0,
-            "accuracy": 0.9836065573770492
+            "accuracy": 0.9848484848484849,
+            "precisionCi": {
+              "lo": 0.7008549515804559,
+              "hi": 1
+            },
+            "recallCi": {
+              "lo": 0.5958499732047615,
+              "hi": 0.9821237869049271
+            },
+            "humanFprCi": {
+              "lo": 0,
+              "hi": 0.06419393671876342
+            },
+            "humanFprRuleOfThree": 0.05357142857142857
           },
           "steam": {
             "tp": 5,
             "fp": 0,
             "fn": 0,
-            "tn": 5,
-            "n": 10,
+            "tn": 6,
+            "n": 11,
             "precision": 1,
             "recall": 1,
             "f1": 1,
             "humanFpr": 0,
-            "accuracy": 1
+            "accuracy": 1,
+            "precisionCi": {
+              "lo": 0.5655175352168251,
+              "hi": 1
+            },
+            "recallCi": {
+              "lo": 0.5655175352168251,
+              "hi": 1
+            },
+            "humanFprCi": {
+              "lo": 0,
+              "hi": 0.3903342879021653
+            },
+            "humanFprRuleOfThree": 0.5
           },
           "tiktok": {
             "tp": 3,
             "fp": 0,
             "fn": 0,
-            "tn": 3,
-            "n": 6,
+            "tn": 5,
+            "n": 8,
             "precision": 1,
             "recall": 1,
             "f1": 1,
             "humanFpr": 0,
-            "accuracy": 1
+            "accuracy": 1,
+            "precisionCi": {
+              "lo": 0.4385029682449546,
+              "hi": 1
+            },
+            "recallCi": {
+              "lo": 0.4385029682449546,
+              "hi": 1
+            },
+            "humanFprCi": {
+              "lo": 0,
+              "hi": 0.43448246478317476
+            },
+            "humanFprRuleOfThree": 0.6
           },
           "twitter": {
             "tp": 3,
@@ -185,33 +341,72 @@
             "recall": 0.75,
             "f1": 0.8571428571428571,
             "humanFpr": 0,
-            "accuracy": 0.9375
+            "accuracy": 0.9375,
+            "precisionCi": {
+              "lo": 0.4385029682449546,
+              "hi": 1
+            },
+            "recallCi": {
+              "lo": 0.30064184258240184,
+              "hi": 0.9544127391902995
+            },
+            "humanFprCi": {
+              "lo": 0,
+              "hi": 0.24249400665524085
+            },
+            "humanFprRuleOfThree": 0.25
           },
           "youtube": {
-            "tp": 14,
+            "tp": 24,
             "fp": 0,
             "fn": 2,
-            "tn": 30,
-            "n": 46,
+            "tn": 42,
+            "n": 68,
             "precision": 1,
-            "recall": 0.875,
-            "f1": 0.9333333333333333,
+            "recall": 0.9230769230769231,
+            "f1": 0.9600000000000001,
             "humanFpr": 0,
-            "accuracy": 0.9565217391304348
+            "accuracy": 0.9705882352941176,
+            "precisionCi": {
+              "lo": 0.8620237953250198,
+              "hi": 1
+            },
+            "recallCi": {
+              "lo": 0.7585844622837095,
+              "hi": 0.9786449115277238
+            },
+            "humanFprCi": {
+              "lo": 0,
+              "hi": 0.08379879086570391
+            },
+            "humanFprRuleOfThree": 0.07142857142857142
           }
         },
         "bySource": {
           "synthetic-adversarial": {
-            "tp": 19,
+            "tp": 30,
             "fp": 0,
             "fn": 1,
-            "tn": 44,
-            "n": 64,
+            "tn": 63,
+            "n": 94,
             "precision": 1,
-            "recall": 0.95,
-            "f1": 0.9743589743589743,
+            "recall": 0.967741935483871,
+            "f1": 0.9836065573770492,
             "humanFpr": 0,
-            "accuracy": 0.984375
+            "accuracy": 0.9893617021276596,
+            "precisionCi": {
+              "lo": 0.8864866068260312,
+              "hi": 1
+            },
+            "recallCi": {
+              "lo": 0.838058948352751,
+              "hi": 0.9942827784745831
+            },
+            "humanFprCi": {
+              "lo": 0,
+              "hi": 0.05747119958885172
+            },
+            "humanFprRuleOfThree": 0.047619047619047616
           },
           "synthetic-seed": {
             "tp": 14,
@@ -223,47 +418,69 @@
             "recall": 0.8235294117647058,
             "f1": 0.9032258064516129,
             "humanFpr": 0,
-            "accuracy": 0.96
+            "accuracy": 0.96,
+            "precisionCi": {
+              "lo": 0.7846891972623643,
+              "hi": 1
+            },
+            "recallCi": {
+              "lo": 0.5897054143116588,
+              "hi": 0.9380887336237901
+            },
+            "humanFprCi": {
+              "lo": 0,
+              "hi": 0.062117855787202914
+            },
+            "humanFprRuleOfThree": 0.05172413793103448
           }
         }
       }
     ],
     "flags": [
       {
-        "flag": "Username ends with digits",
-        "fires": 15,
-        "onBots": 9,
-        "onHumans": 6,
-        "precision": 0.6,
-        "humanFireRate": 0.058823529411764705,
-        "botFireRate": 0.24324324324324326
+        "flag": "Excessive emojis",
+        "fires": 8,
+        "onBots": 0,
+        "onHumans": 8,
+        "precision": 0,
+        "humanFireRate": 0.06611570247933884,
+        "botFireRate": 0
       },
       {
-        "flag": "Excessive emojis",
-        "fires": 3,
+        "flag": "Repetitive characters",
+        "fires": 6,
+        "onBots": 1,
+        "onHumans": 5,
+        "precision": 0.16666666666666666,
+        "humanFireRate": 0.04132231404958678,
+        "botFireRate": 0.020833333333333332
+      },
+      {
+        "flag": "All caps content",
+        "fires": 4,
         "onBots": 0,
-        "onHumans": 3,
+        "onHumans": 4,
         "precision": 0,
-        "humanFireRate": 0.029411764705882353,
+        "humanFireRate": 0.03305785123966942,
         "botFireRate": 0
       },
       {
         "flag": "Spam phrase",
-        "fires": 11,
-        "onBots": 9,
+        "fires": 12,
+        "onBots": 10,
         "onHumans": 2,
-        "precision": 0.8181818181818182,
-        "humanFireRate": 0.0196078431372549,
-        "botFireRate": 0.24324324324324326
+        "precision": 0.8333333333333334,
+        "humanFireRate": 0.01652892561983471,
+        "botFireRate": 0.20833333333333334
       },
       {
-        "flag": "All caps content",
-        "fires": 2,
-        "onBots": 0,
+        "flag": "Username ends with digits",
+        "fires": 10,
+        "onBots": 8,
         "onHumans": 2,
-        "precision": 0,
-        "humanFireRate": 0.0196078431372549,
-        "botFireRate": 0
+        "precision": 0.8,
+        "humanFireRate": 0.01652892561983471,
+        "botFireRate": 0.16666666666666666
       },
       {
         "flag": "Repeated words",
@@ -271,17 +488,8 @@
         "onBots": 1,
         "onHumans": 1,
         "precision": 0.5,
-        "humanFireRate": 0.00980392156862745,
-        "botFireRate": 0.02702702702702703
-      },
-      {
-        "flag": "Repetitive characters",
-        "fires": 2,
-        "onBots": 1,
-        "onHumans": 1,
-        "precision": 0.5,
-        "humanFireRate": 0.00980392156862745,
-        "botFireRate": 0.02702702702702703
+        "humanFireRate": 0.008264462809917356,
+        "botFireRate": 0.020833333333333332
       },
       {
         "flag": "Very short comment",
@@ -289,17 +497,26 @@
         "onBots": 0,
         "onHumans": 1,
         "precision": 0,
-        "humanFireRate": 0.00980392156862745,
+        "humanFireRate": 0.008264462809917356,
         "botFireRate": 0
       },
       {
         "flag": "Contact handoff",
-        "fires": 13,
-        "onBots": 13,
+        "fires": 23,
+        "onBots": 23,
         "onHumans": 0,
         "precision": 1,
         "humanFireRate": 0,
-        "botFireRate": 0.35135135135135137
+        "botFireRate": 0.4791666666666667
+      },
+      {
+        "flag": "Investment testimonial pattern",
+        "fires": 9,
+        "onBots": 9,
+        "onHumans": 0,
+        "precision": 1,
+        "humanFireRate": 0,
+        "botFireRate": 0.1875
       },
       {
         "flag": "Obfuscated spam text",
@@ -308,16 +525,7 @@
         "onHumans": 0,
         "precision": 1,
         "humanFireRate": 0,
-        "botFireRate": 0.21621621621621623
-      },
-      {
-        "flag": "Investment testimonial pattern",
-        "fires": 7,
-        "onBots": 7,
-        "onHumans": 0,
-        "precision": 1,
-        "humanFireRate": 0,
-        "botFireRate": 0.1891891891891892
+        "botFireRate": 0.16666666666666666
       },
       {
         "flag": "Link-in-bio lure",
@@ -326,7 +534,7 @@
         "onHumans": 0,
         "precision": 1,
         "humanFireRate": 0,
-        "botFireRate": 0.1891891891891892
+        "botFireRate": 0.14583333333333334
       },
       {
         "flag": "Near-identical comments detected",
@@ -335,7 +543,7 @@
         "onHumans": 0,
         "precision": 1,
         "humanFireRate": 0,
-        "botFireRate": 0.13513513513513514
+        "botFireRate": 0.10416666666666667
       },
       {
         "flag": "Reply swarm detected",
@@ -344,7 +552,7 @@
         "onHumans": 0,
         "precision": 1,
         "humanFireRate": 0,
-        "botFireRate": 0.13513513513513514
+        "botFireRate": 0.10416666666666667
       },
       {
         "flag": "Suspicious username clustering",
@@ -353,7 +561,16 @@
         "onHumans": 0,
         "precision": 1,
         "humanFireRate": 0,
-        "botFireRate": 0.13513513513513514
+        "botFireRate": 0.10416666666666667
+      },
+      {
+        "flag": "Repeated-advisor testimonial ring",
+        "fires": 4,
+        "onBots": 4,
+        "onHumans": 0,
+        "precision": 1,
+        "humanFireRate": 0,
+        "botFireRate": 0.08333333333333333
       },
       {
         "flag": "Adult profile lure",
@@ -362,7 +579,7 @@
         "onHumans": 0,
         "precision": 1,
         "humanFireRate": 0,
-        "botFireRate": 0.08108108108108109
+        "botFireRate": 0.0625
       },
       {
         "flag": "Lookalike domain",
@@ -371,7 +588,7 @@
         "onHumans": 0,
         "precision": 1,
         "humanFireRate": 0,
-        "botFireRate": 0.08108108108108109
+        "botFireRate": 0.0625
       },
       {
         "flag": "Vouching reply chain",
@@ -380,7 +597,7 @@
         "onHumans": 0,
         "precision": 1,
         "humanFireRate": 0,
-        "botFireRate": 0.08108108108108109
+        "botFireRate": 0.0625
       },
       {
         "flag": "Excessive links",
@@ -389,7 +606,7 @@
         "onHumans": 0,
         "precision": 1,
         "humanFireRate": 0,
-        "botFireRate": 0.05405405405405406
+        "botFireRate": 0.041666666666666664
       },
       {
         "flag": "Generic username pattern",
@@ -398,7 +615,7 @@
         "onHumans": 0,
         "precision": 1,
         "humanFireRate": 0,
-        "botFireRate": 0.05405405405405406
+        "botFireRate": 0.041666666666666664
       },
       {
         "flag": "Recovery scam",
@@ -407,7 +624,7 @@
         "onHumans": 0,
         "precision": 1,
         "humanFireRate": 0,
-        "botFireRate": 0.05405405405405406
+        "botFireRate": 0.041666666666666664
       },
       {
         "flag": "Wallet drainer or airdrop phishing",
@@ -416,7 +633,7 @@
         "onHumans": 0,
         "precision": 1,
         "humanFireRate": 0,
-        "botFireRate": 0.05405405405405406
+        "botFireRate": 0.041666666666666664
       },
       {
         "flag": "Fake giveaway handoff",
@@ -425,7 +642,7 @@
         "onHumans": 0,
         "precision": 1,
         "humanFireRate": 0,
-        "botFireRate": 0.02702702702702703
+        "botFireRate": 0.020833333333333332
       },
       {
         "flag": "Fake support account threat",
@@ -434,7 +651,7 @@
         "onHumans": 0,
         "precision": 1,
         "humanFireRate": 0,
-        "botFireRate": 0.02702702702702703
+        "botFireRate": 0.020833333333333332
       },
       {
         "flag": "Payout shill",
@@ -443,7 +660,7 @@
         "onHumans": 0,
         "precision": 1,
         "humanFireRate": 0,
-        "botFireRate": 0.02702702702702703
+        "botFireRate": 0.020833333333333332
       },
       {
         "flag": "Randomized username pattern",
@@ -452,7 +669,7 @@
         "onHumans": 0,
         "precision": 1,
         "humanFireRate": 0,
-        "botFireRate": 0.02702702702702703
+        "botFireRate": 0.020833333333333332
       }
     ]
   },
@@ -1096,6 +1313,321 @@
       "flags": []
     },
     {
+      "id": "adv-h4-tiktok-default-caps",
+      "label": "human",
+      "platform": "tiktok",
+      "source": "synthetic-adversarial",
+      "trustScore": 70,
+      "suspicionLevel": "low",
+      "flags": [
+        "Excessive emojis",
+        "All caps content (spam indicator)",
+        "Repetitive characters"
+      ]
+    },
+    {
+      "id": "adv-h4-tiktok-default-noooo",
+      "label": "human",
+      "platform": "tiktok",
+      "source": "synthetic-adversarial",
+      "trustScore": 80,
+      "suspicionLevel": "low",
+      "flags": [
+        "Excessive emojis",
+        "Repetitive characters"
+      ]
+    },
+    {
+      "id": "adv-h4-reddit-default-caps",
+      "label": "human",
+      "platform": "reddit",
+      "source": "synthetic-adversarial",
+      "trustScore": 70,
+      "suspicionLevel": "low",
+      "flags": [
+        "Excessive emojis",
+        "All caps content (spam indicator)",
+        "Repetitive characters"
+      ]
+    },
+    {
+      "id": "adv-h4-reddit-default-skull",
+      "label": "human",
+      "platform": "reddit",
+      "source": "synthetic-adversarial",
+      "trustScore": 90,
+      "suspicionLevel": "low",
+      "flags": [
+        "Excessive emojis"
+      ]
+    },
+    {
+      "id": "adv-h4-yt-default-first",
+      "label": "human",
+      "platform": "youtube",
+      "source": "synthetic-adversarial",
+      "trustScore": 80,
+      "suspicionLevel": "low",
+      "flags": [
+        "Excessive emojis",
+        "Repetitive characters"
+      ]
+    },
+    {
+      "id": "adv-h4-yt-own-channel",
+      "label": "human",
+      "platform": "youtube",
+      "source": "synthetic-adversarial",
+      "trustScore": 80,
+      "suspicionLevel": "low",
+      "flags": [
+        "Username ends with digits (common bot pattern)"
+      ]
+    },
+    {
+      "id": "adv-h4-ru-comments",
+      "label": "human",
+      "platform": "youtube",
+      "source": "synthetic-adversarial",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "adv-h4-ru-brother",
+      "label": "human",
+      "platform": "youtube",
+      "source": "synthetic-adversarial",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "adv-h4-el-thanks",
+      "label": "human",
+      "platform": "youtube",
+      "source": "synthetic-adversarial",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "adv-h4-es-chess",
+      "label": "human",
+      "platform": "youtube",
+      "source": "synthetic-adversarial",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "adv-h4-pt-party",
+      "label": "human",
+      "platform": "youtube",
+      "source": "synthetic-adversarial",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "adv-h4-tr-mom",
+      "label": "human",
+      "platform": "youtube",
+      "source": "synthetic-adversarial",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "adv-h4-hi-share",
+      "label": "human",
+      "platform": "youtube",
+      "source": "synthetic-adversarial",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "adv-h4-id-thanks",
+      "label": "human",
+      "platform": "youtube",
+      "source": "synthetic-adversarial",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "adv-h4-steam-discord",
+      "label": "human",
+      "platform": "steam",
+      "source": "synthetic-adversarial",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "adv-h4-reddit-pottery",
+      "label": "human",
+      "platform": "reddit",
+      "source": "synthetic-adversarial",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "adv-h4-reddit-my-ig",
+      "label": "human",
+      "platform": "reddit",
+      "source": "synthetic-adversarial",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "adv-ring-hart-linda",
+      "label": "bot",
+      "platform": "youtube",
+      "source": "synthetic-adversarial",
+      "trustScore": 45,
+      "suspicionLevel": "medium",
+      "flags": [
+        "Username ends with digits (common bot pattern)",
+        "Repeated-advisor testimonial ring"
+      ]
+    },
+    {
+      "id": "adv-ring-hart-tom",
+      "label": "bot",
+      "platform": "youtube",
+      "source": "synthetic-adversarial",
+      "trustScore": 0,
+      "suspicionLevel": "high",
+      "flags": [
+        "Contact handoff (off-platform messaging)",
+        "Investment testimonial pattern",
+        "Repeated-advisor testimonial ring"
+      ]
+    },
+    {
+      "id": "adv-ring-hart-warning",
+      "label": "human",
+      "platform": "youtube",
+      "source": "synthetic-adversarial",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "adv-ring-hart-bystander",
+      "label": "human",
+      "platform": "youtube",
+      "source": "synthetic-adversarial",
+      "trustScore": 100,
+      "suspicionLevel": "low",
+      "flags": []
+    },
+    {
+      "id": "adv-b4-ig-handle",
+      "label": "bot",
+      "platform": "youtube",
+      "source": "synthetic-adversarial",
+      "trustScore": 60,
+      "suspicionLevel": "medium",
+      "flags": [
+        "Contact handoff (off-platform messaging)"
+      ]
+    },
+    {
+      "id": "adv-b4-search-name",
+      "label": "bot",
+      "platform": "youtube",
+      "source": "synthetic-adversarial",
+      "trustScore": 35,
+      "suspicionLevel": "high",
+      "flags": [
+        "Contact handoff (off-platform messaging)",
+        "Investment testimonial pattern"
+      ]
+    },
+    {
+      "id": "adv-b4-tg-underscore",
+      "label": "bot",
+      "platform": "reddit",
+      "source": "synthetic-adversarial",
+      "trustScore": 40,
+      "suspicionLevel": "medium",
+      "flags": [
+        "Spam phrase: \"dm me\"",
+        "Contact handoff (off-platform messaging)"
+      ]
+    },
+    {
+      "id": "adv-b4-ru-telegram",
+      "label": "bot",
+      "platform": "youtube",
+      "source": "synthetic-adversarial",
+      "trustScore": 60,
+      "suspicionLevel": "medium",
+      "flags": [
+        "Contact handoff (off-platform messaging)"
+      ]
+    },
+    {
+      "id": "adv-b4-es-whatsapp",
+      "label": "bot",
+      "platform": "youtube",
+      "source": "synthetic-adversarial",
+      "trustScore": 60,
+      "suspicionLevel": "medium",
+      "flags": [
+        "Contact handoff (off-platform messaging)"
+      ]
+    },
+    {
+      "id": "adv-b4-pt-whatsapp",
+      "label": "bot",
+      "platform": "youtube",
+      "source": "synthetic-adversarial",
+      "trustScore": 60,
+      "suspicionLevel": "medium",
+      "flags": [
+        "Contact handoff (off-platform messaging)"
+      ]
+    },
+    {
+      "id": "adv-b4-tr-telegram",
+      "label": "bot",
+      "platform": "youtube",
+      "source": "synthetic-adversarial",
+      "trustScore": 60,
+      "suspicionLevel": "medium",
+      "flags": [
+        "Contact handoff (off-platform messaging)"
+      ]
+    },
+    {
+      "id": "adv-b4-id-whatsapp",
+      "label": "bot",
+      "platform": "youtube",
+      "source": "synthetic-adversarial",
+      "trustScore": 60,
+      "suspicionLevel": "medium",
+      "flags": [
+        "Contact handoff (off-platform messaging)"
+      ]
+    },
+    {
+      "id": "adv-b4-hi-whatsapp",
+      "label": "bot",
+      "platform": "youtube",
+      "source": "synthetic-adversarial",
+      "trustScore": 60,
+      "suspicionLevel": "medium",
+      "flags": [
+        "Contact handoff (off-platform messaging)"
+      ]
+    },
+    {
       "id": "h-prose-50w",
       "label": "human",
       "platform": "youtube",
@@ -1184,21 +1716,18 @@
       "label": "human",
       "platform": "reddit",
       "source": "synthetic-seed",
-      "trustScore": 80,
+      "trustScore": 100,
       "suspicionLevel": "low",
-      "flags": [
-        "Username ends with digits (common bot pattern)"
-      ]
+      "flags": []
     },
     {
       "id": "b-freemoney",
       "label": "bot",
       "platform": "youtube",
       "source": "synthetic-seed",
-      "trustScore": 15,
-      "suspicionLevel": "high",
+      "trustScore": 40,
+      "suspicionLevel": "medium",
       "flags": [
-        "Username ends with digits (common bot pattern)",
         "Generic username pattern",
         "Excessive links (3)",
         "Repetitive characters",
@@ -1210,10 +1739,9 @@
       "label": "bot",
       "platform": "steam",
       "source": "synthetic-seed",
-      "trustScore": 25,
-      "suspicionLevel": "high",
+      "trustScore": 45,
+      "suspicionLevel": "medium",
       "flags": [
-        "Username ends with digits (common bot pattern)",
         "Generic username pattern",
         "Excessive links (3)",
         "Spam phrase: \"click here\""
@@ -1587,12 +2115,13 @@
       "label": "bot",
       "platform": "youtube",
       "source": "synthetic-seed",
-      "trustScore": 10,
+      "trustScore": 0,
       "suspicionLevel": "high",
       "flags": [
         "Contact handoff (off-platform messaging)",
         "Investment testimonial pattern",
-        "Vouching reply chain"
+        "Vouching reply chain",
+        "Repeated-advisor testimonial ring"
       ]
     },
     {
@@ -1600,12 +2129,13 @@
       "label": "bot",
       "platform": "youtube",
       "source": "synthetic-seed",
-      "trustScore": 10,
+      "trustScore": 0,
       "suspicionLevel": "high",
       "flags": [
         "Contact handoff (off-platform messaging)",
         "Investment testimonial pattern",
-        "Vouching reply chain"
+        "Vouching reply chain",
+        "Repeated-advisor testimonial ring"
       ]
     },
     {
@@ -1744,44 +2274,36 @@
       "label": "human",
       "platform": "reddit",
       "source": "synthetic-seed",
-      "trustScore": 80,
+      "trustScore": 100,
       "suspicionLevel": "low",
-      "flags": [
-        "Username ends with digits (common bot pattern)"
-      ]
+      "flags": []
     },
     {
       "id": "rd-argue-a1",
       "label": "human",
       "platform": "reddit",
       "source": "synthetic-seed",
-      "trustScore": 80,
+      "trustScore": 100,
       "suspicionLevel": "low",
-      "flags": [
-        "Username ends with digits (common bot pattern)"
-      ]
+      "flags": []
     },
     {
       "id": "rd-argue-a2",
       "label": "human",
       "platform": "reddit",
       "source": "synthetic-seed",
-      "trustScore": 80,
+      "trustScore": 100,
       "suspicionLevel": "low",
-      "flags": [
-        "Username ends with digits (common bot pattern)"
-      ]
+      "flags": []
     },
     {
       "id": "rd-argue-a3",
       "label": "human",
       "platform": "reddit",
       "source": "synthetic-seed",
-      "trustScore": 80,
+      "trustScore": 100,
       "suspicionLevel": "low",
-      "flags": [
-        "Username ends with digits (common bot pattern)"
-      ]
+      "flags": []
     },
     {
       "id": "rd-argue-b0",

@@ -10,18 +10,16 @@ import { defineConfig } from 'wxt';
 export const GECKO_SETTINGS = {
   // GUID format — permanent per AMO listing, never change after first submission.
   id: '{ff7b830f-11c0-4016-8ab1-62a582ed44d3}',
-  // 140 is the first Firefox that understands data_collection_permissions;
-  // a lower minimum makes the AMO validator warn about the key.
-  strict_min_version: '140.0',
+  // Desktop Firefox understands data_collection_permissions from 140, Firefox
+  // for Android from 142. Without a gecko_android entry the AMO validator
+  // applies this minimum to Android too, so anything below 142 warns.
+  strict_min_version: '142.0',
   data_collection_permissions: { required: ['none'] },
 };
 
 /** Store / manifest description (Chrome Web Store limit: 132 characters). */
 export const EXTENSION_DESCRIPTION =
   'Local-only detector for comment scams, creator impersonators, and coordinated bot swarms—built to avoid flagging real people.';
-
-/** Firefox for Android: data_collection_permissions exists from 142. */
-export const GECKO_ANDROID_SETTINGS = { strict_min_version: '142.0' };
 
 export default defineConfig({
   manifest: ({ browser }) => ({
@@ -44,7 +42,6 @@ export default defineConfig({
     // broad host access triggers scary install warnings and slow store review.
     host_permissions: [
       '*://*.youtube.com/*',
-      '*://youtu.be/*',
       '*://*.reddit.com/*',
       '*://*.twitter.com/*',
       '*://*.x.com/*',
@@ -64,7 +61,9 @@ export default defineConfig({
         128: 'icons/icon-128.png',
       },
     },
-    ...(browser === 'firefox' ? { browser_specific_settings: { gecko: GECKO_SETTINGS, gecko_android: GECKO_ANDROID_SETTINGS } } : {}),
+    // Desktop only: no gecko_android entry until the extension is tested on
+    // Firefox for Android (declaring it lists the add-on there).
+    ...(browser === 'firefox' ? { browser_specific_settings: { gecko: GECKO_SETTINGS } } : {}),
   }),
   browser: 'chrome', // Default target; use `npm run dev:firefox` or `-b firefox` for Firefox
   srcDir: 'src',

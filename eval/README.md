@@ -46,13 +46,22 @@ are comments.
 humans, obvious bots, a few subtle bots the heuristics should miss), not an
 accuracy claim. The Markdown output says so whenever it's the only labeled data.
 
-`adversarial-probe.jsonl` is also hand-written. It holds 20 evasive scams
-(homoglyph domains, recovery, fake support, drainer, giveaway, payout shills,
-adult lures) and 40 hard-negative humans (finance, crypto troubleshooting, real
-giveaways, non-English, people describing being hacked). The rules that catch
-these scams were written **after** seeing them, so it is a regression set, not
-a held-out accuracy measure. `tests/adversarial.test.ts` gates it at
-recall ≥ 85% and zero humans below green.
+`adversarial-probe.jsonl` is also hand-written. It holds 31 scams (homoglyph
+domains, recovery, fake support, drainer, giveaway, payout shills, adult lures,
+a repeated-advisor testimonial ring, and Instagram / Telegram-shorthand /
+Spanish / Portuguese / Russian / Turkish / Indonesian / Hindi handoffs) and 63
+humans, including hard negatives: finance, crypto troubleshooting, real
+giveaways, people describing being hacked, platform-default handles typing in
+caps and emoji, small creators plugging their channel, gamers sharing Discord,
+and ordinary Russian, Greek, Spanish, Portuguese, Turkish, Indonesian and Hindi
+comments. The rules that catch these scams were written **after** seeing them,
+so it is a regression set, not a held-out accuracy measure.
+`tests/adversarial.test.ts` gates it at recall ≥ 85% and zero humans below green.
+
+Every metric comes with a **Wilson 95% confidence interval**, and when no human
+was flagged the report also gives the rule-of-three upper bound (3 ÷ humans).
+Read the upper bound, not the point estimate: 0 of 121 humans flagged supports
+"at most about 3%", nothing tighter.
 
 ## Collecting real threads (this week's loop)
 

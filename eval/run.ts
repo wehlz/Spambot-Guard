@@ -20,7 +20,7 @@ import {
   type DetectionResult,
   type ExtractedData,
 } from '../src/core';
-import { computeMetrics, type BinaryMetrics, type MetricsReport } from './metrics';
+import { computeMetrics, type BinaryMetrics, type Interval, type MetricsReport } from './metrics';
 import type { EvalRecord, Prediction } from './types';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -179,13 +179,19 @@ export function predict(records: LoadedRecord[]): Prediction[] {
 
 const pct = (x: number | null): string => (x === null ? '—' : `${(x * 100).toFixed(1)}%`);
 
+const ci = (i: Interval | null): string => (i === null ? '—' : `${pct(i.lo)}–${pct(i.hi)}`);
+
 function metricsRow(label: string, m: BinaryMetrics): string {
-  return `| ${label} | ${m.n} | ${m.tp} | ${m.fp} | ${m.fn} | ${m.tn} | ${pct(m.precision)} | ${pct(m.recall)} | ${pct(m.f1)} | **${pct(m.humanFpr)}** |`;
+  return (
+    `| ${label} | ${m.n} | ${m.tp} | ${m.fp} | ${m.fn} | ${m.tn} | ` +
+    `${pct(m.precision)} (${ci(m.precisionCi)}) | ${pct(m.recall)} (${ci(m.recallCi)}) | ${pct(m.f1)} | ` +
+    `**${pct(m.humanFpr)}** (${ci(m.humanFprCi)}) | ${pct(m.humanFprRuleOfThree)} |`
+  );
 }
 
 const METRICS_HEADER =
-  '| | n | TP | FP | FN | TN | Precision | Recall | F1 | Human FPR |\n' +
-  '|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|';
+  '| | n | TP | FP | FN | TN | Precision (95% CI) | Recall (95% CI) | F1 | Human FPR (95% CI) | Rule of 3 |\n' +
+  '|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|';
 
 export function toMarkdown(report: EvalReport): string {
   const { dataset, metrics } = report;
@@ -205,6 +211,9 @@ export function toMarkdown(report: EvalReport): string {
     `Generated ${report.generatedAt} · ${dataset.files.length} file(s) · ` +
       `${dataset.records} records (${dataset.labeled} labeled: ${metrics.bots} bot / ${metrics.humans} human, ` +
       `${dataset.unlabeled} unlabeled) · ROC-AUC ${metrics.rocAuc === null ? '—' : metrics.rocAuc.toFixed(3)}`,
+    '',
+    '95% confidence intervals are Wilson score intervals. "Rule of 3" is the 95% upper bound on the human',
+    'false-positive rate when no human was flagged (3 ÷ humans): the most a zero can honestly claim.',
     '',
   );
 

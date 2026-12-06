@@ -57,19 +57,31 @@ describe('AMO / Chrome manifest settings', () => {
     const ff = await manifestFor('firefox', 2);
     expect(ff.browser_specific_settings?.gecko?.data_collection_permissions?.required).toEqual(['none']);
     expect(GECKO_SETTINGS.id).toBe('{ff7b830f-11c0-4016-8ab1-62a582ed44d3}'); // permanent AMO id
-    // data_collection_permissions exists from Firefox 140; lower minimums warn on AMO.
-    expect(Number.parseFloat(GECKO_SETTINGS.strict_min_version)).toBeGreaterThanOrEqual(140);
+    // data_collection_permissions: desktop 140, Android 142. With no gecko_android
+    // entry the validator applies this minimum to Android as well, so < 142 warns.
+    expect(Number.parseFloat(GECKO_SETTINGS.strict_min_version)).toBeGreaterThanOrEqual(142);
   });
 
   it('Chrome omits browser_specific_settings', async () => {
     expect(await manifestFor('chrome', 3)).not.toHaveProperty('browser_specific_settings');
   });
 
-  it('Firefox for Android minimum is 142 (data_collection_permissions on Android)', async () => {
+  it('Firefox is desktop-only until Android is tested (no gecko_android)', async () => {
     const ff = (await manifestFor('firefox', 2)) as Manifest & {
-      browser_specific_settings?: { gecko_android?: { strict_min_version?: string } };
+      browser_specific_settings?: { gecko_android?: unknown };
     };
-    expect(ff.browser_specific_settings?.gecko_android?.strict_min_version).toBe('142.0');
+    expect(ff.browser_specific_settings).toHaveProperty('gecko');
+    expect(ff.browser_specific_settings).not.toHaveProperty('gecko_android');
+  });
+
+  it('no youtu.be access: it only redirects to youtube.com, so a match there does nothing', async () => {
+    const chrome = await manifestFor('chrome', 3);
+    expect(JSON.stringify(chrome)).not.toContain('youtu.be');
+  });
+
+  it('only the manifest icon sizes ship (store-only 512 px art stays in assets/)', () => {
+    expect(existsSync('public/icons/icon-512.png')).toBe(false);
+    expect(existsSync('assets/icon-512.png')).toBe(true);
   });
 
   it('store description: ≤ 132 chars (Chrome limit), no unbacked claims, same in package.json', async () => {

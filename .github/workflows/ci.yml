@@ -46,6 +46,23 @@ jobs:
       - name: Build Firefox (MV2)
         run: npm run build:firefox
 
+      # The same validator AMO runs on upload. Any error, warning or notice fails.
+      - name: Lint Firefox build (web-ext)
+        run: npm run lint:firefox
+
+      # AMO reviewers rebuild from the sources zip: prove that it builds and
+      # produces byte-identical output to the package we ship.
+      - name: AMO sources zip rebuild parity
+        if: matrix.node == 22
+        run: |
+          npm run zip:firefox
+          SRC="$RUNNER_TEMP/amo-sources"
+          rm -rf "$SRC" && mkdir -p "$SRC"
+          unzip -q dist/spambot-guard-*-sources.zip -d "$SRC"
+          (cd "$SRC" && npm ci && npm run build-for-amo)
+          diff -r dist/firefox-mv2 "$SRC/dist/firefox-mv2"
+          echo "sources.zip rebuild matches dist/firefox-mv2"
+
       # Informational for now: fails only if the harness itself errors.
       # Gate on regressions once a real labeled baseline exists.
       - name: Eval

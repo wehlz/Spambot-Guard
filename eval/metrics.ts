@@ -11,6 +11,12 @@ export interface Confusion {
   tn: number;
 }
 
+/** A two-sided 95% confidence interval on a proportion. */
+export interface Interval {
+  lo: number;
+  hi: number;
+}
+
 export interface BinaryMetrics extends Confusion {
   n: number;
   precision: number | null;
@@ -19,6 +25,33 @@ export interface BinaryMetrics extends Confusion {
   /** Share of humans wrongly flagged — the metric users feel most. */
   humanFpr: number | null;
   accuracy: number | null;
+  /** Wilson 95% intervals: what the sample size actually supports. */
+  precisionCi: Interval | null;
+  recallCi: Interval | null;
+  humanFprCi: Interval | null;
+  /** With zero human false positives, the rule-of-three 95% upper bound (3 / humans). */
+  humanFprRuleOfThree: number | null;
+}
+
+/** z for a two-sided 95% interval. */
+const Z95 = 1.959963984540054;
+
+/**
+ * Wilson score interval for `successes` out of `n` (95% by default). Unlike
+ * the normal approximation it stays inside [0, 1] and is honest at 0 / n:
+ * 0 false positives out of 102 humans is "≤ 3.6%", not "0%".
+ */
+export function wilson(successes: number, n: number, z = Z95): Interval | null {
+  if (n <= 0) return null;
+  const p = successes / n;
+  const z2 = z * z;
+  const denom = 1 + z2 / n;
+  const center = (p + z2 / (2 * n)) / denom;
+  const half = (z * Math.sqrt((p * (1 - p)) / n + z2 / (4 * n * n))) / denom;
+  return {
+    lo: successes === 0 ? 0 : Math.max(0, center - half),
+    hi: successes === n ? 1 : Math.min(1, center + half),
+  };
 }
 
 export interface Threshold {
@@ -63,14 +96,19 @@ export function binaryMetrics(c: Confusion): BinaryMetrics {
         ? 0
         : null;
   const n = c.tp + c.fp + c.fn + c.tn;
+  const humans = c.fp + c.tn;
   return {
     ...c,
     n,
     precision,
     recall,
     f1,
-    humanFpr: ratio(c.fp, c.fp + c.tn),
+    humanFpr: ratio(c.fp, humans),
     accuracy: ratio(c.tp + c.tn, n),
+    precisionCi: wilson(c.tp, c.tp + c.fp),
+    recallCi: wilson(c.tp, c.tp + c.fn),
+    humanFprCi: wilson(c.fp, humans),
+    humanFprRuleOfThree: c.fp === 0 && humans > 0 ? Math.min(1, 3 / humans) : null,
   };
 }
 

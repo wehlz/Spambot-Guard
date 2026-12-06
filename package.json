@@ -12,6 +12,7 @@
     "build-for-amo": "npm run build:firefox",
     "zip": "wxt zip",
     "zip:firefox": "wxt zip -b firefox",
+    "lint:firefox": "web-ext lint --source-dir dist/firefox-mv2 --warnings-as-errors",
     "compile": "tsc --noEmit",
     "postinstall": "wxt prepare",
     "test": "vitest run",
@@ -31,6 +32,7 @@
     "tsx": "^4.23.15",
     "typescript": "^5.6.2",
     "vitest": "^3.2.7",
+    "web-ext": "^10.9.0",
     "wxt": "^0.19.0"
   }
 }

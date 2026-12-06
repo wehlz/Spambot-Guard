@@ -6,6 +6,7 @@ import {
   confusion,
   flagKey,
   rocAuc,
+  wilson,
 } from '../eval/metrics';
 import { predict } from '../eval/run';
 import { snapshotToRecords } from '../eval/import-snapshot';
@@ -34,6 +35,27 @@ describe('eval metrics', () => {
     expect(m.precision).toBeNull();
     expect(m.recall).toBeNull();
     expect(m.humanFpr).toBe(0);
+  });
+
+  it('Wilson 95% intervals match reference values and stay inside [0, 1]', () => {
+    const half = wilson(5, 10)!;
+    expect(half.lo).toBeCloseTo(0.2366, 4);
+    expect(half.hi).toBeCloseTo(0.7634, 4);
+    // 0 of 102 humans flagged is "≤ 3.6%", not "0%".
+    expect(wilson(0, 102)).toEqual({ lo: 0, hi: expect.closeTo(0.0363, 4) });
+    expect(wilson(0, 951)!.hi).toBeCloseTo(0.00402, 5);
+    expect(wilson(7, 7)).toEqual({ lo: expect.closeTo(0.6457, 4), hi: 1 });
+    expect(wilson(0, 0)).toBeNull();
+  });
+
+  it('reports CIs and the rule-of-three bound alongside the point estimates', () => {
+    const clean = binaryMetrics({ tp: 8, fp: 0, fn: 2, tn: 100 });
+    expect(clean.humanFprCi).toEqual({ lo: 0, hi: expect.closeTo(0.037, 3) });
+    expect(clean.humanFprRuleOfThree).toBeCloseTo(0.03);
+    expect(clean.precisionCi!.hi).toBe(1);
+    expect(clean.recallCi!.lo).toBeGreaterThan(0.4);
+    // Rule of three only describes a zero.
+    expect(binaryMetrics({ tp: 8, fp: 1, fn: 2, tn: 99 }).humanFprRuleOfThree).toBeNull();
   });
 
   it('ROC-AUC: perfect ranking = 1, ties = 0.5, missing class = null', () => {

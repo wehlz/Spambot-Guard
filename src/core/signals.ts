@@ -32,9 +32,9 @@ export interface SignalSpec {
 const P = HEURISTIC_POINTS;
 
 export const HEURISTIC_SIGNALS: SignalSpec[] = [
-  { flag: 'Username ends with digits', category: 'username', points: P.usernameEndsWithDigits, trigger: 'username ends in 4+ digits' },
+  { flag: 'Username ends with digits', category: 'username', points: P.usernameEndsWithDigits, trigger: 'username ends in 4+ digits (not a platform-default handle, not already generic)' },
   { flag: 'Randomized username pattern', category: 'username', points: P.randomHexUsername, trigger: 'letters + "_" + 6+ hex chars containing a digit (user_4f9a3b)' },
-  { flag: 'Generic username pattern', category: 'username', points: P.genericUsername, trigger: 'user/guest/account/player followed only by digits' },
+  { flag: 'Generic username pattern', category: 'username', points: P.genericUsername, trigger: 'user/guest/account/player followed only by digits (not a platform-default handle)' },
   { flag: 'Very short comment', category: 'content', points: P.veryShortComment, trigger: 'fewer than 10 characters' },
   { flag: 'Excessive emojis', category: 'content', points: P.excessiveEmojis, trigger: '4+ emoji (grapheme clusters) in under 100 characters' },
   { flag: 'All caps content', category: 'content', points: P.allCaps, trigger: 'over 20 characters, all upper-case' },
@@ -68,8 +68,9 @@ const COORDINATION_TRIGGERS: Record<SignalKind, string> = {
   duplicate: 'near-identical text (Jaccard ≥ 0.7, 8+ tokens) shared by 3+ accounts',
   swarm: 'similar comments (5+ words) from 3+ accounts inside a 60 s burst, or 5 adjacent long comments with 2+ similar pairs; timing alone never counts',
   burst: 'one account: 3+ comments within 5 min with 2+ of them similar, or 2+ self-duplicates (page author exempt); timing alone never counts',
-  usernameCluster: '3+ usernames identical except for digits (sam1, sam2, sam3)',
-  vouchChain: '2+ accounts in one reply thread (3+ page-wide) naming the same contact or advisor that a scam comment pushes',
+  usernameCluster: '3+ usernames identical except for digits (sam1, sam2, sam3); platform-default handles (TikTok user123…) are skipped',
+  vouchChain: '2+ accounts in one reply thread (3+ page-wide) naming the same contact or advisor that a scam comment pushes (people warning about it are not counted)',
+  advisorRing: '2+ accounts page-wide praising the same honorific-named advisor (Mrs/Mr/Dr + name) or promoting the same contact handle, with a testimonial / handoff / payout comment among them; warnings never count. The one signal that is yellow on its own',
   coUrl: 'the exact same link (tracking parameters stripped) from 3+ accounts; mainstream platforms, reference sites (Wikipedia, GitHub, Archive) and the page itself are exempt',
   coDomain: '4+ accounts linking different pages of the same site; mainstream platforms, reference sites and the page’s own site are exempt; never stacked with co-URL for the same site',
   framing: 'shock framing (BREAKING, SHARE BEFORE THEY DELETE, 🚨🚨, 40%+ capitals) on an account that ALREADY has another coordination signal; added on top of the cap, never alone',

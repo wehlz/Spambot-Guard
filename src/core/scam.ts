@@ -23,18 +23,36 @@ const HOMOGLYPHS: Record<string, string> = {
   χ: 'x', ɑ: 'a', ɡ: 'g', ɩ: 'i', ʀ: 'r', ᴄ: 'c', ᴅ: 'd', ᴇ: 'e', ɪ: 'i', ᴋ: 'k', ᴍ: 'm',
   ɴ: 'n', ᴏ: 'o', ᴘ: 'p', ᴛ: 't', ᴜ: 'u', ᴠ: 'v', ᴡ: 'w', ʏ: 'y', ᴢ: 'z',
 };
-const HOMOGLYPH_RE = new RegExp(`[${Object.keys(HOMOGLYPHS).join('')}]`, 'g');
+const HOMOGLYPH_CLASS = Object.keys(HOMOGLYPHS).join('');
+const HOMOGLYPH_RE = new RegExp(`[${HOMOGLYPH_CLASS}]`, 'g');
+const HAS_HOMOGLYPH = new RegExp(`[${HOMOGLYPH_CLASS}]`);
+/** A Cyrillic/Greek letter with no Latin twin (д, я, λ, ω…): the text is really written in that script. */
+const GENUINE_CYRILLIC_GREEK = new RegExp(`(?![${HOMOGLYPH_CLASS}])[\\p{Script=Cyrillic}\\p{Script=Greek}]`, 'u');
+const WORD_TOKEN = /[\p{L}\p{M}\p{N}]+/gu;
+
+/**
+ * Map lookalike letters to Latin only where they disguise Latin text:
+ *  - inside a token that mixes scripts ("сheck", "bіо", "t.mе"), or
+ *  - in an all-lookalike token ("с.һ.е.с.k" spaced out) when the text has no
+ *    genuine Cyrillic/Greek letters at all.
+ * Real Russian or Greek ("Привет", "Πολύ καλό") is left as written.
+ */
+function foldDisguisedLatin(lower: string): string {
+  if (!HAS_HOMOGLYPH.test(lower)) return lower;
+  const foreignText = GENUINE_CYRILLIC_GREEK.test(lower);
+  return lower.replace(WORD_TOKEN, (token) => {
+    if (!HAS_HOMOGLYPH.test(token)) return token;
+    if (!/[a-z]/.test(token) && foreignText) return token;
+    return token.replace(HOMOGLYPH_RE, (ch) => HOMOGLYPHS[ch] ?? ch);
+  });
+}
 
 /**
  * NFKC (folds 𝐛𝐨𝐥𝐝 / 𝓈𝒸𝓇𝒾𝓅𝓉 / ｆｕｌｌｗｉｄｔｈ letters to ASCII), strip
- * zero-width characters, lowercase, map homoglyphs, collapse whitespace.
+ * zero-width characters, lowercase, map disguised homoglyphs, collapse whitespace.
  */
 export function normalizeText(text: string): string {
-  return text
-    .normalize('NFKC')
-    .replace(ZERO_WIDTH, '')
-    .toLowerCase()
-    .replace(HOMOGLYPH_RE, (ch) => HOMOGLYPHS[ch] ?? ch)
+  return foldDisguisedLatin(text.normalize('NFKC').replace(ZERO_WIDTH, '').toLowerCase())
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -58,6 +76,8 @@ export function deobfuscate(normalized: string): Deobfuscated {
     // "help.steampowered.com.never" in the join below.
     .replace(/\b((?:[a-z0-9-]+\.)+[a-z]{2,24})\.(?=\s)/g, '$1')
     .replace(/\s*(?:\[\.\]|\(\.\)|\{\.\}|\[dot\]|\(dot\)|\s+dot\s+)\s*/g, '.')
+    // "anna underscore invest" → "anna_invest"
+    .replace(/([a-z0-9])\s*(?:\(underscore\)|\[underscore\]|\s+underscore\s+)\s*(?=[a-z0-9])/g, '$1_')
     .replace(SPACED_RUN, (run) => {
       const joined = run.replace(/[^a-z0-9]/g, '');
       runs.push(joined);
@@ -109,6 +129,59 @@ const APP_PRESENCE = new RegExp(
   `\\b(?:she|he|they)(?:'s| is| are)\\s+(?:also\\s+)?(?:on|available on|active on|reachable on|reachable via)\\s+${MESSAGING_APP}\\b`,
 );
 
+/**
+ * "tg" (Telegram) only after a contact verb ("dm me on tg") or as a labelled
+ * handle ("tg: @anna", "tg: anna_invest"). On its own "tg" is also "thank god".
+ */
+const CUE_THEN_TG =
+  /\b(?:reach|contact|message|msg|text|write|dm|inbox|chat with|talk to|add)\s+(?:out to\s+)?(?:her|him|them|me|us)?\s*(?:directly\s+)?(?:on|via|through|at|in)\s+tg\b/;
+const TG_LABELLED_HANDLE = /\btg\s*[:-]\s*(@[a-z0-9_]{4,32}|[a-z0-9]*[_\d][a-z0-9_]{3,31})\b/g;
+
+/**
+ * Social apps are where real people share their own profile ("my ig is
+ * @…", "add me on discord"), so they need more than one cue: a third-person
+ * pointer or "search her name" AND a money / vouch context.
+ */
+const SOCIAL_APP = '(?:instagram|insta|ig|facebook|fb|discord)';
+const THIRD_PARTY_SOCIAL = new RegExp(
+  `\\b(?:reach out to|contact|message|msg|text|write to|dm|inbox|chat with|talk to)\\s+(?:her|him)\\s+(?:directly\\s+)?(?:on|via|through|at|in)\\s+${SOCIAL_APP}\\b`,
+);
+const SOCIAL_HANDLE = new RegExp(`\\b${SOCIAL_APP}\\b\\W+(?:[a-z]+\\W+){0,3}?@([a-z0-9_.]{4,32})`, 'g');
+const SEARCH_NAME = /\b(?:search|look up|google|find)\s+(?:her|his|their)\s+(?:full\s+)?name\s+(?:on|in)\s+[a-z]/;
+/** Money / vouch context for the social-app rules ("he trades skins" is not one; "I trade with her" is). */
+const SOCIAL_MONEY =
+  /\b(?:invest\w*|crypto|bitcoin|btc|usdt|forex|profits?|income|payouts?|broker|account manager|signals|trad(?:e|ed|ing) with)\b/;
+
+/**
+ * Other languages: a third-person contact verb + a messaging app, and (third
+ * cue) an earnings claim, because these lists are thinner than the English
+ * ones. Unicode-aware boundaries: `\b` does not see Cyrillic letters.
+ */
+const INTL_APP = '(?:telegram|whatsapp|whats app|signal|wechat|viber)';
+const RU_APP = '(?:телеграм\\p{L}*|телег[аеу]|тг|ватсап\\p{L}*|вотсап\\p{L}*|вацап\\p{L}*|вайбер\\p{L}*|telegram|whatsapp|viber)';
+const INTL_HANDOFF = [
+  // Spanish: "escríbele por WhatsApp", "contáctala en Telegram"
+  new RegExp(`(?<![\\p{L}])(?:escr[ií]bele|cont[aá]ctal[ao]|h[aá]blale|m[aá]ndale (?:un )?mensaje|b[uú]scal[ao])\\s+(?:por|en|al|v[ií]a)\\s+${INTL_APP}`, 'u'),
+  // Portuguese: "chama ela no WhatsApp", "fale com ele pelo Telegram"
+  new RegExp(`(?<![\\p{L}])(?:chama (?:ela|ele)|chame (?:ela|ele)|fala com (?:ela|ele)|fale com (?:ela|ele)|contate-[ao]|contata (?:ela|ele)|procure (?:ela|ele))\\s+(?:no|na|pelo|pela|via|em)\\s+${INTL_APP}`, 'u'),
+  // Russian: "пишите ей в телеграм", "свяжитесь с ним в ватсапе"
+  new RegExp(`(?<![\\p{L}])(?:пиши(?:те)?|напиши(?:те)?|обращайтесь|свяжитесь|звоните)\\s+(?:ей|ему|к\\s+ней|к\\s+нему|с\\s+ней|с\\s+ним)\\s+(?:в|на|через)\\s+${RU_APP}`, 'u'),
+  // Turkish: "telegramdan yazın", "whatsapp'tan ulaşın"
+  new RegExp(`(?<![\\p{L}])${INTL_APP}(?:'?(?:dan|den|tan|ten))?\\s+(?:ona\\s+|kendisine\\s+)?(?:yaz[ıi]n|ula[şs][ıi]n|mesaj at[ıi]n)(?![\\p{L}])`, 'u'),
+  // Indonesian: "hubungi beliau di WhatsApp"
+  new RegExp(`(?<![\\p{L}])(?:hubungi|kontak|chat)\\s+(?:beliau|dia|ibu \\p{L}+|bu \\p{L}+|bapak \\p{L}+|pak \\p{L}+)\\s+(?:di|via|lewat|melalui)\\s+${INTL_APP}`, 'u'),
+  // Hindi (Latin script): "unko whatsapp pe message karo"
+  new RegExp(`(?<![\\p{L}])(?:unko|unhe|unse|usko|inko|madam ko|sir ko)\\s+(?:\\p{L}+\\s+){0,2}?${INTL_APP}\\s+(?:pe|par|pr)\\s+(?:message|msg|contact|sampark)\\s+(?:karo|karein|kare|kijiye|karen|kro)(?![\\p{L}])`, 'u'),
+];
+/** Earnings claim in the same languages (verb, or an amount with a currency). */
+const INTL_EARNINGS = new RegExp(
+  '(?<![\\p{L}])(?:gan[ée]|ganhei|lucrei|lucr[ée]|kazand[ıi]m|untung|kamaye|kamaya|заработ\\p{L}*|инвест\\p{L}*|invert[ií]\\p{L}*|investi\\p{L}*|yat[ıi]r[ıi]m\\p{L}*|kripto|крипт\\p{L}*)(?![\\p{L}])' +
+    '|\\d[\\d.,]*\\s?(?:k|mil|bin|juta|ribu|тыс\\p{L}*\\.?)?\\s?(?:\\$|€|₺|₹|usd|d[óo]lares|reais|euros?|lira|rupees|rupiah|руб\\p{L}*)' +
+    '|(?:r\\$|\\$|€|₹|rp)\\s?\\d',
+  'u',
+);
+const ANY_HANDLE = /(?<![\w@])@([a-z0-9_]{4,32})\b/g;
+
 const digitsOnly = (s: string) => s.replace(/\D/g, '');
 
 export interface ContactHandoff {
@@ -130,9 +203,30 @@ export function detectContactHandoff(deob: string): ContactHandoff {
       targets.add(`contact:${m[1]}`);
     }
   }
-  if (CUE_THEN_APP.test(deob) || APP_AS_VERB.test(deob)) found = true;
+  if (CUE_THEN_APP.test(deob) || APP_AS_VERB.test(deob) || CUE_THEN_TG.test(deob)) found = true;
+  for (const m of deob.matchAll(TG_LABELLED_HANDLE)) {
+    found = true;
+    targets.add(`contact:${m[1]!.replace(/^@/, '')}`);
+  }
   if (APP_PRESENCE.test(deob) && (FINANCE.test(deob) || PROFIT_CLAIM.some((re) => re.test(deob)))) {
     found = true;
+  }
+  // Social apps: pointer (third person / handle / "search her name") + money or vouch.
+  const socialHandles = [...deob.matchAll(SOCIAL_HANDLE)].map((m) => m[1]!.replace(/\.+$/, ''));
+  const socialPointer = THIRD_PARTY_SOCIAL.test(deob) || SEARCH_NAME.test(deob);
+  const moneyOrVouch =
+    SOCIAL_MONEY.test(deob) ||
+    PROFIT_CLAIM.some((re) => re.test(deob)) ||
+    VOUCH.some((re) => re.test(deob)) ||
+    HELPED_ME.test(deob);
+  if (moneyOrVouch && (socialPointer || (socialHandles.length > 0 && FINANCE.test(deob)))) {
+    found = true;
+    for (const h of socialHandles) targets.add(`contact:${h}`);
+  }
+  // Other languages: contact verb + app + earnings claim.
+  if (INTL_HANDOFF.some((re) => re.test(deob)) && INTL_EARNINGS.test(deob)) {
+    found = true;
+    for (const m of deob.matchAll(ANY_HANDLE)) targets.add(`contact:${m[1]}`);
   }
   for (const m of deob.matchAll(INTL_PHONE)) {
     const d = digitsOnly(m[1]!);
@@ -184,12 +278,24 @@ const VOUCH = [
 ];
 const HELPED_ME = /\b(?:helped|guided|mentored|assisted|taught|coached)\s+me\b/;
 
+/** Honorific + name ("Mrs Evelyn Hart", "Dr. Paula"): the shape testimonial rings repeat. */
+const HONORIFIC_ADVISOR =
+  /\b(?:mrs|mr|ms|miss|madam|dr|sir|sra|sr|dra|ibu|bu|pak)\.?\s+([a-z][a-z'-]{1,20})(?:\s+([a-z][a-z'-]{1,20}))?/g;
+
+/** Someone calling the pattern out: never counted as a ring member. */
+const WARNING =
+  /\b(?:scam\w*|fake|fraud\w*|bots?|ponzi|report(?:ed|ing)?|beware|not legit|don'?t trust|do not trust|don'?t fall|stay away|impersonat\w*)\b/;
+
 export interface Testimonial {
   found: boolean;
   /** Payout claim vouching for a person (reply-chain shill). */
   payoutShill: boolean;
+  /** Praise for a person: vouch, "helped me", a profit claim or a payout claim. */
+  praise: boolean;
   /** Named advisors ("advisor:evelyn carter") for chain detection. */
   targets: string[];
+  /** Honorific-named advisors only ("advisor:evelyn hart"), for ring detection. */
+  ringTargets: string[];
 }
 
 export function detectTestimonial(norm: string, raw = ''): Testimonial {
@@ -197,6 +303,11 @@ export function detectTestimonial(norm: string, raw = ''): Testimonial {
   for (const m of norm.matchAll(ADVISOR)) {
     const parts = [m[1], m[2]].filter((p): p is string => !!p && !STOP.has(p));
     if (parts.length > 0) targets.add(`advisor:${parts.join(' ')}`);
+  }
+  const ringTargets = new Set<string>();
+  for (const m of norm.matchAll(HONORIFIC_ADVISOR)) {
+    // First name only: "Mrs Evelyn Hart" and "Mrs Evelyn" are the same ring.
+    if (m[1] && !STOP.has(m[1])) ringTargets.add(`advisor:${m[1]}`);
   }
   const advisor = targets.size > 0;
   // Named people only feed vouch-chain targets; they do not count as an
@@ -215,14 +326,19 @@ export function detectTestimonial(norm: string, raw = ''): Testimonial {
   // Mitchell too? She is amazing, just got my second payout").
   const payoutShill =
     PAYOUT_SHILL.test(norm) && (advisor || named.length > 0 || vouch || SHILL_VOUCH.test(norm));
-  return { found, payoutShill, targets: [...targets] };
+  const praise = vouch || profit || HELPED_ME.test(norm) || SHILL_VOUCH.test(norm) || PAYOUT_SHILL.test(norm);
+  return { found, payoutShill, praise, targets: [...targets], ringTargets: [...ringTargets] };
 }
+
+/** True when the text warns about a scam / bots rather than promoting one. */
+export const isWarning = (norm: string): boolean => WARNING.test(norm);
 
 // Link-in-bio lures and spam phrases
 
 const LURE_PATTERNS = [
-  // "the" only with bio/pfp: "see the link in the description" is how humans talk.
-  /\b(?:check|look at|see|visit|peep|tap|click|go to)\s+(?:out\s+)?(?:my\s+(?:bio|pfp|profile pic|profile|page|channel|link)|the\s+(?:bio|pfp))\b/,
+  // "the" only with bio/pfp; "check out my channel" is how small creators
+  // promote themselves, not a lure.: "see the link in the description" is how humans talk.
+  /\b(?:check|look at|see|visit|peep|tap|click|go to)\s+(?:out\s+)?(?:my\s+(?:bio|pfp|profile pic|profile|page|link)|the\s+(?:bio|pfp))\b/,
   /\b(?:link|links|info|details|pics?|content|more|vids?|🍑|🔞)\s+(?:is\s+|are\s+)?in\s+(?:my\s+|the\s+)?(?:bio|pfp|profile)\b/,
   /\b(?:bio|pfp)\s+(?:for|has)\s+(?:more|the link|pics?|content|details)\b/,
   /(?:🍑|🔞|💦|😈)\s*(?:in|on|→|👉)?\s*(?:my\s+)?(?:bio|pfp|profile)\b/,
@@ -489,6 +605,12 @@ export interface ScamAnalysis extends ScamFamilies {
   lookalikeDomain: string | null;
   /** Contact handles, phone numbers and advisor names, for chain detection. */
   targets: string[];
+  /** Praise for a person (vouch, "helped me", profit or payout claim). */
+  praise: boolean;
+  /** Warns about a scam or bots ("Mrs X is a scam, report them"). */
+  warning: boolean;
+  /** Honorific advisors and contact handles, for repeated-advisor rings. */
+  ringTargets: string[];
 }
 
 export const analyzeScam = memo(computeScam);
@@ -523,5 +645,8 @@ function computeScam(text: string): ScamAnalysis {
     // Raw-text homoglyph check first: normalization would erase it.
     lookalikeDomain: detectHomoglyphDomain(text) ?? detectLookalikeDomain(deob),
     targets: [...contact.targets, ...testimonial.targets],
+    praise: testimonial.praise,
+    warning: isWarning(norm),
+    ringTargets: [...contact.targets.filter((t) => t.startsWith('contact:')), ...testimonial.ringTargets],
   };
 }

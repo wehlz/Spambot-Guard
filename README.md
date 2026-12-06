@@ -67,14 +67,28 @@ README, and every rule runs on your machine.
 1. **Chrome / Brave:** open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and pick the unzipped folder.
 2. **Firefox:** open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on** and pick `manifest.json` from the unzipped folder.
 
-**From source:**
+**From source:** see [Build from source](#build-from-source).
+
+## Build from source
+
+These steps rebuild the exact packages uploaded to the stores (AMO reviewers:
+run them inside the unpacked `spambot-guard-<version>-sources.zip`).
+
+**Requirements:** Node.js **22** (the version in `.nvmrc`; Node 20 also works)
+and npm 10+. Any OS. No other tools, no network access beyond `npm ci`.
 
 ```bash
-git clone https://github.com/wehlz/Spambot-Guard.git
-cd Spambot-Guard
-npm install
-npm run build            # → dist/chrome-mv3   (npm run build:firefox → dist/firefox-mv2)
+npm ci                   # exact dependency versions from package-lock.json
+npm run build:firefox    # Firefox (MV2) → dist/firefox-mv2/
+npm run build            # Chrome / Brave (MV3) → dist/chrome-mv3/
 ```
+
+`npm run build-for-amo` is an alias for `npm run build:firefox`. The output in
+`dist/firefox-mv2/` is the content of the Firefox package; `npm run zip:firefox`
+packs it (and the sources zip) into `dist/`. The build bundles and minifies the
+TypeScript in `src/` with [WXT](https://wxt.dev) 0.19 / Vite; nothing is
+downloaded or generated at build time. CI rebuilds from the sources zip on every
+push and fails if any output file differs.
 
 ## How it works
 
@@ -128,8 +142,11 @@ page**, so spam can't hide behind a harmless first comment. The account's own
 coordination evidence (if any) is then subtracted.
 
 All text rules run **after normalization**: stylized letters (𝐛𝐨𝐥𝐝, 𝓈𝒸𝓇𝒾𝓅𝓉,
-ｆｕｌｌｗｉｄｔｈ), lookalike Cyrillic/Greek letters, zero-width characters and
-spaced-out letters (`c.h.e.c.k`, `t . me`) are folded back to plain text first.
+ｆｕｌｌｗｉｄｔｈ), zero-width characters and spaced-out letters (`c.h.e.c.k`,
+`t . me`, `anna underscore invest`) are folded back to plain text first.
+Lookalike Cyrillic/Greek letters are folded only where they disguise Latin text
+(inside a word that mixes scripts, like `сheck`); genuine Russian or Greek
+comments are left as written.
 
 | Trust | Badge | Label |
 |---|---|---|
@@ -137,13 +154,22 @@ spaced-out letters (`c.h.e.c.k`, `t . me`) are folded back to plain text first.
 | 40–69 | 🟡 yellow | Caution |
 | 0–39 | 🔴 red | Likely automated |
 
+**Red needs real evidence.** Only a scam mechanism (contact handoff, lure,
+testimonial, lookalike or disguised link, and the other scam families below)
+or coordination across accounts can take an account below 40. Username and
+comment-shape signals (digits, generic handles, caps, emoji, repetition, short
+comments, link counts, spam phrases, LLM boilerplate, account metadata,
+username clustering) stop at trust 40 (yellow) however many fire.
+Platform-assigned handles (TikTok `user8273649182`, YouTube `@user-…`, Reddit
+`Adjective_Noun_1234`) carry no username weight at all.
+
 ### Per-comment heuristics
 
 | Signal | Points | Scope | Fires when |
 |---|---:|---|---|
-| Username ends with digits | +20 | username | username ends in 4+ digits |
+| Username ends with digits | +20 | username | username ends in 4+ digits (not a platform-default handle; a generic `user1234` counts once, as generic) |
 | Randomized username pattern | +15 | username | letters + `_` + 6+ hex chars containing a digit (`user_4f9a3b`) |
-| Generic username pattern | +20 | username | `user` / `guest` / `account` / `player` followed only by digits |
+| Generic username pattern | +20 | username | `user` / `guest` / `account` / `player` followed only by digits (not on TikTok, where `user` + digits is the default handle) |
 | Very short comment | +5 | content | fewer than 10 characters |
 | Excessive emojis | +10 | content | 4+ emoji (counted as visible characters) in under 100 characters |
 | All caps content | +10 | content | over 20 characters, all upper-case |
@@ -152,8 +178,8 @@ spaced-out letters (`c.h.e.c.k`, `t . me`) are folded back to plain text first.
 | Repetitive characters | +10 | content | the same character 5+ times in a row |
 | LLM boilerplate text | +15 | content | verbatim self-disclosure such as "as an AI language model" |
 | Spam phrase | +20 | content | whole-word "click here", "free money", "dm me", "limited time offer" |
-| Link-in-bio lure | +25 | content | "check my bio/pfp", "link in bio", "🍑 in bio", including spaced-out "c.h.e.c.k m.y b.i.o" |
-| Contact handoff | +40 | content | `t.me` / `wa.me` / `signal.me` links, an `@handle` next to Telegram/WhatsApp/…, "message her on WhatsApp", or a `+CC` international phone number. A bare mention of "Telegram", a date or a statistic never counts. |
+| Link-in-bio lure | +25 | content | "check my bio/pfp", "link in bio", "🍑 in bio", including spaced-out "c.h.e.c.k m.y b.i.o". "Check out my channel" is self-promotion and doesn't count. |
+| Contact handoff | +40 | content | `t.me` / `wa.me` / `signal.me` links, an `@handle` next to Telegram/WhatsApp/…, "message her on WhatsApp", "dm me on tg", `tg: anna_invest`, or a `+CC` international phone number. Instagram / Facebook / Discord need a third-person pointer ("contact her on IG"), "search her name on …" or a handle, **plus** a money or vouch context: "add me on discord" and "my ig is @…" never count. Spanish, Portuguese, Russian, Turkish, Indonesian and Hindi (Latin script) need a third-person contact verb + app ("escríbele por WhatsApp", "пишите ей в телеграм") **plus** an earnings claim. A bare mention of "Telegram", a date or a statistic never counts. |
 | Investment testimonial pattern | +25 | content | a profit claim ("$3k → $41k", "made $12,000") **plus** a named advisor, "helped me" or a vouch ("she's legit"). A profit claim alone doesn't count. |
 | Lookalike domain | +65 | content | a typo-squatted brand domain such as `steamcomrnunity.com`, `steam-community.ru`, `dlscord.gift`, `paypa1.com`, or a **mixed-script** host such as `stеamcommunity.com` with a Cyrillic "е" (checked on the raw text, before normalization folds it back to the real domain). One link is enough. |
 | Lookalike / spoofed news domain | +50 | content | a news or reference outlet faked with Cyrillic or Greek letters (`wаshingtonpost.com`), Punycode (`xn--…`, decoded and compared), digit tricks (`reuter5.com`) or the exact outlet name on a throwaway TLD (`washingtonpost.pm`, the "Doppelgänger" pattern). Real outlets, their subdomains (`world.reuters.com`) and their country editions (`forbes.it`, `dw.de`) never fire. Counted once when the generic lookalike check sees the same host. |
@@ -190,8 +216,9 @@ signals it was part of.**
 | Near-identical comments detected | medium | −15 | near-identical text (Jaccard ≥ 0.7, 8+ words) shared by **3+ accounts** |
 | Reply swarm detected | medium | −15 | **similar** comments (5+ words) from 3+ accounts inside a 60 s burst (precise timestamps), or 5 adjacent long comments where similar ones span 3+ accounts |
 | Burst activity detected | high | −25 | one account posts 3+ comments within 5 min **and** at least two are similar, or repeats its own template (the page's author is exempt) |
-| Suspicious username clustering | low | −8 | 3+ usernames identical except for digits (`sam1`, `sam2`, `sam3`) |
-| Vouching reply chain | high | −25 | 2+ accounts in one reply thread (3+ page-wide where threads aren't available) naming the same contact handle or advisor that a scam comment is pushing |
+| Suspicious username clustering | low | −8 | 3+ usernames identical except for digits (`sam1`, `sam2`, `sam3`); platform-default handles (TikTok `user123…`) are skipped |
+| Vouching reply chain | high | −25 | 2+ accounts in one reply thread (3+ page-wide where threads aren't available) naming the same contact handle or advisor that a scam comment is pushing. Someone warning about it ("Mrs X is a scam, report them") is never counted |
+| Repeated-advisor testimonial ring | high | −35 | **2+ accounts anywhere on the page** praising the same honorific-named advisor ("Mrs Evelyn Hart", "Dr. Paula") or promoting the same contact handle, where every member praises (vouch, "helped me", profit or payout claim), nobody counted is warning, and at least one comment is itself a testimonial, contact handoff or payout shill. Two fans writing "Mr Beast changed my life" never qualify. The only signal that turns a clean account yellow on its own |
 | Coordinated link sharing | medium | −30 | the **exact same link** (www., tracking parameters such as `utm_*` / `fbclid` / `si` / `t`, and trailing slashes removed) from **3+ accounts**. Mainstream platforms (YouTube, X, Reddit, TikTok, Twitch, Imgur, Steam), reference sites (Wikipedia, GitHub, Internet Archive, Google) and links back to the page itself are exempt: on real YouTube threads, genuine viewers paste the same video link |
 | Coordinated domain push | medium | −25 | **4+ accounts** linking **different pages** of the same site. Mainstream platforms (YouTube, X, Reddit, TikTok, Twitch, Imgur, Steam), reference sites and the page's own site are exempt. An account already counted for sharing one URL from that site is not counted again here |
 | Coordinated manipulative / shock framing | low | −15 | shock framing (`BREAKING`, `SHARE BEFORE THEY DELETE`, repeated 🚨, 40%+ capitals) on an account that **already** has another coordination signal. Added on top of the cap. **On its own it scores 0**: an angry eyewitness typing in capitals stays clear |
@@ -201,7 +228,8 @@ each additional distinct signal** (capped at **−35**). Two or more independent
 signals also raise its confidence one level. Shock framing is the exception: it
 is never an independent signal, and only adds its −15 on top of an account
 that already has one. In practice, a single signal
-leaves an otherwise clean account at trust ≥ 70 (unflagged), and two independent signals (for
+leaves an otherwise clean account at trust ≥ 70 (unflagged), except a
+repeated-advisor ring (trust 65), and two independent signals (for
 example, copypasta plus a reply swarm) put every participant at trust ≤ 65.
 
 **Scale:** coordination analyzes the first 400 comments on the page in DOM
@@ -250,7 +278,7 @@ in memory for the tooltip only and never change a score.
 | Permission | Why |
 |---|---|
 | `storage` | Saves your settings and the cached selector hotfixes, locally only. |
-| Host access to `youtube.com`, `youtu.be`, `reddit.com`, `twitter.com`, `x.com`, `tiktok.com`, `steamcommunity.com`, `steampowered.com` | Runs the content script that reads comments and draws badges, on these sites only (never `<all_urls>`). |
+| Host access to `youtube.com`, `reddit.com`, `twitter.com`, `x.com`, `tiktok.com`, `steamcommunity.com`, `steampowered.com` | Runs the content script that reads comments and draws badges, on these sites only (never `<all_urls>`). |
 | Host access to `raw.githubusercontent.com` | Fetches the selector hotfix file (`config.json`). |
 
 No other permissions are requested: there's no `tabs`, `activeTab`, `scripting`,
@@ -285,14 +313,16 @@ For SQL / Power BI / Tableau analysis of eval runs, see [analytics/](analytics/R
 <!-- eval:start (generated by `npm run eval:readme` — do not edit by hand) -->
 > **Seed benchmark — synthetic data.** These numbers come from hand-written regression cases (hard-negative humans, obvious bots, and subtle bots the heuristics are *expected* to miss). They show the scoring logic behaves as designed; they are **not** a real-world accuracy claim. Real labeled snapshots will replace them.
 
-**139 labeled comments** (37 bot / 102 human) · ROC-AUC **0.953**
+**169 labeled comments** (48 bot / 121 human) · ROC-AUC **0.964**
 
 | Threshold | Precision | Recall | F1 | Human false-positive rate |
 |---|---:|---:|---:|---:|
-| Red badge — "Likely automated" (trust < 40) | 100.0% | 70.3% | 82.5% | **0.0%** |
-| Yellow or red (trust < 70) | 100.0% | 89.2% | 94.3% | **0.0%** |
+| Red badge — "Likely automated" (trust < 40) | 100.0% | 54.2% | 70.3% | **0.0%** (0 of 121 humans; 95% upper bound 3.1%) |
+| Yellow or red (trust < 70) | 100.0% | 91.7% | 95.7% | **0.0%** (0 of 121 humans; 95% upper bound 3.1%) |
 
-Signals that most often fire on humans in this set: Username ends with digits (6 of 102), Excessive emojis (3 of 102), Spam phrase (2 of 102).
+Upper bounds are Wilson 95% intervals. Zero flagged humans in a sample this size is not a 0% rate: ruling out a 0.5% rate needs roughly 770 real humans with none flagged.
+
+Signals that most often fire on humans in this set: Excessive emojis (8 of 121), Repetitive characters (5 of 121), All caps content (4 of 121).
 <!-- eval:end -->
 
 **Help make these numbers real:** export snapshots of threads you know well,

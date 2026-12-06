@@ -211,5 +211,9 @@ public static class IconGen
 
 Add-Type -TypeDefinition $csharp -ReferencedAssemblies System.Drawing
 
-$result = [IconGen]::Generate($srcLogo, $outDir, @(16, 32, 48, 128, 512))
+# Manifest sizes ship in the extension (public/icons); the 512 px version is a
+# store-listing source only, so it goes to assets/ and stays out of the bundle.
+$result = [IconGen]::Generate($srcLogo, $outDir, @(16, 32, 48, 128))
+Write-Output $result
+$result = [IconGen]::Generate($srcLogo, (Join-Path $projectRoot 'assets'), @(512))
 Write-Output $result

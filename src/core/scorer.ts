@@ -45,9 +45,56 @@ function recommend(level: SuspicionLevel, flagged: boolean): string {
   return flagged ? 'Minor signals only – not enough to flag this account.' : 'No scam or bot signals detected.';
 }
 
-/** Trust = 100 − suspicion, clamped to 0–100. */
+/**
+ * Red needs evidence of a concrete scam mechanism or of coordination. These
+ * flag names (prefix match; "Page: …" awareness flags never count) are the
+ * only ones that can take an account below trust 40.
+ */
+export const RED_ELIGIBLE_FLAGS = [
+  // Scam mechanisms
+  'Link-in-bio lure',
+  'Contact handoff',
+  'Investment testimonial pattern',
+  'Lookalike domain',
+  'Lookalike / spoofed news domain',
+  'Fake support account threat',
+  'Recovery scam',
+  'Wallet drainer or airdrop phishing',
+  'Fake giveaway handoff',
+  'Payout shill',
+  'Adult profile lure',
+  'Disguised link',
+  'Obfuscated spam text',
+  'Creator impersonation',
+  'Creator lookalike with scam signal',
+  // Coordination across accounts
+  'Near-identical comments detected',
+  'Reply swarm detected',
+  'Burst activity detected',
+  'Vouching reply chain',
+  'Repeated-advisor testimonial ring',
+  'Coordinated link sharing',
+  'Coordinated domain push',
+] as const;
+
+/**
+ * Shape-only signals (username digits / generic handle, caps, emoji,
+ * repetition, short comment, links count, spam phrases, LLM boilerplate,
+ * account metadata, username clustering, shock framing) describe how real
+ * people type too. However many stack up, they stop at yellow.
+ */
+export const SHAPE_ONLY_MAX_SUSPICION = 60;
+
+export function isRedEligibleFlag(flag: string): boolean {
+  return RED_ELIGIBLE_FLAGS.some((f) => flag.startsWith(f));
+}
+
+/** Trust = 100 − suspicion, clamped to 0–100; shape-only results never go red. */
 export function scoreHeuristics(heuristic: HeuristicResult): ScoredResult {
-  const trustScore = Math.max(0, Math.min(100, 100 - heuristic.score));
+  const suspicion = heuristic.flags.some(isRedEligibleFlag)
+    ? heuristic.score
+    : Math.min(heuristic.score, SHAPE_ONLY_MAX_SUSPICION);
+  const trustScore = Math.max(0, Math.min(100, 100 - suspicion));
   const suspicionLevel = suspicionLevelFromTrust(trustScore);
   return {
     trustScore,

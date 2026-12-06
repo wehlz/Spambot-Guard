@@ -43,6 +43,9 @@ jobs:
       - name: Zip Firefox (MV2) + AMO sources
         run: npm run zip:firefox
 
+      - name: Lint Firefox package (web-ext)
+        run: npm run lint:firefox
+
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}

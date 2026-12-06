@@ -11,7 +11,9 @@ import { hover, subjectTip, tooltipText } from './ui-helpers';
 function highSuspicion(): DetectionResult {
   const r = runDetection({
     username: 'user12345678',
-    content: 'CLICK HERE FOR FREE MONEY!!!!! https://a.x https://b.x https://c.x',
+    // Red needs a scam mechanism, not shape alone. A bio lure is one that
+    // isn't a "Likely scam" family, so the headline stays "Likely automated".
+    content: 'CLICK HERE FOR FREE MONEY!!!!! link in bio https://a.x https://b.x https://c.x',
     platform: 'youtube',
     url: 'https://www.youtube.com/watch?v=x',
   });

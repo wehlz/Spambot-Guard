@@ -6,6 +6,7 @@ import type { ExtractedData } from '../types';
 import { disguisedLink, linkHosts } from './links';
 import { memo } from './memo';
 import { detectSpoofedNewsDomain } from './news-domains';
+import { isPlatformDefaultHandle } from './normalize';
 import { analyzeScam, containsPhrase, detectLookalikeDomain, normalizeText } from './scam';
 
 export interface HeuristicResult {
@@ -90,11 +91,14 @@ export function analyzeHeuristics(data: ExtractedData): HeuristicResult {
   const P = HEURISTIC_POINTS;
   const { username, content, metadata } = data;
 
-  if (username) {
-    if (/\d{4,}$/.test(username)) fire(P.usernameEndsWithDigits, 'Username ends with digits (common bot pattern)');
+  // Platform-assigned handles (TikTok user123…, YouTube @user-…, Reddit
+  // Word_Word_1234) are what most real people never change: zero weight.
+  if (username && !isPlatformDefaultHandle(username, data.platform)) {
+    // One username-shape flag for "user1234": generic, not also "ends with digits".
+    if (/^(user|guest|account|player)\d+$/i.test(username.replace(/^@/, ''))) fire(P.genericUsername, 'Generic username pattern');
+    else if (/\d{4,}$/.test(username)) fire(P.usernameEndsWithDigits, 'Username ends with digits (common bot pattern)');
     // The hex run must contain a digit: "my_facade" and "the_decade" are words.
     if (RANDOM_HEX_USERNAME.test(username)) fire(P.randomHexUsername, 'Randomized username pattern');
-    if (/^(user|guest|account|player)\d+$/i.test(username.replace(/^@/, ''))) fire(P.genericUsername, 'Generic username pattern');
   }
 
   if (content) {

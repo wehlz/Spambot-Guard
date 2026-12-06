@@ -9,7 +9,7 @@
 import type { DetectionResult, ExtractedData } from '../types';
 import { hasManipulativeFraming } from './framing';
 import { memo } from './memo';
-import { normalizeUsername } from './normalize';
+import { isPlatformDefaultHandle, normalizeUsername } from './normalize';
 import { analyzeScam } from './scam';
 import { extractUrls, pageHost, registrableDomain } from './urls';
 import {
@@ -25,6 +25,7 @@ export const SIGNAL_FLAGS = {
   burst: 'Burst activity detected',
   usernameCluster: 'Suspicious username clustering',
   vouchChain: 'Vouching reply chain',
+  advisorRing: 'Repeated-advisor testimonial ring',
   coUrl: 'Coordinated link sharing (same URL across multiple accounts)',
   coDomain: 'Coordinated domain push (multiple accounts linking same site)',
   /** Corroborative only: never fires without another coordination signal. */
@@ -44,6 +45,7 @@ export const SIGNAL_CONFIDENCE: Record<SignalKind, Confidence> = {
   burst: 'high',
   usernameCluster: 'low',
   vouchChain: 'high',
+  advisorRing: 'high',
   coUrl: 'medium',
   coDomain: 'medium',
   framing: 'low',
@@ -67,6 +69,12 @@ export const SIGNAL_PENALTY: Record<SignalKind, number> = {
   burst: CONFIDENCE_PENALTY.high,
   usernameCluster: CONFIDENCE_PENALTY.low,
   vouchChain: CONFIDENCE_PENALTY.high,
+  /**
+   * The one signal that turns a clean account yellow on its own: it already
+   * needs praise from every member AND a scam comment (testimonial or
+   * contact handoff) inside the ring, so it is corroborated by construction.
+   */
+  advisorRing: 35,
   coUrl: 30,
   coDomain: 25,
   framing: 15,
@@ -166,6 +174,7 @@ export function* coordinationSteps(
       for (const user of detectBurstActivity(window, opUsers)) mark(user, 'burst');
       for (const user of detectUsernamePatterns(window)) mark(user, 'usernameCluster');
       for (const user of detectVouchChains(window)) mark(user, 'vouchChain');
+      for (const user of detectAdvisorRings(window)) mark(user, 'advisorRing');
       const links = detectLinkSwarms(window);
       links.coUrl.forEach((u) => mark(u, 'coUrl'));
       links.coDomain.forEach((u) => mark(u, 'coDomain'));
@@ -212,7 +221,7 @@ function buildResult(evidence: Map<string, Set<SignalKind>>): CoordinatedResult 
   }
 
   const order: SignalKind[] = [
-    'duplicate', 'swarm', 'burst', 'usernameCluster', 'vouchChain', 'coUrl', 'coDomain', 'framing',
+    'duplicate', 'swarm', 'burst', 'usernameCluster', 'vouchChain', 'advisorRing', 'coUrl', 'coDomain', 'framing',
   ];
   return {
     flags: order.filter((k) => pageSignals.has(k)).map((k) => SIGNAL_FLAGS[k]),
@@ -597,6 +606,8 @@ function detectVouchChains(dataBatch: ExtractedData[]): string[] {
       const user = normalizeUsername(d.username);
       if (!user || !d.content) continue;
       const scam = analyzeScam(d.content);
+      // "Mrs X is a scam, report them" names the target but is not vouching.
+      if (scam.warning) continue;
       for (const target of scam.targets) {
         const users = usersByTarget.get(target) ?? new Set<string>();
         users.add(user);
@@ -609,6 +620,41 @@ function detectVouchChains(dataBatch: ExtractedData[]): string[] {
         for (const u of users) members.add(u);
       }
     }
+  }
+  return [...members];
+}
+
+/** Accounts needed to call a repeated advisor or handle a ring (page-wide). */
+const RING_MIN_ACCOUNTS = 2;
+
+/**
+ * Repeated-advisor testimonial rings: 2+ distinct accounts anywhere on the
+ * page praising the same honorific-named advisor ("Mrs Evelyn Hart") or
+ * promoting the same contact handle. Every member must praise (vouch,
+ * "helped me", profit / payout claim) and not warn; at least one member's
+ * comment must be a testimonial, contact handoff or payout shill. Two fans
+ * saying "Mr Beast changed my life" never qualify: neither is a scam comment.
+ */
+function detectAdvisorRings(dataBatch: ExtractedData[]): string[] {
+  const usersByTarget = new Map<string, Set<string>>();
+  const evidenced = new Set<string>();
+  for (const d of dataBatch) {
+    const user = normalizeUsername(d.username);
+    if (!user || !d.content) continue;
+    const scam = analyzeScam(d.content);
+    if (scam.warning || scam.ringTargets.length === 0) continue;
+    const scamComment = scam.testimonial || scam.contactHandoff || scam.payoutShill;
+    if (!scam.praise && !scamComment) continue;
+    for (const target of scam.ringTargets) {
+      const users = usersByTarget.get(target) ?? new Set<string>();
+      users.add(user);
+      usersByTarget.set(target, users);
+      if (scamComment) evidenced.add(target);
+    }
+  }
+  const members = new Set<string>();
+  for (const [target, users] of usersByTarget) {
+    if (evidenced.has(target) && users.size >= RING_MIN_ACCOUNTS) users.forEach((u) => members.add(u));
   }
   return [...members];
 }
@@ -712,6 +758,8 @@ function hasSelfDuplicates(comments: ExtractedData[]): boolean {
 function detectUsernamePatterns(dataBatch: ExtractedData[]): string[] {
   const groups = new Map<string, Set<string>>();
   for (const d of dataBatch) {
+    // Platform-assigned handles (TikTok user123…) all share one pattern.
+    if (isPlatformDefaultHandle(d.username, d.platform)) continue;
     const name = normalizeUsername(d.username);
     const pattern = name.replace(/\d+/g, '#');
     if (!name || !pattern.includes('#')) continue;

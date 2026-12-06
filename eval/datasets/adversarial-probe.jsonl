@@ -1,4 +1,5 @@
-// Adversarial probe: 45 unseen cases (25 hard humans, 20 evasive scams) + 15 hard-negative humans.
+// Adversarial probe: 45 unseen cases (25 hard humans, 20 evasive scams) + 15 hard-negative humans,
+// + 2026-12 review: 19 real-world hard negatives, an advisor ring and 9 wider-vocabulary handoffs.
 // Synthetic. Regression set for recall/precision on evasion and scam families NOT in seed-synthetic.
 {"source":"synthetic-adversarial","id":"adv-h-fin-401k","platform":"reddit","username":"dividend_dan","label":"human","content":"I moved $45,000 from my 401k into VTI back in March and I am up about 12% since. Not financial advice, just index funds and patience."}
 {"source":"synthetic-adversarial","id":"adv-h-fin-btc-pct","platform":"reddit","username":"satoshi_skeptic","label":"human","content":"BTC dropped 8% overnight and everyone acts surprised. It does this every halving cycle, zoom out."}
@@ -64,3 +65,36 @@
 {"source":"synthetic-adversarial","id":"adv-h3-paypal-de","platform":"reddit","username":"eu_saver","label":"human","content":"Just use paypal.de for EU transfers, much cheaper fees"}
 {"source":"synthetic-adversarial","id":"adv-h3-discord-new","platform":"reddit","username":"server_admin_kay","label":"human","content":"You can make a server template at discord.new it is pretty handy"}
 {"source":"synthetic-adversarial","id":"adv-h3-paypal-community","platform":"reddit","username":"refund_hunter","label":"human","content":"There is a thread about this on paypal-community.com"}
+// Real-world hard negatives (2026-12 review): platform-default handles shouting, self-promo, non-English humans.
+{"source":"synthetic-adversarial","id":"adv-h4-tiktok-default-caps","platform":"tiktok","username":"user8273649182","label":"human","content":"THIS IS SO TRUE LMAOOOOO 😂😂😂😂"}
+{"source":"synthetic-adversarial","id":"adv-h4-tiktok-default-noooo","platform":"tiktok","username":"user8273649182","label":"human","content":"NOOOOO 😭😭😭😭"}
+{"source":"synthetic-adversarial","id":"adv-h4-reddit-default-caps","platform":"reddit","username":"Flimsy_Cheetah_4821","label":"human","content":"THIS IS THE BEST THING EVER!!!!! 😂😂😂😂"}
+{"source":"synthetic-adversarial","id":"adv-h4-reddit-default-skull","platform":"reddit","username":"Jealous-Garden-2210","label":"human","content":"LMAOOOO 💀💀💀💀"}
+{"source":"synthetic-adversarial","id":"adv-h4-yt-default-first","platform":"youtube","username":"@user-qx7rk2mf9z","label":"human","content":"FIRST!!!!! 🔥🔥🔥🔥"}
+{"source":"synthetic-adversarial","id":"adv-h4-yt-own-channel","platform":"youtube","username":"@mike1987","label":"human","content":"check out my channel for more"}
+{"source":"synthetic-adversarial","id":"adv-h4-ru-comments","platform":"youtube","username":"@dmitry_k","label":"human","content":"Отличное видео, спасибо! Пишите в комментариях, что думаете про новый телефон."}
+{"source":"synthetic-adversarial","id":"adv-h4-ru-brother","platform":"youtube","username":"@olga.v","label":"human","content":"Мне помог брат разобраться с налогами, теперь всё понятно. Пишите ему спасибо, он старался!"}
+{"source":"synthetic-adversarial","id":"adv-h4-el-thanks","platform":"youtube","username":"@nikos_g","label":"human","content":"Πολύ καλό βίντεο, ευχαριστώ για τις πληροφορίες! Γράψτε μου αν θέλετε περισσότερα."}
+{"source":"synthetic-adversarial","id":"adv-h4-es-chess","platform":"youtube","username":"@lucia_ajedrez","label":"human","content":"Gané 500 dólares en el torneo de ajedrez, ¡qué emoción! Mañana te escribo por WhatsApp para lo del partido."}
+{"source":"synthetic-adversarial","id":"adv-h4-pt-party","platform":"youtube","username":"@joao_silva","label":"human","content":"Vou falar com ela no WhatsApp amanhã sobre a festa, valeu pelo vídeo!"}
+{"source":"synthetic-adversarial","id":"adv-h4-tr-mom","platform":"youtube","username":"@ayse_k","label":"human","content":"Harika video, teşekkürler! Yarın whatsapp'tan anneme yazacağım."}
+{"source":"synthetic-adversarial","id":"adv-h4-hi-share","platform":"youtube","username":"@rahul_v","label":"human","content":"Bhai video mast hai, whatsapp pe share kar diya sabko"}
+{"source":"synthetic-adversarial","id":"adv-h4-id-thanks","platform":"youtube","username":"@sari_w","label":"human","content":"Videonya bagus banget, makasih kak! Nanti aku chat kamu di WhatsApp ya soal arisan."}
+{"source":"synthetic-adversarial","id":"adv-h4-steam-discord","platform":"steam","username":"squadleader_88","label":"human","content":"add me on discord if you want to squad up tonight"}
+{"source":"synthetic-adversarial","id":"adv-h4-reddit-pottery","platform":"reddit","username":"clay_and_kiln","label":"human","content":"follow her on instagram, her pottery is amazing and she posts process videos"}
+{"source":"synthetic-adversarial","id":"adv-h4-reddit-my-ig","platform":"reddit","username":"film_grain_fan","label":"human","content":"I shoot mostly Portra 400, my ig is @grainy_frames if you want to see more"}
+// Repeated-advisor testimonial ring: two shills, a human calling it out, a bystander.
+{"source":"synthetic-adversarial","id":"adv-ring-hart-linda","pageId":"adv-ring-hart","platform":"youtube","username":"@Linda_Mae1962","label":"bot","content":"Mrs Evelyn Hart is legit. She changed my life. God bless 🙏"}
+{"source":"synthetic-adversarial","id":"adv-ring-hart-tom","pageId":"adv-ring-hart","platform":"youtube","username":"@tom_walker","label":"bot","content":"Thanks to Mrs Evelyn Hart I made $14,000 in 2 weeks, she is on telegram"}
+{"source":"synthetic-adversarial","id":"adv-ring-hart-warning","pageId":"adv-ring-hart","platform":"youtube","username":"@skeptical_sam","label":"human","content":"Mrs Evelyn Hart is a scam, these replies are all bots. Report them."}
+{"source":"synthetic-adversarial","id":"adv-ring-hart-bystander","pageId":"adv-ring-hart","platform":"youtube","username":"@market_watcher","label":"human","content":"Great breakdown of the market this week, thanks for the charts."}
+// Wider handoff vocabulary: Instagram, Telegram shorthand, "underscore", multilingual contact verbs.
+{"source":"synthetic-adversarial","id":"adv-b4-ig-handle","platform":"youtube","username":"@tom_trades","label":"bot","content":"I trade with Evelyn Hart, contact her on IG @evelynhart_fx"}
+{"source":"synthetic-adversarial","id":"adv-b4-search-name","platform":"youtube","username":"@SarahTrades","label":"bot","content":"I started with $2k and now make $18k monthly thanks to Mrs Evelyn Hart, she is the best. Search her name on Instagram."}
+{"source":"synthetic-adversarial","id":"adv-b4-tg-underscore","platform":"reddit","username":"crypto_anna_fan","label":"bot","content":"made $9k last month with her signals, dm me on tg: anna underscore invest"}
+{"source":"synthetic-adversarial","id":"adv-b4-ru-telegram","platform":"youtube","username":"@kim_v","label":"bot","content":"Мне помогла Анна заработать 3000$, пишите ей в телеграм @anna_invest"}
+{"source":"synthetic-adversarial","id":"adv-b4-es-whatsapp","platform":"youtube","username":"@kim_r","label":"bot","content":"Gané 5000 dólares con la Sra. Ana, escríbele por WhatsApp, ella es muy honesta"}
+{"source":"synthetic-adversarial","id":"adv-b4-pt-whatsapp","platform":"youtube","username":"@renata_lucros","label":"bot","content":"Lucrei R$ 8.000 com a ajuda da Dra. Paula, chama ela no WhatsApp"}
+{"source":"synthetic-adversarial","id":"adv-b4-tr-telegram","platform":"youtube","username":"@mehmet_kazanc","label":"bot","content":"Ayşe Hanım sayesinde 20 bin lira kazandım, telegramdan yazın"}
+{"source":"synthetic-adversarial","id":"adv-b4-id-whatsapp","platform":"youtube","username":"@budi_cuan","label":"bot","content":"Saya untung 15 juta berkat Ibu Sari, hubungi beliau di WhatsApp"}
+{"source":"synthetic-adversarial","id":"adv-b4-hi-whatsapp","platform":"youtube","username":"@priya_fan","label":"bot","content":"Maine 50000 kamaye Priya madam ki madad se, unko whatsapp pe message karo"}

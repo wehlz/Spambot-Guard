@@ -7,7 +7,6 @@ import { defineContentScript } from 'wxt/sandbox';
 export default defineContentScript({
   matches: [
     '*://*.youtube.com/*',
-    '*://youtu.be/*',
     '*://*.reddit.com/*',
     '*://*.twitter.com/*',
     '*://*.x.com/*',

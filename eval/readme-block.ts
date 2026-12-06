@@ -17,6 +17,14 @@ export const EVAL_END = '<!-- eval:end -->';
 
 const pct = (x: number | null): string => (x === null ? '—' : `${(x * 100).toFixed(1)}%`);
 
+type Metrics = EvalReport['metrics']['thresholds'][number]['overall'];
+
+/** "**0.0%** (0 of 102 humans; 95% upper bound 3.6%)": a zero is only as good as its sample. */
+function fprCell(m: Metrics): string {
+  const humans = m.fp + m.tn;
+  return `**${pct(m.humanFpr)}** (${m.fp} of ${humans} humans; 95% upper bound ${pct(m.humanFprCi?.hi ?? null)})`;
+}
+
 export function renderReadmeEvalBlock(report: EvalReport): string {
   const { dataset, metrics } = report;
   const sources = Object.keys(dataset.bySource);
@@ -45,8 +53,13 @@ export function renderReadmeEvalBlock(report: EvalReport): string {
         : t.threshold === 'caution-or-worse'
           ? 'Yellow or red (trust < 70)'
           : t.threshold;
-    lines.push(`| ${label} | ${pct(m.precision)} | ${pct(m.recall)} | ${pct(m.f1)} | **${pct(m.humanFpr)}** |`);
+    lines.push(`| ${label} | ${pct(m.precision)} | ${pct(m.recall)} | ${pct(m.f1)} | ${fprCell(m)} |`);
   }
+  lines.push(
+    '',
+    'Upper bounds are Wilson 95% intervals. Zero flagged humans in a sample this size is not a 0% rate: ' +
+      'ruling out a 0.5% rate needs roughly 770 real humans with none flagged.',
+  );
 
   const humanHits = metrics.flags.filter((f) => f.onHumans > 0).slice(0, 3);
   if (humanHits.length > 0) {
