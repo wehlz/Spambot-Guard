@@ -10,18 +10,32 @@
  * (flagged / borderline / scam-magnet thread) stay hidden until you press
  * `v`, and hide again on the next comment: seeing them first anchors the
  * label to the model you are trying to measure. Zero dependencies.
+ *
+ * Modes (labelSource on every decision):
+ *   (default)   the queue, minus gold-reserved comments            → "human"
+ *   --gold      only the gold reserve (random stratum, ~55 per site),
+ *               strictly blind: no engine, no LLM, `v` disabled     → "human_gold"
+ *   --audit     only audit-queue.jsonl (LLM / engine disagreements,
+ *               low confidence, spot-checks); `v` shows the LLM's label
+ *               and reason and the engine's flags                   → "human_audit"
+ *
+ * `b` only undoes a label made in the same mode, never an imported llm_agreed line.
  */
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { DEFAULT_GOLD_PER_PLATFORM, ensureGoldReserve, goldKeys, readGoldReserve, type AuditRecord } from './prelabel';
 import {
+  describeHandle,
+  isHumanVerified,
   isMain,
+  labelsByCkey,
   parseFlags,
   PLATFORM_NAMES,
   PLATFORMS,
   privatePaths,
   readJsonl,
-  type HandleTraits,
   type HumanLabel,
   type LabeledRecord,
+  type LabelSource,
   type PrivatePaths,
   type QueueRecord,
 } from './private-data';
@@ -30,25 +44,60 @@ import {
 const MODEL_HINTS = new Set(['flagged', 'borderline', 'scam-magnet-thread']);
 const KEY_LABEL: Record<string, HumanLabel> = { h: 'human', s: 'bot', u: 'uncertain' };
 
+export type LabelMode = 'default' | 'gold' | 'audit';
+
+export const MODE_SOURCE: Record<LabelMode, LabelSource> = { default: 'human', gold: 'human_gold', audit: 'human_audit' };
+
 export interface Session {
   paths: PrivatePaths;
-  queue: QueueRecord[];
-  /** ckey → label, from labeled-2026.jsonl (last decision wins). */
+  mode: LabelMode;
+  queue: Array<QueueRecord | AuditRecord>;
+  /** ckey → label, from labeled-2026.jsonl (last decision wins; humans beat llm_agreed). */
   labeled: Map<string, LabeledRecord>;
   peek: boolean;
 }
 
-export function loadSession(paths: PrivatePaths): Session {
-  const queue = readJsonl<QueueRecord>(paths.queue);
-  const labeled = new Map<string, LabeledRecord>();
-  for (const r of readJsonl<LabeledRecord>(paths.labeled)) {
-    labeled.delete(r.ckey);
-    labeled.set(r.ckey, r);
-  }
-  return { paths, queue, labeled, peek: false };
+/** Round-robin across platforms, so stopping early leaves every site covered. */
+function interleave<T extends { platform: string }>(items: T[]): T[] {
+  const by = new Map<string, T[]>();
+  for (const it of items) by.set(it.platform, [...(by.get(it.platform) ?? []), it]);
+  const lists = [...by.values()];
+  const out: T[] = [];
+  for (let i = 0; lists.some((l) => i < l.length); i++) for (const l of lists) if (i < l.length) out.push(l[i]!);
+  return out;
 }
 
-export const current = (s: Session): QueueRecord | undefined => s.queue.find((q) => !s.labeled.has(q.ckey));
+export function loadSession(paths: PrivatePaths, mode: LabelMode = 'default', goldPerPlatform = DEFAULT_GOLD_PER_PLATFORM): Session {
+  const labeled = labelsByCkey(paths.labeled);
+  let queue: Array<QueueRecord | AuditRecord>;
+  if (mode === 'audit') {
+    queue = readJsonl<AuditRecord>(paths.auditQueue);
+  } else if (mode === 'gold') {
+    ensureGoldReserve(paths, goldPerPlatform);
+    const byKey = new Map<string, QueueRecord>(readJsonl<QueueRecord>(paths.queue).map((q) => [q.ckey, q]));
+    for (const l of labeled.values()) if (l.labelSource === 'human_gold' && !byKey.has(l.ckey)) byKey.set(l.ckey, l);
+    const reserve = readGoldReserve(paths);
+    queue = interleave(
+      Object.values(reserve?.ckeys ?? {})
+        .flat()
+        .map((k) => byKey.get(k))
+        .filter((q): q is QueueRecord => !!q),
+    );
+  } else {
+    const gold = goldKeys(paths);
+    queue = readJsonl<QueueRecord>(paths.queue).filter((q) => !gold.has(q.ckey));
+  }
+  return { paths, mode, queue, labeled, peek: false };
+}
+
+/** Still needs a decision in this mode (audit: an llm_agreed label is not a review). */
+function needsLabel(s: Session, ckey: string): boolean {
+  const l = s.labeled.get(ckey);
+  if (!l) return true;
+  return s.mode === 'audit' && !isHumanVerified(l);
+}
+
+export const current = (s: Session): QueueRecord | AuditRecord | undefined => s.queue.find((q) => needsLabel(s, q.ckey));
 
 export interface PlatformProgress {
   platform: string;
@@ -56,13 +105,15 @@ export interface PlatformProgress {
   total: number;
 }
 
-/** Labeled (any label) / labeled + still queued, per platform. */
+/** Default mode: labeled (any label) / labeled + still queued. Gold / audit: done / size of that set. */
 export function progress(s: Session): PlatformProgress[] {
   const platforms = [...new Set([...PLATFORMS, ...s.queue.map((q) => q.platform)])];
   return platforms
     .map((platform) => {
+      const mine = s.queue.filter((q) => q.platform === platform);
+      const left = mine.filter((q) => needsLabel(s, q.ckey)).length;
+      if (s.mode !== 'default') return { platform, done: mine.length - left, total: mine.length };
       const done = [...s.labeled.values()].filter((l) => l.platform === platform).length;
-      const left = s.queue.filter((q) => q.platform === platform && !s.labeled.has(q.ckey)).length;
       return { platform, done, total: done + left };
     })
     .filter((p) => p.total > 0);
@@ -74,6 +125,8 @@ export type KeyResult = 'labeled' | 'undone' | 'peek' | 'quit' | 'ignored' | 'fi
 export function applyKey(s: Session, key: string, now = new Date()): KeyResult {
   if (key === 'q' || key === '\u0003') return 'quit';
   if (key === 'v') {
+    // Gold labels are strictly blind: nothing to peek at.
+    if (s.mode === 'gold') return 'ignored';
     s.peek = !s.peek;
     return 'peek';
   }
@@ -82,51 +135,70 @@ export function applyKey(s: Session, key: string, now = new Date()): KeyResult {
   if (!label) return 'ignored';
   const item = current(s);
   if (!item) return 'finished';
-  const record: LabeledRecord = { ...item, label, labeledAt: now.toISOString() };
+  const { auditReason: _a, ...rest } = item as AuditRecord;
+  const record: LabeledRecord = { ...rest, label, labeledAt: now.toISOString(), labelSource: MODE_SOURCE[s.mode] };
   appendFileSync(s.paths.labeled, `${JSON.stringify(record)}\n`);
   s.labeled.set(item.ckey, record);
   s.peek = false;
   return current(s) ? 'labeled' : 'finished';
 }
 
-/** Remove the last line of labeled-2026.jsonl; that comment becomes current again. */
+/**
+ * Remove the last line of labeled-2026.jsonl if it was made in this mode;
+ * that comment becomes current again. Imported llm_agreed lines and labels
+ * from another mode are never undone from here.
+ */
 function undoLast(s: Session): boolean {
   if (!existsSync(s.paths.labeled)) return false;
   const lines = readFileSync(s.paths.labeled, 'utf8').split('\n').filter((l) => l.trim());
-  const last = lines.pop();
+  const last = lines[lines.length - 1];
   if (!last) return false;
-  writeFileSync(s.paths.labeled, lines.length ? `${lines.join('\n')}\n` : '');
   const removed = JSON.parse(last) as LabeledRecord;
-  s.labeled.delete(removed.ckey);
+  if ((removed.labelSource ?? 'human') !== MODE_SOURCE[s.mode]) return false;
+  lines.pop();
+  writeFileSync(s.paths.labeled, lines.length ? `${lines.join('\n')}\n` : '');
   // An earlier label of the same comment (relabel) applies again.
-  for (const l of lines) {
-    const r = JSON.parse(l) as LabeledRecord;
-    if (r.ckey === removed.ckey) s.labeled.set(r.ckey, r);
-  }
+  s.labeled = labelsByCkey(s.paths.labeled);
   // Bring it back into the queue if it was labeled from an older queue.
   if (!s.queue.some((q) => q.ckey === removed.ckey)) {
-    const { label: _l, labeledAt: _t, ...queued } = removed;
+    const { label: _l, labeledAt: _t, labelSource: _s, ...queued } = removed;
     s.queue.unshift(queued);
   }
   s.peek = false;
   return true;
 }
 
-function describeHandle(h: HandleTraits): string {
-  const parts = [
-    h.defaultHandle ? 'platform-default handle' : 'custom handle',
-    h.trailingDigits > 0 ? `${h.trailingDigits} trailing digit${h.trailingDigits === 1 ? '' : 's'}` : 'no trailing digits',
-    ...(h.generic ? ['generic (user123)'] : []),
-    ...(h.randomHex ? ['random hex'] : []),
-    `${h.script} script`,
-    `${h.length} chars`,
-  ];
-  return parts.join(' · ');
-}
-
 const DIM = '\x1b[2m';
 const BOLD = '\x1b[1m';
 const RESET = '\x1b[0m';
+
+const MODE_TITLE: Record<LabelMode, string> = {
+  default: 'Spambot Guard labeling',
+  gold: 'Spambot Guard GOLD labeling (blind)',
+  audit: 'Spambot Guard AUDIT',
+};
+
+const FINISHED: Record<LabelMode, string> = {
+  default: 'Queue finished. Run `npm run eval:sample` for more, or `npm run eval:split`.',
+  gold: 'Gold set finished. Run `npm run eval:prelabel:export` (gold rows go out for kappa), then `npm run eval:kappa` after import.',
+  audit: 'Audit queue finished. Import more pre-labels, or run `npm run eval:kappa` / `npm run eval:split`.',
+};
+
+function peekLines(s: Session, item: QueueRecord | AuditRecord, c: (code: string, text: string) => string): string[] {
+  if (s.mode === 'gold') return [c(DIM, 'Engine & LLM: hidden (gold labels are blind)')];
+  if (!s.peek) return [c(DIM, s.mode === 'audit' ? 'Engine & LLM: hidden (v to peek)' : 'Engine: hidden (v to peek)')];
+  const out: string[] = [];
+  const audit = item as AuditRecord;
+  if (s.mode === 'audit' && audit.prelabel) {
+    const p = audit.prelabel;
+    out.push(`${c(DIM, 'LLM:')}    ${p.label} (${p.confidence}) · ${p.reason}${audit.auditReason ? ` · why audited: ${audit.auditReason}` : ''}`);
+  }
+  out.push(
+    `${c(DIM, 'Engine:')} trust ${item.score} · ${item.level}${item.flags.length ? ` · ${item.flags.join('; ')}` : ' · no flags'}` +
+      (item.stratumHint.some((h) => MODEL_HINTS.has(h)) ? ` · hints: ${item.stratumHint.filter((h) => MODEL_HINTS.has(h)).join(', ')}` : ''),
+  );
+  return out;
+}
 
 export function render(s: Session, color = true): string {
   const c = (code: string, text: string) => (color ? `${code}${text}${RESET}` : text);
@@ -134,12 +206,12 @@ export function render(s: Session, color = true): string {
   const doneAll = prog.reduce((n, p) => n + p.done, 0);
   const totalAll = prog.reduce((n, p) => n + p.total, 0);
   const lines = [
-    `${c(BOLD, 'Spambot Guard labeling')}   ${prog.map((p) => `${PLATFORM_NAMES[p.platform] ?? p.platform}: ${p.done}/${p.total}`).join(' | ')}   (${doneAll}/${totalAll})`,
+    `${c(BOLD, MODE_TITLE[s.mode])}   ${prog.map((p) => `${PLATFORM_NAMES[p.platform] ?? p.platform}: ${p.done}/${p.total}`).join(' | ')}   (${doneAll}/${totalAll})`,
     '─'.repeat(72),
   ];
   const item = current(s);
   if (!item) {
-    lines.push('', 'Queue finished. Run `npm run eval:sample` for more, or `npm run eval:split`.', '', c(DIM, 'b undo   q quit'));
+    lines.push('', FINISHED[s.mode], '', c(DIM, 'b undo   q quit'));
     return lines.join('\n');
   }
   const visibleHints = item.stratumHint.filter((h) => !MODEL_HINTS.has(h));
@@ -153,20 +225,23 @@ export function render(s: Session, color = true): string {
     c(BOLD, 'Comment:'),
     ...item.text.split('\n').map((l) => `  ${l}`),
     '',
-    s.peek
-      ? `${c(DIM, 'Engine:')} trust ${item.score} · ${item.level}${item.flags.length ? ` · ${item.flags.join('; ')}` : ' · no flags'}` +
-        (item.stratumHint.some((h) => MODEL_HINTS.has(h)) ? ` · hints: ${item.stratumHint.filter((h) => MODEL_HINTS.has(h)).join(', ')}` : '')
-      : c(DIM, 'Engine: hidden (v to peek)'),
+    ...peekLines(s, item, c),
     '',
-    c(DIM, 'h human   s scam/bot   u uncertain   b undo   v peek   q save & quit'),
+    c(DIM, `h human   s scam/bot   u uncertain   b undo${s.mode === 'gold' ? '' : '   v peek'}   q save & quit`),
   );
   return lines.join('\n');
 }
 
-function interactive(paths: PrivatePaths): void {
+function interactive(paths: PrivatePaths, mode: LabelMode, goldPerPlatform: number): void {
   if (!process.stdin.isTTY) throw new Error('eval:label needs an interactive terminal (stdin is not a TTY)');
-  const s = loadSession(paths);
-  if (s.queue.length === 0) throw new Error(`${paths.queue} is empty: run \`npm run eval:sample\` first`);
+  const s = loadSession(paths, mode, goldPerPlatform);
+  if (s.queue.length === 0) {
+    throw new Error(
+      mode === 'audit'
+        ? `${paths.auditQueue} is empty: run \`npm run eval:prelabel:import\` first`
+        : `${mode === 'gold' ? 'no gold comments could be reserved' : `${paths.queue} is empty`}: run \`npm run eval:sample\` first`,
+    );
+  }
   const draw = () => process.stdout.write(`\x1b[2J\x1b[H${render(s)}\n`);
   process.stdin.setRawMode(true);
   process.stdin.setEncoding('utf8');
@@ -178,7 +253,8 @@ function interactive(paths: PrivatePaths): void {
         process.stdin.setRawMode(false);
         process.stdin.pause();
         const done = [...s.labeled.values()].length;
-        process.stdout.write(`\n\nSaved. ${done} label(s) in ${paths.labeled}. Run \`npm run eval:label\` to resume.\n`);
+        const flag = mode === 'default' ? '' : ` -- --${mode}`;
+        process.stdout.write(`\n\nSaved. ${done} label(s) in ${paths.labeled}. Run \`npm run eval:label${flag}\` to resume.\n`);
         return;
       }
     }
@@ -188,8 +264,14 @@ function interactive(paths: PrivatePaths): void {
 
 if (isMain(import.meta.url)) {
   try {
-    const f = parseFlags(process.argv.slice(2), { dir: 'string' });
-    interactive(privatePaths(typeof f.dir === 'string' ? f.dir : undefined));
+    const f = parseFlags(process.argv.slice(2), { dir: 'string', gold: 'boolean', audit: 'boolean', 'gold-per-platform': 'number' });
+    if (f.gold && f.audit) throw new Error('choose one of --gold or --audit');
+    const mode: LabelMode = f.gold ? 'gold' : f.audit ? 'audit' : 'default';
+    interactive(
+      privatePaths(typeof f.dir === 'string' ? f.dir : undefined),
+      mode,
+      (f['gold-per-platform'] as number | undefined) ?? DEFAULT_GOLD_PER_PLATFORM,
+    );
   } catch (error) {
     process.stderr.write(`label failed: ${(error as Error).message}\n`);
     process.exit(1);

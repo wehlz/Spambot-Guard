@@ -31,9 +31,35 @@ describe.skipIf(!inGitRepo)('eval/datasets/private stays out of git', () => {
     'eval/datasets/private/splits/holdout.jsonl',
     'eval/datasets/private/splits/manifest.json',
     'eval/datasets/private/results/holdout/latest.json',
+    'eval/datasets/private/raw/youtube/youtube-dQw4w9WgXcQ-2026-12-06.json',
+    'eval/datasets/private/raw/steam/steam-440-2026-12-06.json',
+    'eval/datasets/private/youtube-urls.txt',
+    'eval/datasets/private/steam-apps.txt',
+    'eval/datasets/private/gold-reserve.json',
+    'eval/datasets/private/prelabels.jsonl',
+    'eval/datasets/private/audit-queue.jsonl',
+    'eval/datasets/private/prelabel-batches/batch-0001.prompt.md',
+    'eval/datasets/private/prelabel-batches/batch-0001.output.jsonl',
   ])('%s is ignored', (path) => {
     // `git check-ignore` exits 0 (and prints the path) only when it is ignored.
     expect(git('check-ignore', '--no-index', path).trim()).toBe(path);
+  });
+
+  it.each(['.env', '.env.local'])('API keys in %s can never be committed', (path) => {
+    expect(git('check-ignore', '--no-index', path).trim()).toBe(path);
+    expect(git('ls-files', path).trim()).toBe('');
+  });
+
+  it('no tracked file contains a Google API key', () => {
+    // `git grep` exits 1 when nothing matches. Pattern assembled so this file never matches itself.
+    const pattern = ['AI', 'za[0-9A-Za-z_-]{35}'].join('');
+    let hits = '';
+    try {
+      hits = git('grep', '-lE', pattern);
+    } catch (e) {
+      if ((e as { status?: number }).status !== 1) throw e;
+    }
+    expect(hits.trim()).toBe('');
   });
 
   it('only the .gitkeep placeholder is tracked under private/', () => {

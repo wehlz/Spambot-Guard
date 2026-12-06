@@ -24,6 +24,11 @@
     "eval:sample": "tsx eval/sample.ts",
     "eval:label": "tsx eval/label.ts",
     "eval:split": "tsx eval/split.ts",
+    "eval:fetch:youtube": "tsx eval/fetch-youtube.ts",
+    "eval:fetch:steam": "tsx eval/fetch-steam.ts",
+    "eval:prelabel:export": "tsx eval/prelabel.ts export",
+    "eval:prelabel:import": "tsx eval/prelabel.ts import",
+    "eval:kappa": "tsx eval/kappa.ts",
     "eval:readme": "tsx eval/readme-block.ts",
     "analytics:export": "tsx analytics/export_bi_tables.ts"
   },

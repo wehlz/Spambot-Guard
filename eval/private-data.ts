@@ -9,6 +9,12 @@
  *   pool.jsonl              every unique comment, hashed handle, current score
  *   queue.jsonl             what to label next (random + active strata)
  *   labeled-2026.jsonl      your labels, one line per decision (append-only)
+ *   gold-reserve.json       random-stratum comments reserved for blind gold labeling
+ *   prelabel-batches/       LLM pre-labeling batches out (prompt + input) and back (output)
+ *   prelabels.jsonl         imported LLM pre-labels and how each was routed
+ *   audit-queue.jsonl       pre-labels a human must review (disagreement / low confidence)
+ *   youtube-urls.txt        optional video list for eval:fetch:youtube
+ *   steam-apps.txt          optional AppID list for eval:fetch:steam
  *   splits/                 train / val / frozen holdout, grouped by thread
  *   results/                eval runs on private splits
  *
@@ -27,7 +33,17 @@ export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const DEFAULT_PRIVATE_DIR = join(ROOT, 'eval', 'datasets', 'private');
 
 /** Files and folders the toolkit owns inside private/ (kept out of the default `npm run eval`). */
-export const TOOLKIT_ENTRIES = ['raw', 'splits', 'results', 'pool.jsonl', 'queue.jsonl', 'labeled-2026.jsonl'] as const;
+export const TOOLKIT_ENTRIES = [
+  'raw',
+  'splits',
+  'results',
+  'pool.jsonl',
+  'queue.jsonl',
+  'labeled-2026.jsonl',
+  'prelabel-batches',
+  'prelabels.jsonl',
+  'audit-queue.jsonl',
+] as const;
 
 export interface PrivatePaths {
   dir: string;
@@ -38,6 +54,12 @@ export interface PrivatePaths {
   labeled: string;
   splits: string;
   results: string;
+  goldReserve: string;
+  prelabelBatches: string;
+  prelabels: string;
+  auditQueue: string;
+  youtubeUrls: string;
+  steamApps: string;
 }
 
 export function privatePaths(dirArg = DEFAULT_PRIVATE_DIR): PrivatePaths {
@@ -51,6 +73,12 @@ export function privatePaths(dirArg = DEFAULT_PRIVATE_DIR): PrivatePaths {
     labeled: join(dir, 'labeled-2026.jsonl'),
     splits: join(dir, 'splits'),
     results: join(dir, 'results'),
+    goldReserve: join(dir, 'gold-reserve.json'),
+    prelabelBatches: join(dir, 'prelabel-batches'),
+    prelabels: join(dir, 'prelabels.jsonl'),
+    auditQueue: join(dir, 'audit-queue.jsonl'),
+    youtubeUrls: join(dir, 'youtube-urls.txt'),
+    steamApps: join(dir, 'steam-apps.txt'),
   };
 }
 
@@ -153,9 +181,43 @@ export interface QueueRecord extends PoolRecord {
   stratum: Stratum;
 }
 
+/**
+ * Who decided a label:
+ *   human        `npm run eval:label` (engine hidden unless peeked); also every
+ *                record written before labelSource existed
+ *   human_gold   `eval:label --gold`: strictly blind (no engine, no LLM)
+ *   human_audit  `eval:label --audit`: a human reviewed an LLM / engine case
+ *   llm_agreed   bulk-accepted: high-confidence LLM label that agrees with
+ *                the engine. Never reviewed by a person: train / val only.
+ */
+export type LabelSource = 'human' | 'human_gold' | 'human_audit' | 'llm_agreed';
+
+export const HUMAN_LABEL_SOURCES: readonly LabelSource[] = ['human', 'human_gold', 'human_audit'];
+
+/** True when a person made this decision (a missing labelSource predates the field: human). */
+export const isHumanVerified = (r: { labelSource?: LabelSource }): boolean =>
+  HUMAN_LABEL_SOURCES.includes(r.labelSource ?? 'human');
+
+export type LlmLabel = 'human' | 'scam_bot' | 'uncertain';
+export type LlmConfidence = 'high' | 'medium' | 'low';
+
+/** One LLM pre-label as returned (validated) plus provenance. */
+export interface Prelabel {
+  ckey: string;
+  label: LlmLabel;
+  confidence: LlmConfidence;
+  reason: string;
+  model?: string;
+  batch?: string;
+  importedAt: string;
+}
+
 export interface LabeledRecord extends QueueRecord {
   label: HumanLabel;
   labeledAt: string;
+  labelSource?: LabelSource;
+  /** The LLM pre-label this decision was made with (llm_agreed / human_audit). */
+  prelabel?: Prelabel;
 }
 
 export interface SplitRecord extends LabeledRecord {
@@ -191,6 +253,34 @@ export function latestLabels(file: string): Map<string, LabeledRecord> {
     out.set(r.id, r);
   }
   return out;
+}
+
+/**
+ * Latest label per comment (ckey), file order, with one override: a human
+ * decision is never replaced by a later `llm_agreed` line.
+ */
+export function labelsByCkey(file: string): Map<string, LabeledRecord> {
+  const out = new Map<string, LabeledRecord>();
+  for (const r of readJsonl<LabeledRecord>(file)) {
+    const prev = out.get(r.ckey);
+    if (prev && isHumanVerified(prev) && !isHumanVerified(r)) continue;
+    out.delete(r.ckey);
+    out.set(r.ckey, r);
+  }
+  return out;
+}
+
+/** Handle traits in words, as the labeler (human or LLM) sees them instead of the handle. */
+export function describeHandle(h: HandleTraits): string {
+  const parts = [
+    h.defaultHandle ? 'platform-default handle' : 'custom handle',
+    h.trailingDigits > 0 ? `${h.trailingDigits} trailing digit${h.trailingDigits === 1 ? '' : 's'}` : 'no trailing digits',
+    ...(h.generic ? ['generic (user123)'] : []),
+    ...(h.randomHex ? ['random hex'] : []),
+    `${h.script} script`,
+    `${h.length} chars`,
+  ];
+  return parts.join(' · ');
 }
 
 // Raw snapshots → pages

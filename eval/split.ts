@@ -13,12 +13,19 @@
  *   only re-split train / val (75 / 25 of the rest); new labels from a
  *   holdout thread are held back rather than leaked into train.
  *   `--force` rebuilds everything, holdout included.
+ * - The holdout only ever holds human-verified labels (human, human_gold,
+ *   human_audit). Threads are placed by their human labels alone; unreviewed
+ *   `llm_agreed` rows follow their thread into train / val, are held back
+ *   when their thread is in the holdout, and LLM-only threads go to train /
+ *   val. A human label of a comment always beats an llm_agreed one.
  */
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
+  isHumanVerified,
   isMain,
+  labelsByCkey,
   parseFlags,
   PLATFORM_NAMES,
   privatePaths,
@@ -54,6 +61,10 @@ export interface SplitManifest {
   threads: Record<SplitName, number>;
   /** New labels from frozen holdout threads, kept out of train / val. */
   heldBack: number;
+  /** Unreviewed llm_agreed rows whose thread is in the holdout: used nowhere. */
+  llmHeldBack: number;
+  /** split → labelSource → count */
+  labelSources: Record<SplitName, Record<string, number>>;
 }
 
 export interface SplitResult {
@@ -112,18 +123,16 @@ export function buildSplits(paths: PrivatePaths, options: SplitOptions, now = ne
   const manifestFile = join(paths.splits, 'manifest.json');
   const frozen = existsSync(holdoutFile) && !options.force;
 
-  // Latest label per comment, thread ids refreshed from the pool.
+  // Latest label per comment (humans beat llm_agreed), thread ids refreshed from the pool.
   const poolThread = new Map(readJsonl<PoolRecord>(paths.pool).map((r) => [r.ckey, r.threadId]));
-  const latest = new Map<string, LabeledRecord>();
-  for (const r of readJsonl<LabeledRecord>(paths.labeled)) {
-    latest.delete(r.ckey);
-    latest.set(r.ckey, { ...r, threadId: poolThread.get(r.ckey) ?? r.threadId });
-  }
-  const usable = [...latest.values()].filter((r) => r.label === 'human' || r.label === 'bot');
+  const usable = [...labelsByCkey(paths.labeled).values()]
+    .map((r) => ({ ...r, threadId: poolThread.get(r.ckey) ?? r.threadId }))
+    .filter((r) => r.label === 'human' || r.label === 'bot');
   if (usable.length === 0) throw new Error(`no human / bot labels in ${paths.labeled}: run \`npm run eval:label\` first`);
-  if (!frozen && usable.length < options.minLabels && !options.allowSmall) {
+  const humanCount = usable.filter(isHumanVerified).length;
+  if (!frozen && humanCount < options.minLabels && !options.allowSmall) {
     throw new Error(
-      `only ${usable.length} human / bot labels: the holdout is frozen once written, so split after labeling ` +
+      `only ${humanCount} human-verified human / bot labels: the holdout is frozen once written, so split after labeling ` +
         `at least ${options.minLabels} (or pass --allow-small for a throwaway split, then --force later)`,
     );
   }
@@ -134,6 +143,10 @@ export function buildSplits(paths: PrivatePaths, options: SplitOptions, now = ne
   let holdoutFrozenAt = now.toISOString();
   if (frozen) {
     holdout = readJsonl<SplitRecord>(holdoutFile);
+    const unreviewed = holdout.filter((r) => !isHumanVerified(r)).length;
+    if (unreviewed > 0) {
+      throw new Error(`${holdoutFile} holds ${unreviewed} unreviewed llm_agreed row(s): rebuild it with --force`);
+    }
     const holdoutKeys = new Set(holdout.map((r) => r.ckey));
     // Old and current thread ids of every holdout comment are off-limits.
     const holdoutThreads = new Set(holdout.flatMap((r) => [r.threadId, poolThread.get(r.ckey) ?? r.threadId]));
@@ -146,17 +159,46 @@ export function buildSplits(paths: PrivatePaths, options: SplitOptions, now = ne
     }
   }
 
-  const byThread = new Map<string, LabeledRecord[]>();
-  for (const r of rest) byThread.set(r.threadId, [...(byThread.get(r.threadId) ?? []), r]);
-  const groups = [...byThread.values()];
+  // Threads are placed by their human-verified labels only.
+  const groupBy = (rows: LabeledRecord[]) => {
+    const m = new Map<string, LabeledRecord[]>();
+    for (const r of rows) m.set(r.threadId, [...(m.get(r.threadId) ?? []), r]);
+    return [...m.values()];
+  };
+  const humanGroups = groupBy(rest.filter(isHumanVerified));
   const targets: Partial<Record<SplitName, number>> = frozen ? { train: 0.75, val: 0.25 } : { train: 0.6, val: 0.2, holdout: 0.2 };
-  const assignment = assignGroups(groups, targets, options.seed);
+  const assignment = assignGroups(humanGroups, targets, options.seed);
 
   const splits: Record<SplitName, SplitRecord[]> = { train: [], val: [], holdout: frozen ? holdout : [] };
-  for (const g of groups) {
+  const threadSplit = new Map<string, SplitName>();
+  for (const r of holdout) threadSplit.set(r.threadId, 'holdout');
+  for (const g of humanGroups) {
     const split = assignment.get(g)!;
+    for (const r of g) {
+      splits[split].push({ ...r, split });
+      threadSplit.set(r.threadId, split);
+    }
+  }
+
+  // Unreviewed llm_agreed rows: follow their thread into train / val, never into the holdout.
+  let llmHeldBack = 0;
+  const llmOnly: LabeledRecord[] = [];
+  for (const r of rest.filter((x) => !isHumanVerified(x))) {
+    const split = threadSplit.get(r.threadId);
+    if (split === 'holdout') llmHeldBack++;
+    else if (split) splits[split].push({ ...r, split });
+    else llmOnly.push(r);
+  }
+  const llmGroups = groupBy(llmOnly);
+  const llmAssignment = assignGroups(llmGroups, { train: 0.75, val: 0.25 }, options.seed + 1);
+  for (const g of llmGroups) {
+    const split = llmAssignment.get(g)!;
     for (const r of g) splits[split].push({ ...r, split });
   }
+
+  // Invariant: the holdout is human-verified only.
+  const leaked = splits.holdout.filter((r) => !isHumanVerified(r)).length;
+  if (leaked > 0) throw new Error(`internal error: ${leaked} llm_agreed row(s) would enter the holdout`);
 
   // Invariant: a thread lives in exactly one split.
   const owner = new Map<string, SplitName>();
@@ -175,9 +217,15 @@ export function buildSplits(paths: PrivatePaths, options: SplitOptions, now = ne
 
   const counts = {} as SplitManifest['counts'];
   const threads = {} as SplitManifest['threads'];
+  const labelSources = {} as SplitManifest['labelSources'];
   for (const name of ['train', 'val', 'holdout'] as const) {
     counts[name] = {};
-    for (const r of splits[name]) counts[name][cellOf(r)] = (counts[name][cellOf(r)] ?? 0) + 1;
+    labelSources[name] = {};
+    for (const r of splits[name]) {
+      counts[name][cellOf(r)] = (counts[name][cellOf(r)] ?? 0) + 1;
+      const src = r.labelSource ?? 'human';
+      labelSources[name][src] = (labelSources[name][src] ?? 0) + 1;
+    }
     threads[name] = new Set(splits[name].map((r) => r.threadId)).size;
   }
   const manifest: SplitManifest = {
@@ -188,6 +236,8 @@ export function buildSplits(paths: PrivatePaths, options: SplitOptions, now = ne
     counts,
     threads,
     heldBack,
+    llmHeldBack,
+    labelSources,
   };
   writeFileSync(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`);
   return { splits, manifest, holdoutWritten: !frozen };
@@ -209,6 +259,11 @@ export function formatSplit(result: SplitResult, paths: PrivatePaths): string {
     `| **Comments** | ${result.splits.train.length} | ${result.splits.val.length} | ${result.splits.holdout.length} |`,
     `| **Threads** | ${manifest.threads.train} | ${manifest.threads.val} | ${manifest.threads.holdout} |`,
   ];
+  const llm = (s: SplitName) => manifest.labelSources?.[s]?.llm_agreed ?? 0;
+  lines.push('', `llm_agreed (unreviewed) rows: train ${llm('train')} · val ${llm('val')} · holdout ${llm('holdout')} (always 0).`);
+  if (manifest.llmHeldBack > 0) {
+    lines.push(`${manifest.llmHeldBack} llm_agreed row(s) sit in holdout threads and were left out of every split.`);
+  }
   if (manifest.heldBack > 0) {
     lines.push('', `${manifest.heldBack} new label(s) belong to frozen holdout threads and were held back from train / val.`);
   }

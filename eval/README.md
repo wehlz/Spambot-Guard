@@ -106,6 +106,54 @@ fails if either changes or a non-synthetic record is ever committed).
   `real-active`. Keep `raw/`: without it, a record falls back to its
   ingest-time score and the run says how many did.
 
+## Faster labeling: API fetchers, LLM pre-labels, gold and audit
+
+Everything below also stays in `eval/datasets/private/`.
+
+| Step | Command | Notes |
+|---|---|---|
+| Fetch YouTube | `npm run eval:fetch:youtube -- <id or URL> …` | Needs `YOUTUBE_API_KEY` in the environment or in `.env` at the repo root (git-ignored). Videos come from the arguments or from `youtube-urls.txt`. |
+| Fetch Steam | `npm run eval:fetch:steam -- <AppID> …` | Public user reviews, no key needed. AppIDs come from the arguments or from `steam-apps.txt`. |
+| Gold (blind) | `npm run eval:label -- --gold` | About 55 `random`-stratum comments per site, labeled with no engine output and no LLM label (`v` is disabled). Saved as `human_gold`. |
+| Pre-label out | `npm run eval:prelabel:export` | Writes `prelabel-batches/batch-NNNN.prompt.md` (rubric plus items) and `.input.jsonl`. |
+| Pre-label in | `npm run eval:prelabel:import` | Reads each `batch-NNNN.output.jsonl` and routes it (see below). |
+| Audit | `npm run eval:label -- --audit` | Walks the audit queue. `v` shows the LLM's label and reason and the engine's flags. Saved as `human_audit`. |
+| Agreement | `npm run eval:kappa` | Cohen's kappa and a confusion matrix of LLM labels against `human_gold`, accuracy by confidence, and the spot-check error rate. |
+
+- **Fetchers** write ordinary page snapshots into `raw/youtube/` and
+  `raw/steam/`, which `eval:ingest` reads as-is. YouTube uses the channel as
+  the page author and the video title as the subject, and keeps reply
+  threading. `--full-replies` also fetches replies beyond the 5 that
+  `commentThreads` includes inline. Quota errors stop the run, and videos
+  already written are kept. Timestamps default to `relative` ("3 hours
+  ago"), which is what the page shows, so coordination timing isn't sharper
+  than in the browser. `--timestamps iso` keeps exact API times.
+  Steam reviews only carry a SteamID, so reviewers get a letters-only
+  pseudonym. Username-shape signals are therefore **not** tested on Steam
+  reviews. Steam discussion and profile threads still come from browser
+  snapshots.
+- **Export** reserves the gold set first, then never sends an unlabeled gold
+  comment, an already labeled comment, or an already exported one. Batches
+  contain the comment, its thread context and handle traits only: no score,
+  flags, stratum or engine hints. Once gold comments are labeled, the next
+  export includes them, indistinguishable from the rest, so kappa can be
+  computed. The prompts contain real comment text (no handles), so only use
+  an LLM you are allowed to send it to.
+- **Import** rejects any reply file containing a malformed line, so a
+  misaligned batch is never half-imported. Routing:
+  `confidence: "high"` **and** agreement with the engine (`scam_bot` ⇔
+  yellow or red) → appended to `labeled-2026.jsonl` as `llm_agreed`.
+  A disagreement, `uncertain`, or lower confidence → `audit-queue.jsonl`.
+  `--spot-check` (default 0.1) sends a fixed share of would-be auto rows to
+  audit anyway, which measures how often the auto-accept rule is wrong.
+  Note that `llm_agreed` rows are, by construction, cases the engine already
+  gets right. They add volume, not new information about engine mistakes.
+- **Split** keeps the holdout human-verified only (`human`, `human_gold`,
+  `human_audit`). Threads are placed by their human labels. `llm_agreed`
+  rows follow their thread into train or val, are left out when their
+  thread is in the holdout, and never count toward the 1,000-label minimum
+  for a new holdout. A human label always beats an `llm_agreed` one.
+
 ## One snapshot at a time (older loop)
 
 1. Load the unpacked extension and open a YouTube video or Reddit thread.
