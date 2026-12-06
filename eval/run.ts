@@ -7,9 +7,16 @@
  *   <out>/latest.json  — full metrics (machine-readable, diff-friendly)
  *   <out>/latest.md    — summary tables
  *
+ * The real-data toolkit's own files (private/raw, pool, queue, labeled-2026,
+ * splits, results) are skipped here: they have their own schema. Evaluate a
+ * labeled split with `npm run eval -- --dataset private/splits/holdout.jsonl`
+ * (path relative to eval/datasets, or any path): per-platform precision,
+ * recall and human FPR with Wilson 95% intervals, written to
+ * private/results/<name>/ (never to the committed eval/results/).
+ *
  * Runs in plain Node via tsx — imports src/core directly, no DOM shims.
  */
-import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -21,36 +28,51 @@ import {
   type ExtractedData,
 } from '../src/core';
 import { computeMetrics, type BinaryMetrics, type Interval, type MetricsReport } from './metrics';
+import { DEFAULT_PRIVATE_DIR, TOOLKIT_ENTRIES } from './private-data';
 import type { EvalRecord, Prediction } from './types';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 interface Args {
   data: string;
-  out: string;
+  out: string | null;
   quiet: boolean;
+  /** A private labeled file (toolkit schema) instead of a dataset folder. */
+  dataset: string | null;
 }
 
 function parseArgs(argv: string[]): Args {
   const args: Args = {
     data: join(ROOT, 'eval', 'datasets'),
-    out: join(ROOT, 'eval', 'results'),
+    out: null,
     quiet: false,
+    dataset: null,
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--data') args.data = resolve(argv[++i] ?? '');
     else if (a === '--out') args.out = resolve(argv[++i] ?? '');
     else if (a === '--quiet') args.quiet = true;
+    else if (a === '--dataset') args.dataset = argv[++i] ?? '';
     else throw new Error(`Unknown argument: ${a}`);
   }
   return args;
 }
 
+/** `private/splits/holdout.jsonl` → eval/datasets/private/…; an existing path is taken as is. */
+export function resolveDataset(path: string): string {
+  if (!path) throw new Error('--dataset needs a path, e.g. private/splits/holdout.jsonl');
+  const underDatasets = join(ROOT, 'eval', 'datasets', path);
+  return existsSync(path) && !existsSync(underDatasets) ? resolve(path) : underDatasets;
+}
+
+const TOOLKIT_PATHS = new Set(TOOLKIT_ENTRIES.map((e) => resolve(DEFAULT_PRIVATE_DIR, e)));
+
 export function listJsonl(dir: string): string[] {
   const out: string[] = [];
   for (const name of readdirSync(dir)) {
     const full = join(dir, name);
+    if (TOOLKIT_PATHS.has(resolve(full))) continue;
     if (statSync(full).isDirectory()) out.push(...listJsonl(full));
     else if (name.endsWith('.jsonl')) out.push(full);
   }
@@ -258,8 +280,39 @@ export interface EvalReport {
   predictions: Prediction[];
 }
 
-function main(): void {
+/** Write latest.json + latest.md for a report. */
+function writeReport(report: EvalReport, out: string, quiet: boolean): void {
+  mkdirSync(out, { recursive: true });
+  const md = toMarkdown(report);
+  writeFileSync(join(out, 'latest.json'), `${JSON.stringify(report, null, 2)}\n`);
+  writeFileSync(join(out, 'latest.md'), md);
+  if (!quiet) process.stdout.write(`${md}\n`);
+  process.stdout.write(`Wrote ${relative(ROOT, join(out, 'latest.json'))} and ${basename(join(out, 'latest.md'))}\n`);
+}
+
+async function runPrivate(args: Args): Promise<void> {
+  // Loaded lazily: private-score imports this module.
+  const { evaluatePrivateDataset, privateResultsDir } = await import('./private-score');
+  const { privatePaths } = await import('./private-data');
+  const file = resolveDataset(args.dataset!);
+  if (!existsSync(file)) throw new Error(`${file} not found (run \`npm run eval:split\` first?)`);
+  const paths = privatePaths();
+  const { report, fromStoredScore, uncertain } = evaluatePrivateDataset(file, paths);
+  writeReport(report, args.out ?? privateResultsDir(paths, file), args.quiet);
+  process.stdout.write(
+    'Strata: `real-random` is the unbiased everyday estimate; `real-active` is deliberately hard and over-samples borderline cases.\n',
+  );
+  if (uncertain > 0) process.stdout.write(`${uncertain} record(s) labeled uncertain were left out.\n`);
+  if (fromStoredScore > 0) {
+    process.stdout.write(
+      `${fromStoredScore} record(s) used their ingest-time score: their page is no longer in private/raw/, so the current engine could not rescore them.\n`,
+    );
+  }
+}
+
+async function main(): Promise<void> {
   const args = parseArgs(process.argv.slice(2));
+  if (args.dataset !== null) return runPrivate(args);
   const files = listJsonl(args.data);
   if (files.length === 0) throw new Error(`No .jsonl datasets found in ${args.data}`);
 
@@ -281,22 +334,13 @@ function main(): void {
     predictions: preds,
   };
 
-  mkdirSync(args.out, { recursive: true });
-  const md = toMarkdown(report);
-  writeFileSync(join(args.out, 'latest.json'), `${JSON.stringify(report, null, 2)}\n`);
-  writeFileSync(join(args.out, 'latest.md'), md);
-  if (!args.quiet) process.stdout.write(`${md}\n`);
-  process.stdout.write(
-    `Wrote ${relative(ROOT, join(args.out, 'latest.json'))} and ${basename(join(args.out, 'latest.md'))}\n`,
-  );
+  writeReport(report, args.out ?? join(ROOT, 'eval', 'results'), args.quiet);
 }
 
 const invokedDirectly = resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url);
 if (invokedDirectly) {
-  try {
-    main();
-  } catch (error) {
+  main().catch((error: unknown) => {
     process.stderr.write(`eval failed: ${(error as Error).message}\n`);
     process.exit(1);
-  }
+  });
 }

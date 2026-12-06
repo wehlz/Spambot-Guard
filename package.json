@@ -20,6 +20,10 @@
     "compile:core": "tsc -p tsconfig.core.json",
     "eval": "tsx eval/run.ts",
     "eval:import": "tsx eval/import-snapshot.ts",
+    "eval:ingest": "tsx eval/ingest.ts",
+    "eval:sample": "tsx eval/sample.ts",
+    "eval:label": "tsx eval/label.ts",
+    "eval:split": "tsx eval/split.ts",
     "eval:readme": "tsx eval/readme-block.ts",
     "analytics:export": "tsx analytics/export_bi_tables.ts"
   },

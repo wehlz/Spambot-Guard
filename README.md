@@ -369,6 +369,7 @@ npm run compile          # type-check the extension
 npm run compile:core     # type-check src/core + eval/ without DOM types
 npm test                 # Vitest unit + regression tests
 npm run eval             # accuracy harness → eval/results/latest.{json,md}
+npm run eval:ingest      # real-data toolkit: ingest → eval:sample → eval:label → eval:split (eval/README.md)
 npm run analytics:export # flat CSVs for Power BI / Tableau → analytics/out/
 npm run build            # production Chrome build (build:firefox for Firefox)
 ```

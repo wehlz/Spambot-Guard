@@ -1,0 +1,235 @@
+/**
+ * `npm run eval:split` — 60 / 20 / 20 train / val / holdout, grouped by thread.
+ *
+ * - Uses the latest label per comment from labeled-2026.jsonl; "uncertain"
+ *   is left out.
+ * - Group split: every comment of a thread (page) lands in ONE split, so no
+ *   page, reply chain or campaign on it can leak between train and holdout.
+ *   Thread ids are refreshed from pool.jsonl, so exports merged after
+ *   labeling are still grouped together.
+ * - Stratified as closely as the groups allow: threads are placed largest
+ *   first into the split that most needs their platform × label mix.
+ * - holdout.jsonl is FROZEN once written. Later runs keep it untouched and
+ *   only re-split train / val (75 / 25 of the rest); new labels from a
+ *   holdout thread are held back rather than leaked into train.
+ *   `--force` rebuilds everything, holdout included.
+ */
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import {
+  isMain,
+  parseFlags,
+  PLATFORM_NAMES,
+  privatePaths,
+  readJsonl,
+  seededRandom,
+  shuffle,
+  writeJsonl,
+  type LabeledRecord,
+  type PoolRecord,
+  type PrivatePaths,
+  type SplitRecord,
+} from './private-data';
+
+type SplitName = SplitRecord['split'];
+
+export interface SplitOptions {
+  seed: number;
+  force: boolean;
+  /** A fresh holdout is frozen for good: refuse below this many usable labels. */
+  minLabels: number;
+  allowSmall: boolean;
+}
+
+export const DEFAULT_SPLIT: SplitOptions = { seed: 2026, force: false, minLabels: 1000, allowSmall: false };
+
+export interface SplitManifest {
+  createdAt: string;
+  holdoutFrozenAt: string;
+  seed: number;
+  holdoutSha256: string;
+  /** split → "platform/label" → count */
+  counts: Record<SplitName, Record<string, number>>;
+  threads: Record<SplitName, number>;
+  /** New labels from frozen holdout threads, kept out of train / val. */
+  heldBack: number;
+}
+
+export interface SplitResult {
+  splits: Record<SplitName, SplitRecord[]>;
+  manifest: SplitManifest;
+  holdoutWritten: boolean;
+}
+
+const cellOf = (r: LabeledRecord) => `${r.platform}/${r.label}`;
+const sha256 = (file: string) => createHash('sha256').update(readFileSync(file)).digest('hex');
+
+/** Assign whole groups to splits, largest first, where their cell mix is most needed. */
+export function assignGroups(
+  groups: LabeledRecord[][],
+  targets: Partial<Record<SplitName, number>>,
+  seed: number,
+): Map<LabeledRecord[], SplitName> {
+  const names = Object.keys(targets) as SplitName[];
+  const total = new Map<string, number>();
+  for (const g of groups) for (const r of g) total.set(cellOf(r), (total.get(cellOf(r)) ?? 0) + 1);
+  const all = groups.reduce((n, g) => n + g.length, 0);
+  const counts = new Map<SplitName, Map<string, number>>(names.map((n) => [n, new Map()]));
+  const sizes = new Map<SplitName, number>(names.map((n) => [n, 0]));
+
+  const ordered = shuffle(groups, seededRandom(seed)).sort((a, b) => b.length - a.length);
+  const out = new Map<LabeledRecord[], SplitName>();
+  for (const g of ordered) {
+    const mix = new Map<string, number>();
+    for (const r of g) mix.set(cellOf(r), (mix.get(cellOf(r)) ?? 0) + 1);
+    let best = names[0]!;
+    let bestScore = -Infinity;
+    for (const name of names) {
+      const target = targets[name]!;
+      // Need for this group's cells (share-of-cell still missing), then overall size need.
+      let need = 0;
+      for (const [cell, n] of mix) {
+        const t = total.get(cell)!;
+        need += (n / g.length) * (target - (counts.get(name)!.get(cell) ?? 0) / t);
+      }
+      const sizeNeed = target - sizes.get(name)! / all;
+      const score = need + 0.25 * sizeNeed;
+      if (score > bestScore) {
+        bestScore = score;
+        best = name;
+      }
+    }
+    out.set(g, best);
+    sizes.set(best, sizes.get(best)! + g.length);
+    for (const [cell, n] of mix) counts.get(best)!.set(cell, (counts.get(best)!.get(cell) ?? 0) + n);
+  }
+  return out;
+}
+
+export function buildSplits(paths: PrivatePaths, options: SplitOptions, now = new Date()): SplitResult {
+  const holdoutFile = join(paths.splits, 'holdout.jsonl');
+  const manifestFile = join(paths.splits, 'manifest.json');
+  const frozen = existsSync(holdoutFile) && !options.force;
+
+  // Latest label per comment, thread ids refreshed from the pool.
+  const poolThread = new Map(readJsonl<PoolRecord>(paths.pool).map((r) => [r.ckey, r.threadId]));
+  const latest = new Map<string, LabeledRecord>();
+  for (const r of readJsonl<LabeledRecord>(paths.labeled)) {
+    latest.delete(r.ckey);
+    latest.set(r.ckey, { ...r, threadId: poolThread.get(r.ckey) ?? r.threadId });
+  }
+  const usable = [...latest.values()].filter((r) => r.label === 'human' || r.label === 'bot');
+  if (usable.length === 0) throw new Error(`no human / bot labels in ${paths.labeled}: run \`npm run eval:label\` first`);
+  if (!frozen && usable.length < options.minLabels && !options.allowSmall) {
+    throw new Error(
+      `only ${usable.length} human / bot labels: the holdout is frozen once written, so split after labeling ` +
+        `at least ${options.minLabels} (or pass --allow-small for a throwaway split, then --force later)`,
+    );
+  }
+
+  let holdout: SplitRecord[] = [];
+  let heldBack = 0;
+  let rest = usable;
+  let holdoutFrozenAt = now.toISOString();
+  if (frozen) {
+    holdout = readJsonl<SplitRecord>(holdoutFile);
+    const holdoutKeys = new Set(holdout.map((r) => r.ckey));
+    // Old and current thread ids of every holdout comment are off-limits.
+    const holdoutThreads = new Set(holdout.flatMap((r) => [r.threadId, poolThread.get(r.ckey) ?? r.threadId]));
+    rest = usable.filter((r) => !holdoutKeys.has(r.ckey));
+    const before = rest.length;
+    rest = rest.filter((r) => !holdoutThreads.has(r.threadId));
+    heldBack = before - rest.length;
+    if (existsSync(manifestFile)) {
+      holdoutFrozenAt = (JSON.parse(readFileSync(manifestFile, 'utf8')) as SplitManifest).holdoutFrozenAt ?? holdoutFrozenAt;
+    }
+  }
+
+  const byThread = new Map<string, LabeledRecord[]>();
+  for (const r of rest) byThread.set(r.threadId, [...(byThread.get(r.threadId) ?? []), r]);
+  const groups = [...byThread.values()];
+  const targets: Partial<Record<SplitName, number>> = frozen ? { train: 0.75, val: 0.25 } : { train: 0.6, val: 0.2, holdout: 0.2 };
+  const assignment = assignGroups(groups, targets, options.seed);
+
+  const splits: Record<SplitName, SplitRecord[]> = { train: [], val: [], holdout: frozen ? holdout : [] };
+  for (const g of groups) {
+    const split = assignment.get(g)!;
+    for (const r of g) splits[split].push({ ...r, split });
+  }
+
+  // Invariant: a thread lives in exactly one split.
+  const owner = new Map<string, SplitName>();
+  for (const name of ['train', 'val', 'holdout'] as const) {
+    for (const r of splits[name]) {
+      const prev = owner.get(r.threadId);
+      if (prev && prev !== name) throw new Error(`thread ${r.threadId} would be in both ${prev} and ${name}`);
+      owner.set(r.threadId, name);
+    }
+  }
+
+  mkdirSync(paths.splits, { recursive: true });
+  writeJsonl(join(paths.splits, 'train.jsonl'), splits.train);
+  writeJsonl(join(paths.splits, 'val.jsonl'), splits.val);
+  if (!frozen) writeJsonl(holdoutFile, splits.holdout);
+
+  const counts = {} as SplitManifest['counts'];
+  const threads = {} as SplitManifest['threads'];
+  for (const name of ['train', 'val', 'holdout'] as const) {
+    counts[name] = {};
+    for (const r of splits[name]) counts[name][cellOf(r)] = (counts[name][cellOf(r)] ?? 0) + 1;
+    threads[name] = new Set(splits[name].map((r) => r.threadId)).size;
+  }
+  const manifest: SplitManifest = {
+    createdAt: now.toISOString(),
+    holdoutFrozenAt,
+    seed: options.seed,
+    holdoutSha256: sha256(holdoutFile),
+    counts,
+    threads,
+    heldBack,
+  };
+  writeFileSync(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`);
+  return { splits, manifest, holdoutWritten: !frozen };
+}
+
+export function formatSplit(result: SplitResult, paths: PrivatePaths): string {
+  const { manifest } = result;
+  const platforms = [...new Set(Object.values(manifest.counts).flatMap((c) => Object.keys(c).map((k) => k.split('/')[0]!)))].sort();
+  const cell = (s: SplitName, p: string) => `${manifest.counts[s][`${p}/human`] ?? 0} / ${manifest.counts[s][`${p}/bot`] ?? 0}`;
+  const lines = [
+    `Splits → ${paths.splits}`,
+    result.holdoutWritten
+      ? `holdout.jsonl written and FROZEN (sha256 ${manifest.holdoutSha256.slice(0, 12)}…). Later runs keep it; --force rebuilds it.`
+      : `holdout.jsonl kept as frozen on ${manifest.holdoutFrozenAt} (sha256 ${manifest.holdoutSha256.slice(0, 12)}…); re-split train / val only.`,
+    '',
+    '| Platform (human / bot) | Train | Val | Holdout |',
+    '|---|---:|---:|---:|',
+    ...platforms.map((p) => `| ${PLATFORM_NAMES[p] ?? p} | ${cell('train', p)} | ${cell('val', p)} | ${cell('holdout', p)} |`),
+    `| **Comments** | ${result.splits.train.length} | ${result.splits.val.length} | ${result.splits.holdout.length} |`,
+    `| **Threads** | ${manifest.threads.train} | ${manifest.threads.val} | ${manifest.threads.holdout} |`,
+  ];
+  if (manifest.heldBack > 0) {
+    lines.push('', `${manifest.heldBack} new label(s) belong to frozen holdout threads and were held back from train / val.`);
+  }
+  return lines.join('\n');
+}
+
+if (isMain(import.meta.url)) {
+  try {
+    const f = parseFlags(process.argv.slice(2), {
+      dir: 'string', seed: 'number', force: 'boolean', 'min-labels': 'number', 'allow-small': 'boolean',
+    });
+    const paths = privatePaths(typeof f.dir === 'string' ? f.dir : undefined);
+    const result = buildSplits(paths, {
+      seed: (f.seed as number | undefined) ?? DEFAULT_SPLIT.seed,
+      force: f.force === true,
+      minLabels: (f['min-labels'] as number | undefined) ?? DEFAULT_SPLIT.minLabels,
+      allowSmall: f['allow-small'] === true,
+    });
+    process.stdout.write(`${formatSplit(result, paths)}\n`);
+  } catch (error) {
+    process.stderr.write(`split failed: ${(error as Error).message}\n`);
+    process.exit(1);
+  }
+}

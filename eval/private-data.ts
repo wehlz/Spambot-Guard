@@ -1,0 +1,383 @@
+/**
+ * Shared plumbing for the real-data toolkit (ingest → sample → label → split).
+ *
+ * Everything this module reads or writes lives under eval/datasets/private/
+ * (git-ignored; tests/private-data-guard.test.ts fails if that ever changes):
+ *
+ *   raw/*.json              popup "Download page snapshot" files, as exported
+ *   .salt                   local random salt for hashing handles (never share)
+ *   pool.jsonl              every unique comment, hashed handle, current score
+ *   queue.jsonl             what to label next (random + active strata)
+ *   labeled-2026.jsonl      your labels, one line per decision (append-only)
+ *   splits/                 train / val / frozen holdout, grouped by thread
+ *   results/                eval runs on private splits
+ *
+ * Real usernames exist only in raw/ and in memory: derived files carry a
+ * salted hash plus handle-shape traits (default handle, trailing digits…).
+ */
+import { createHash, randomBytes } from 'node:crypto';
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { isPageSnapshot, normalizeText, normalizeUsername, type PageSnapshot, type SnapshotComment } from '../src/core';
+import { isPlatformDefaultHandle } from '../src/core/normalize';
+import type { SuspicionLevel } from '../src/core/scorer';
+
+export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+export const DEFAULT_PRIVATE_DIR = join(ROOT, 'eval', 'datasets', 'private');
+
+/** Files and folders the toolkit owns inside private/ (kept out of the default `npm run eval`). */
+export const TOOLKIT_ENTRIES = ['raw', 'splits', 'results', 'pool.jsonl', 'queue.jsonl', 'labeled-2026.jsonl'] as const;
+
+export interface PrivatePaths {
+  dir: string;
+  raw: string;
+  salt: string;
+  pool: string;
+  queue: string;
+  labeled: string;
+  splits: string;
+  results: string;
+}
+
+export function privatePaths(dirArg = DEFAULT_PRIVATE_DIR): PrivatePaths {
+  const dir = resolve(dirArg);
+  return {
+    dir,
+    raw: join(dir, 'raw'),
+    salt: join(dir, '.salt'),
+    pool: join(dir, 'pool.jsonl'),
+    queue: join(dir, 'queue.jsonl'),
+    labeled: join(dir, 'labeled-2026.jsonl'),
+    splits: join(dir, 'splits'),
+    results: join(dir, 'results'),
+  };
+}
+
+export const PLATFORMS = ['youtube', 'twitter', 'reddit', 'tiktok', 'steam'] as const;
+export const PLATFORM_NAMES: Record<string, string> = {
+  youtube: 'YouTube',
+  twitter: 'X',
+  reddit: 'Reddit',
+  tiktok: 'TikTok',
+  steam: 'Steam',
+};
+
+// Hashing
+
+/** Load the local salt, creating it on first use (32 random bytes, hex). */
+export function loadSalt(paths: PrivatePaths, create = true): string {
+  if (existsSync(paths.salt)) return readFileSync(paths.salt, 'utf8').trim();
+  if (!create) throw new Error(`${paths.salt} is missing: run \`npm run eval:ingest\` first`);
+  mkdirSync(paths.dir, { recursive: true });
+  const salt = randomBytes(32).toString('hex');
+  writeFileSync(paths.salt, `${salt}\n`, { mode: 0o600 });
+  return salt;
+}
+
+/** Salted SHA-256, 16 hex chars: stable for one salt, meaningless without it. */
+export function saltedHash(salt: string, ...parts: string[]): string {
+  return createHash('sha256').update(salt).update('\0').update(parts.join('\0')).digest('hex').slice(0, 16);
+}
+
+export const authorHashOf = (salt: string, username: string | null | undefined): string =>
+  saltedHash(salt, 'author', normalizeUsername(username));
+
+/** Comment text as compared for deduplication: normalized, whitespace-free. */
+export const dedupText = (text: string): string => normalizeText(text).replace(/\s+/g, '');
+
+// Handle traits (what the labeler and analysis see instead of the handle)
+
+export interface HandleTraits {
+  /** The platform-assigned default format (TikTok user123…, YouTube @user-…, Reddit Word_Word_1234). */
+  defaultHandle: boolean;
+  /** Count of trailing digits ("mike1987" → 4). */
+  trailingDigits: number;
+  /** user / guest / account / player + digits only. */
+  generic: boolean;
+  /** letters + "_" + 6+ hex chars with a digit (user_4f9a3b). */
+  randomHex: boolean;
+  length: number;
+  script: 'latin' | 'non-latin' | 'mixed' | 'none';
+  hasUnderscore: boolean;
+}
+
+export function handleTraits(username: string | null | undefined, platform: string): HandleTraits {
+  const raw = (username ?? '').trim();
+  const bare = raw.replace(/^(u\/|@)/i, '');
+  const latin = /[a-z]/i.test(bare);
+  const other = /[^\p{Script=Latin}\p{N}\p{P}\p{S}\s]/u.test(bare);
+  return {
+    defaultHandle: isPlatformDefaultHandle(raw, platform),
+    trailingDigits: bare.match(/\d+$/)?.[0].length ?? 0,
+    generic: /^(user|guest|account|player)\d+$/i.test(bare),
+    randomHex: /[a-z]+_(?=[a-f0-9]*\d)[a-f0-9]{6,}(?![a-z0-9])/i.test(bare),
+    length: bare.length,
+    script: latin && other ? 'mixed' : latin ? 'latin' : other ? 'non-latin' : 'none',
+    hasUnderscore: bare.includes('_'),
+  };
+}
+
+// Records
+
+export type Stratum = 'random' | 'active';
+export type HumanLabel = 'human' | 'bot' | 'uncertain';
+
+export interface PoolRecord {
+  /** Salted hash of (platform, threadId, authorHash, text): unique in the pool. */
+  id: string;
+  /** Salted hash of (platform, authorHash, text): survives thread re-grouping. */
+  ckey: string;
+  platform: string;
+  /** Page / thread group: comments sharing it never cross train / val / holdout. */
+  threadId: string;
+  authorHash: string;
+  handle: HandleTraits;
+  text: string;
+  isReply: boolean;
+  /** The comment this one replies to (truncated), for labeling context. */
+  parentText?: string;
+  /** The page subject's text (post body / tweet), truncated, when the page has one. */
+  threadTitle?: string;
+  timestamp?: string;
+  /** Engine result for this account on its page, at ingest time. */
+  score: number;
+  level: SuspicionLevel;
+  flags: string[];
+  /** Why this comment is interesting for active sampling (borderline, flagged…). */
+  stratumHint: string[];
+  engineVersion: string;
+}
+
+export interface QueueRecord extends PoolRecord {
+  stratum: Stratum;
+}
+
+export interface LabeledRecord extends QueueRecord {
+  label: HumanLabel;
+  labeledAt: string;
+}
+
+export interface SplitRecord extends LabeledRecord {
+  split: 'train' | 'val' | 'holdout';
+}
+
+// JSONL
+
+export function readJsonl<T>(file: string): T[] {
+  if (!existsSync(file)) return [];
+  return readFileSync(file, 'utf8')
+    .split(/\r?\n/)
+    .filter((l) => l.trim() && !l.trimStart().startsWith('//'))
+    .map((l, i) => {
+      try {
+        return JSON.parse(l) as T;
+      } catch (e) {
+        throw new Error(`${file}:${i + 1}: invalid JSON (${(e as Error).message})`);
+      }
+    });
+}
+
+export function writeJsonl(file: string, records: unknown[]): void {
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, records.length ? `${records.map((r) => JSON.stringify(r)).join('\n')}\n` : '');
+}
+
+/** Labels in file order, the last decision per id winning (relabeling = labeling again). */
+export function latestLabels(file: string): Map<string, LabeledRecord> {
+  const out = new Map<string, LabeledRecord>();
+  for (const r of readJsonl<LabeledRecord>(file)) {
+    out.delete(r.id);
+    out.set(r.id, r);
+  }
+  return out;
+}
+
+// Raw snapshots → pages
+
+export interface RawComment extends SnapshotComment {
+  /** Fingerprint for dedup / page matching: hash of (author, text). */
+  fp: string;
+}
+
+export interface RawPage {
+  platform: string;
+  threadId: string;
+  primary: SnapshotComment | null;
+  comments: RawComment[];
+  files: string[];
+}
+
+function listSnapshots(dir: string): string[] {
+  if (!existsSync(dir)) return [];
+  const out: string[] = [];
+  for (const name of readdirSync(dir).sort()) {
+    const full = join(dir, name);
+    if (statSync(full).isDirectory()) out.push(...listSnapshots(full));
+    else if (name.toLowerCase().endsWith('.json')) out.push(full);
+  }
+  return out;
+}
+
+export interface LoadedSnapshots {
+  pages: RawPage[];
+  skipped: string[];
+}
+
+/** Two exports of one page share this many identical (author, text) comments. */
+const SAME_PAGE_SHARED = 3;
+/** Short reactions ("lol", "first") are not page evidence. */
+const FINGERPRINT_MIN_CHARS = 20;
+
+/**
+ * Read every snapshot under raw/ and group exports of the same page:
+ *  - same platform and same page-subject text (post body, tweet), or
+ *  - ≥3 identical (author, text) comments of 20+ chars in common (or every
+ *    comment of a smaller export), which is how re-exports and re-sorted
+ *    views of one thread look. Over-merging only coarsens split groups;
+ *    it can never leak a thread across splits.
+ */
+export function loadRawPages(paths: PrivatePaths, salt: string): LoadedSnapshots {
+  const skipped: string[] = [];
+  const snaps: Array<{ file: string; snap: PageSnapshot; key: string; fps: Set<string> }> = [];
+  for (const file of listSnapshots(paths.raw)) {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(readFileSync(file, 'utf8'));
+    } catch {
+      skipped.push(`${relative(paths.dir, file)} (not JSON)`);
+      continue;
+    }
+    if (!isPageSnapshot(parsed)) {
+      skipped.push(`${relative(paths.dir, file)} (not a Spambot Guard page snapshot)`);
+      continue;
+    }
+    const snap = parsed;
+    const subjectText = normalizeText(snap.primary?.content ?? '').slice(0, 300);
+    const key = subjectText
+      ? saltedHash(salt, 'subject', snap.platform, normalizeUsername(snap.primary?.username), subjectText)
+      : saltedHash(salt, 'file', snap.platform, relative(paths.raw, file), snap.exportedAt);
+    const fps = new Set(
+      snap.comments
+        .filter((c) => c.username && (c.content ?? '').length >= FINGERPRINT_MIN_CHARS)
+        .map((c) => saltedHash(salt, 'fp', normalizeUsername(c.username), dedupText(c.content ?? ''))),
+    );
+    snaps.push({ file, snap, key, fps });
+  }
+
+  const parent = snaps.map((_, i) => i);
+  const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i]!)));
+  const union = (a: number, b: number) => {
+    parent[find(a)] = find(b);
+  };
+  for (let i = 0; i < snaps.length; i++) {
+    for (let j = i + 1; j < snaps.length; j++) {
+      const a = snaps[i]!;
+      const b = snaps[j]!;
+      if (a.snap.platform !== b.snap.platform) continue;
+      if (a.key === b.key) {
+        union(i, j);
+        continue;
+      }
+      const [small, big] = a.fps.size <= b.fps.size ? [a.fps, b.fps] : [b.fps, a.fps];
+      if (small.size === 0) continue;
+      let shared = 0;
+      for (const fp of small) if (big.has(fp)) shared++;
+      if (shared >= Math.min(SAME_PAGE_SHARED, small.size)) union(i, j);
+    }
+  }
+
+  const groups = new Map<number, typeof snaps>();
+  snaps.forEach((s, i) => groups.set(find(i), [...(groups.get(find(i)) ?? []), s]));
+
+  const pages: RawPage[] = [];
+  for (const members of groups.values()) {
+    // Deterministic thread id: the smallest member key.
+    const threadId = `t_${[...members.map((m) => m.key)].sort()[0]!}`;
+    const seen = new Set<string>();
+    const comments: RawComment[] = [];
+    members.forEach((m, k) => {
+      // Page-local reply ids ("c12") restart in every export: keep them apart.
+      const local = (id: string) => `m${k}:${id}`;
+      for (const c of m.snap.comments) {
+        if (!c.username || !c.content?.trim()) continue;
+        const fp = saltedHash(salt, 'fp', normalizeUsername(c.username), dedupText(c.content));
+        if (seen.has(fp)) continue;
+        seen.add(fp);
+        const { commentId, parentId, threadId: replyThread, ...rest } = c;
+        comments.push({
+          ...rest,
+          ...(commentId ? { commentId: local(commentId) } : {}),
+          ...(parentId ? { parentId: local(parentId) } : {}),
+          ...(replyThread ? { threadId: local(replyThread) } : {}),
+          fp,
+        });
+      }
+    });
+    pages.push({
+      platform: members[0]!.snap.platform,
+      threadId,
+      primary: members.find((m) => m.snap.primary)?.snap.primary ?? null,
+      comments,
+      files: members.map((m) => relative(paths.dir, m.file)),
+    });
+  }
+  pages.sort((a, b) => a.platform.localeCompare(b.platform) || a.threadId.localeCompare(b.threadId));
+  return { pages, skipped };
+}
+
+// Small utilities
+
+/** Deterministic PRNG (mulberry32) so queues and splits are reproducible. */
+export function seededRandom(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export function shuffle<T>(items: T[], rand: () => number): T[] {
+  const out = [...items];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [out[i], out[j]] = [out[j]!, out[i]!];
+  }
+  return out;
+}
+
+/** `--name value` / `--flag` parsing shared by the toolkit CLIs. */
+export function parseFlags(argv: string[], known: Record<string, 'string' | 'number' | 'boolean'>): Record<string, string | number | boolean> {
+  const out: Record<string, string | number | boolean> = {};
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i]!;
+    const name = arg.replace(/^--/, '');
+    const kind = known[name];
+    if (!arg.startsWith('--') || !kind) throw new Error(`Unknown argument: ${arg}`);
+    if (kind === 'boolean') {
+      out[name] = true;
+      continue;
+    }
+    const value = argv[++i];
+    if (value === undefined) throw new Error(`${arg} needs a value`);
+    if (kind === 'number') {
+      const n = Number(value);
+      if (!Number.isFinite(n)) throw new Error(`${arg} must be a number`);
+      out[name] = n;
+    } else out[name] = value;
+  }
+  return out;
+}
+
+export const isMain = (metaUrl: string): boolean => resolve(process.argv[1] ?? '') === fileURLToPath(metaUrl);
+
+export function packageVersion(): string {
+  try {
+    return (JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as { version: string }).version;
+  } catch {
+    return 'unknown';
+  }
+}

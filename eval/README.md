@@ -63,7 +63,50 @@ was flagged the report also gives the rule-of-three upper bound (3 ÷ humans).
 Read the upper bound, not the point estimate: 0 of 121 humans flagged supports
 "at most about 3%", nothing tighter.
 
-## Collecting real threads (this week's loop)
+## Real 2026 benchmark: ingest → sample → label → split
+
+The toolkit for a labeled set of 1,500–2,000 real comments across all five
+sites. Everything it reads and writes stays in `eval/datasets/private/`
+(git-ignored, excluded from the AMO sources zip; `tests/private-data-guard.test.ts`
+fails if either changes or a non-synthetic record is ever committed).
+
+| Step | Command | Writes (under `eval/datasets/private/`) |
+|---|---|---|
+| Export | popup → **Download page snapshot (JSON)**, saved into `raw/` | `raw/*.json` |
+| Ingest | `npm run eval:ingest` | `pool.jsonl` (rebuilt each run), `.salt` (first run) |
+| Sample | `npm run eval:sample` | `queue.jsonl` (topped up each run) |
+| Label | `npm run eval:label` | `labeled-2026.jsonl` (append-only) |
+| Split | `npm run eval:split` | `splits/{train,val,holdout}.jsonl`, `splits/manifest.json` |
+| Evaluate | `npm run eval -- --dataset private/splits/holdout.jsonl` | `results/holdout/latest.{json,md}` |
+
+- **Ingest** merges exports of the same page (same post text, or 3+ identical
+  comments), deduplicates comments by (platform, thread, author, normalized
+  text) and scores every page with the current engine. Handles become a
+  salted hash (`.salt` is random and local: keep it, or every hash changes)
+  plus shape traits: default handle, trailing digits, generic, random hex,
+  script, length.
+- **Sample** fills two tagged strata per site: `random` (default 200, uniform,
+  at most 20 per thread) and `active` (default 150: borderline 40–79 scores
+  nearest the cut-offs, flagged comments, scam-magnet threads, default
+  handles, non-English, caps / emoji; at most 5 per thread). Only `random`
+  estimates the everyday false-positive rate. Flags: `--random`, `--active`,
+  `--seed`, `--max-per-thread`, `--active-per-thread`.
+- **Label** keys: `h` human, `s` scam / bot, `u` uncertain, `b` undo,
+  `v` peek at the engine (hidden by default, re-hidden on every comment),
+  `q` save & quit. Each key is saved immediately; rerun to resume.
+- **Split** puts whole threads in one split (60 / 20 / 20, stratified by
+  site × label as far as threads allow). The holdout is **frozen** once
+  written: later runs keep it and re-split train / val only, holding back new
+  labels from holdout threads. It refuses to create a holdout from fewer than
+  1,000 human / bot labels (`--allow-small` for a throwaway split, `--force`
+  to rebuild everything).
+- **Evaluate** rescores the split's pages from `raw/` with the current engine
+  (real usernames in memory only), reports per-site precision, recall and
+  human FPR with Wilson 95% intervals, and separates `real-random` from
+  `real-active`. Keep `raw/`: without it, a record falls back to its
+  ingest-time score and the run says how many did.
+
+## One snapshot at a time (older loop)
 
 1. Load the unpacked extension and open a YouTube video or Reddit thread.
    Scroll until the comments you want are loaded.
