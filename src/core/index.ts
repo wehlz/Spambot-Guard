@@ -64,6 +64,7 @@ export {
   annotatePageChecks,
   applyCoordination,
   coordinatePage,
+  coordinationApplies,
   coordinatePageSteps,
   detectComment,
   scoreComments,

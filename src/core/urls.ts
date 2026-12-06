@@ -3,6 +3,7 @@
  * (same link across accounts), registrable domains and Punycode decoding.
  * Pure functions, no DOM and no URL API dependency (core runs in plain Node).
  */
+import { scanSlice } from './limits';
 import { memo } from './memo';
 
 /** Second-level public suffixes we see on news / scam hosts. */
@@ -26,9 +27,11 @@ const TRACKING_PARAM = /^(?:utm_[a-z_]*|fbclid|gclid|si|feature|ref|s|t)$/i;
 /**
  * Host-like token with optional scheme, port and path. Letters of any
  * script are allowed in labels so Cyrillic/Greek lookalikes are captured.
+ * Anchored at the start of a token: an unanchored match restarted inside
+ * every label of "a.a.a.a…", which made long dotted walls quadratic.
  */
 const URL_TOKEN =
-  /(?:https?:\/\/)?((?:[\p{L}\p{N}](?:[\p{L}\p{N}-]{0,61}[\p{L}\p{N}])?\.)+(?:[\p{L}]{2,24}|xn--[a-z0-9-]{2,59}))(?::\d{2,5})?((?:\/[^\s<>"'`)\]}]*)?)/giu;
+  /(?<![\p{L}\p{N}.-])(?:https?:\/\/)?((?:[\p{L}\p{N}](?:[\p{L}\p{N}-]{0,61}[\p{L}\p{N}])?\.)+(?:[\p{L}]{2,24}|xn--[a-z0-9-]{2,59}))(?::\d{2,5})?((?:\/[^\s<>"'`)\]}]*)?)/giu;
 
 export interface ExtractedUrl {
   /** Host as written (lowercased, NFKC). */
@@ -51,7 +54,7 @@ export function extractUrls(text: string | null | undefined): ExtractedUrl[] {
 
 function computeUrls(text: string): ExtractedUrl[] {
   const out: ExtractedUrl[] = [];
-  const source = text.normalize('NFKC');
+  const source = scanSlice(text).normalize('NFKC');
   for (const m of source.matchAll(URL_TOKEN)) {
     const host = m[1]!.toLowerCase().replace(/\.$/, '');
     const labels = host.split('.');

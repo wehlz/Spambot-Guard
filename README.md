@@ -33,7 +33,7 @@ README, and every rule runs on your machine.
 - **Transparent scoring.** Each badge shows the flags behind it, and [every signal and weight](#how-scoring-works) is documented and covered by tests.
 - **Catches modern scams.** Telegram/WhatsApp contact handoffs, "Mrs X helped me reach $41k" testimonial chains, typo-squatted Steam/Discord links and link-in-bio lures, including stylized, homoglyph and `c.h.e.c.k`-spaced versions written to dodge filters.
 - **Coordination detection.** Near-identical comments across 3+ accounts, vouching reply chains, content-backed swarms and bursts, and username clusters, with **per-account evidence**: nobody is penalized for what someone else on the page did, and timing alone never counts.
-- **Schema-validated selector hotfixes.** When a site changes its layout, a new selector can ship as a config update instead of a store release. Hotfix rules run before the built-in ones and can never disable them.
+- **Schema-validated selector hotfixes.** When a site changes its layout, a new selector can ship as a config update instead of a store release. Hotfix rules are only a fallback, used when the built-in selectors find nothing, so they can never disable them.
 - **Careful wording.** The worst label is "Likely automated", and every tooltip says *"A signal, not a verdict."*
 
 ## Using it
@@ -126,7 +126,7 @@ flowchart LR
 
   remote -->|"background fetch<br/>(no cookies)"| validate
   validate -->|valid| cache
-  cache -->|"hotfix rules, tried first"| adapters
+  cache -->|"hotfix rules, fallback only"| adapters
   builtin -->|rules| adapters
 ```
 
@@ -226,8 +226,8 @@ signals it was part of.**
 | Suspicious username clustering | low | −8 | 3+ usernames identical except for digits (`sam1`, `sam2`, `sam3`); platform-default handles (TikTok `user123…`) are skipped |
 | Vouching reply chain | high | −25 | 2+ accounts in one reply thread (3+ page-wide where threads aren't available) naming the same contact handle or advisor that a scam comment is pushing. Someone warning about it ("Mrs X is a scam, report them") is never counted |
 | Repeated-advisor testimonial ring | high | −35 | **2+ accounts anywhere on the page** praising the same honorific-named advisor ("Mrs Evelyn Hart", "Dr. Paula") or promoting the same contact handle, where every member praises (vouch, "helped me", profit or payout claim), nobody counted is warning, and at least one comment is itself a testimonial, contact handoff or payout shill. Two fans writing "Mr Beast changed my life" never qualify. The only signal that turns a clean account yellow on its own |
-| Coordinated link sharing | medium | −30 | the **exact same link** (www., tracking parameters such as `utm_*` / `fbclid` / `si` / `t`, and trailing slashes removed) from **3+ accounts**. Mainstream platforms (YouTube, X, Reddit, TikTok, Twitch, Imgur, Steam), reference sites (Wikipedia, GitHub, Internet Archive, Google) and links back to the page itself are exempt: on real YouTube threads, genuine viewers paste the same video link |
-| Coordinated domain push | medium | −25 | **4+ accounts** linking **different pages** of the same site. Mainstream platforms (YouTube, X, Reddit, TikTok, Twitch, Imgur, Steam), reference sites and the page's own site are exempt. An account already counted for sharing one URL from that site is not counted again here |
+| Coordinated link sharing | medium | −30 | the **exact same link** (www., tracking parameters such as `utm_*` / `fbclid` / `si` / `t`, and trailing slashes removed) from **3+ accounts**. Common destinations (the big platforms, Amazon, Substack, Spotify, Medium, Bluesky, Wikipedia, GitHub, major news outlets…) and links back to the page itself are exempt: on real YouTube threads, genuine viewers paste the same video link. Shorteners, messaging invites and unknown sites are not |
+| Coordinated domain push | medium | −25 | **4+ accounts** linking **different pages** of the same site. The same common destinations and the page's own site are exempt. An account already counted for sharing one URL from that site is not counted again here |
 | Coordinated manipulative / shock framing | low | −15 | shock framing (`BREAKING`, `SHARE BEFORE THEY DELETE`, repeated 🚨, 40%+ capitals) on an account that **already** has another coordination signal. Added on top of the cap. **On its own it scores 0**: an angry eyewitness typing in capitals stays clear |
 
 **Stacking:** an account takes the penalty of its strongest signal, **+20 for
@@ -241,6 +241,10 @@ example, copypasta plus a reply swarm) put every participant at trust ≤ 65.
 
 **Scale:** coordination analyzes the first 400 comments on the page in DOM
 order. The page's author is always included, wherever it appears.
+
+**Threads only:** on X, coordination runs on post pages (a post and its
+replies). Home, Search, List and profile timelines are feeds of unrelated
+strangers, so no swarm check runs there.
 
 **Timing alone never counts.** A popular post gets dozens of unrelated replies
 a minute, and two people arguing reply fast. Swarms and bursts need similar
@@ -357,8 +361,9 @@ without a store release.
      "timestamp": "#published-time-text a"
    }
    ```
-   Hotfix rules are tried before the built-in ones, and the first rule that
-   matches wins. Bump `"version"` (the config revision).
+   Hotfix rules are a fallback: they run only when the built-in rules find
+   no comments, and the first rule that matches wins. Bump `"version"` (the
+   config revision).
 3. **Try it locally.** Paste the same rule into the built-in list in
    `src/content/ui/scan.ts`, run `npm run dev`, and reload the page. The dev
    build logs each scan (`scan: 40 comments, 38 authors, 1.2 ms`) to the page

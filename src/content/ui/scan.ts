@@ -10,7 +10,10 @@ import { isStaleNode, ownQuery, visibleText } from '../../utils/dom-helpers';
 import { AUTHOR_HEADER as X_AUTHOR_HEADER, xHandle } from '../subject/twitter';
 import { commentLinks } from './links';
 
-/** Built-in comment rules per platform, tried in order after any remote hotfix rules. */
+/**
+ * Built-in comment rules per platform, tried in order. Remote hotfix rules
+ * are only a fallback, used when these find no comments at all.
+ */
 export const COMMENT_SCAN_RULES: Record<string, InlineScanRule[]> = {
   youtube: [
     {
@@ -82,9 +85,9 @@ let remoteRules: InlineScanRule[] = [];
 let remoteFallbacks: string[] = [];
 
 /**
- * Remote hotfix rules for the current platform. They run before the
- * built-ins, so a bad push can add a rule but never remove a working one.
- * Both arrive validated (src/core/config.ts).
+ * Remote hotfix rules for the current platform. They run only when every
+ * built-in rule finds nothing, so a bad push can never disable built-in
+ * selectors that still work. Both arrive validated (src/core/config.ts).
  */
 export function setInlineScanOverrides(rules: InlineScanRule[] = [], fallbacks: string[] = []): void {
   remoteRules = rules;
@@ -98,7 +101,7 @@ export function resetScan(): void {
 }
 
 export function usernameFallbacks(platform: string): string[] {
-  return [...remoteFallbacks, ...(USERNAME_FALLBACKS[platform] ?? [])];
+  return [...(USERNAME_FALLBACKS[platform] ?? []), ...remoteFallbacks];
 }
 
 export interface ScanEntry {
@@ -113,6 +116,12 @@ export interface ScanEntry {
    * between stacked comments.
    */
   anchorIsRoot: boolean;
+  /**
+   * What the comment said when it was read (author source + text). Sites
+   * recycle comment elements in place (YouTube switching to "Newest first"):
+   * a changed fingerprint means a different comment, so it is read again.
+   */
+  fingerprint: string;
 }
 
 export interface PageScanResult {
@@ -129,7 +138,7 @@ export interface PageScanResult {
 let entries = new WeakMap<Element, ScanEntry | null>();
 
 /** Every comment container gets a page-local id: reply structure and scan bookkeeping. */
-const SCANNED_ATTR = 'data-spambot-guard-scanned';
+export const SCANNED_ATTR = 'data-spambot-guard-scanned';
 let nextCommentId = 1;
 
 /** Forget cached entries for the comments containing these mutated nodes. */
@@ -146,7 +155,7 @@ export function invalidateScan(nodes: Iterable<Node>): void {
 export function scanPage(platform: string): ScanEntry[] {
   const out: ScanEntry[] = [];
   const url = location.href;
-  for (const rule of [...remoteRules, ...(COMMENT_SCAN_RULES[platform] ?? [])]) {
+  for (const rule of [...(COMMENT_SCAN_RULES[platform] ?? []), ...remoteRules]) {
     let roots: NodeListOf<Element>;
     try {
       roots = document.querySelectorAll(rule.root);
@@ -161,12 +170,15 @@ export function scanPage(platform: string): ScanEntry[] {
       // Comments of a page the user left (YouTube keeps it hidden) are not this page's.
       if (isStaleNode(root, platform)) continue;
       let entry = entries.get(root);
-      if (entry === undefined || (entry && !entry.anchor.isConnected)) {
+      const content = ownQuery(root, rule.content, rule.authorHeader);
+      if (
+        entry === undefined ||
+        (entry && (!entry.anchor.isConnected || entry.fingerprint !== fingerprintOf(root, rule, entry.anchor, content)))
+      ) {
         entry = readComment(root, rule, platform, url);
         entries.set(root, entry);
       }
       if (!entry) continue;
-      const content = ownQuery(root, rule.content, rule.authorHeader);
       if (content) {
         if (seenContent.has(content)) continue;
         seenContent.add(content);
@@ -198,6 +210,7 @@ function readComment(root: Element, rule: InlineScanRule, platform: string, url:
     anchor,
     root,
     anchorIsRoot: anchor === root,
+    fingerprint: fingerprintOf(root, rule, anchor, contentEl),
     data: {
       username,
       content: visibleText(contentEl),
@@ -210,6 +223,22 @@ function readComment(root: Element, rule: InlineScanRule, platform: string, url:
       threadId,
     },
   };
+}
+
+/**
+ * Cheap identity of a comment: where its author was read from, plus its
+ * text. Our own badges and fold bars live in closed shadow roots and add no
+ * light-DOM text, so drawing them never changes a fingerprint.
+ */
+function fingerprintOf(root: Element, rule: InlineScanRule, anchor: Element, content: Element | null): string {
+  const author =
+    anchor === root
+      ? (rule.usernameAttr ? root.getAttribute(rule.usernameAttr) : '')
+      : rule.usernameFromHref
+        ? anchor.getAttribute('href')
+        : anchor.textContent;
+  const attr = rule.usernameAttr && anchor !== root ? root.getAttribute(rule.usernameAttr) : '';
+  return `${author ?? ''}\u0001${attr ?? ''}\u0001${content?.textContent ?? ''}`;
 }
 
 function commentIdFor(el: Element): string {

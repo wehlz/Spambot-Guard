@@ -205,7 +205,12 @@ function inlineAnchor(root: HTMLElement): HTMLElement | null {
 /** Place or update the badge after `target`; true when one was inserted. */
 function upsert(target: HTMLElement, result: DetectionResult, touched: Set<HTMLElement>): boolean {
   if (flaggedOnly && !isFlagged(result)) return false;
-  const existing = existingBadge(target);
+  let existing = existingBadge(target);
+  // A badge some other copy of the script drew (no shadow root we own): replace it.
+  if (existing && !shadow(existing)) {
+    existing.remove();
+    existing = null;
+  }
   if (existing) {
     if (!touched.has(existing)) paint(existing, result);
     touched.add(existing);

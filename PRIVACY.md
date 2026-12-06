@@ -76,6 +76,12 @@ you.
 - No access to sites other than the five listed above. The selector download
   needs no site access: GitHub serves that public file to anyone.
 
+## Limited Use
+
+Use of information received complies with the Chrome Web Store User Data Policy, including the Limited Use requirements.
+The page content Spambot Guard reads is used only for its single purpose,
+showing the trust badges described above, and never leaves your device.
+
 ## Permissions
 
 | Permission | Purpose |

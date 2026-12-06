@@ -7,6 +7,8 @@ import { createHost } from './shadow';
 import { THEME_CSS } from './theme';
 
 export const COLLAPSED_TAG = 'sg-collapsed';
+/** On a comment we hid, so a later copy of the script can find and restore it. */
+export const FOLDED_ATTR = 'data-spambot-guard-folded';
 
 const CSS = `
   ${THEME_CSS}
@@ -28,6 +30,7 @@ let revealed = new WeakSet<HTMLElement>();
 function restore(comment: HTMLElement): void {
   collapsed.get(comment)?.remove();
   comment.style.removeProperty('display');
+  comment.removeAttribute(FOLDED_ATTR);
   collapsed.delete(comment);
 }
 
@@ -51,6 +54,7 @@ function fold(comment: HTMLElement, reason: string): void {
   root.append(row);
   comment.before(host);
   comment.style.setProperty('display', 'none', 'important');
+  comment.setAttribute(FOLDED_ATTR, '');
   collapsed.set(comment, host);
 }
 

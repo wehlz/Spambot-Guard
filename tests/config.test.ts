@@ -206,7 +206,7 @@ describe('ConfigManager fallback behavior', () => {
   });
 });
 
-describe('remote rules extend the built-ins', () => {
+describe('remote rules are a fallback for the built-ins', () => {
   afterEach(() => {
     setInlineScanOverrides();
     document.body.innerHTML = '';
@@ -214,7 +214,7 @@ describe('remote rules extend the built-ins', () => {
 
   const OLD_REDDIT = '<div class="comment"><a class="author">bob</a><div class="usertext-body"><div class="md">hi</div></div></div>';
 
-  it('a hotfix rule that matches is used first', () => {
+  it('a hotfix rule is used when the built-ins find nothing', () => {
     document.body.innerHTML = '<faceplate-comment author="alice"><div class="body">hello</div></faceplate-comment>';
     setInlineScanOverrides(SAMPLE.inlineScanRules.reddit);
     expect(scanPage('reddit').map((e) => e.data.username)).toEqual(['alice']);

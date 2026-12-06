@@ -3,6 +3,7 @@
  * Each check adds suspicion points and a human-readable flag.
  */
 import type { ExtractedData } from '../types';
+import { scanSlice } from './limits';
 import { disguisedLink, linkHosts } from './links';
 import { memo } from './memo';
 import { detectSpoofedNewsDomain } from './news-domains';
@@ -114,7 +115,7 @@ export function analyzeHeuristics(data: ExtractedData): HeuristicResult {
     const links = content.match(/https?:\/\/[^\s]+/gi)?.length ?? 0;
     if (links >= 3) fire(P.excessiveLinks, `Excessive links (${links})`);
     if (/(.)\1{4,}/.test(content)) fire(P.repetitiveCharacters, 'Repetitive characters');
-    const norm = normalizeText(content);
+    const norm = normalizeText(scanSlice(content));
     if (LLM_BOILERPLATE_PHRASES.some((phrase) => containsPhrase(norm, phrase))) fire(P.llmBoilerplate, 'LLM boilerplate text');
 
     // Scam patterns, matched after NFKC / homoglyph / spaced-letter normalization.

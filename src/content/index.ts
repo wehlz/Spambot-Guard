@@ -9,6 +9,7 @@ import {
   applyCoordination,
   buildSnapshot,
   coordinatePageSteps,
+  coordinationApplies,
   normalizeUsername,
   detectComment,
   runDetection,
@@ -28,6 +29,7 @@ import { placeholderFor, restoreAll, syncCollapsed } from './ui/collapse';
 import { isFlagged } from './ui/details';
 import { clearInlineBadges, renderInlineBadges, setBadgeOptions } from './ui/inline-badge';
 import { disarmKeys, removeSummary, renderSummary } from './ui/summary';
+import { clearStaleInstance } from './ui/stale';
 import { refreshTheme, watchTheme } from './ui/theme';
 import { invalidateScan, resetScan, scanPage, setInlineScanOverrides, type PageScanResult } from './ui/scan';
 
@@ -75,6 +77,12 @@ function onMutations(records: MutationRecord[]): void {
   if (location.href !== url) return onNavigate();
   let relevant = false;
   for (const record of records) {
+    // Text edited in place (a recycled comment node getting a new author or
+    // text): rescan; the scanner re-reads any entry whose text changed.
+    if (record.type === 'characterData') {
+      relevant = true;
+      continue;
+    }
     if (allOurs(record.addedNodes) && allOurs(record.removedNodes)) continue;
     relevant = true;
     invalidateScan([record.target]);
@@ -92,7 +100,7 @@ function observeCommentsArea(): void {
   const area = [...candidates].find((el) => !isStaleNode(el, platform)) ?? document.body;
   if (!area || area === observed) return;
   observer.disconnect();
-  observer.observe(area, { childList: true, subtree: true });
+  observer.observe(area, { childList: true, subtree: true, characterData: true });
   observed = area;
 }
 
@@ -201,7 +209,9 @@ const scan = serialTask(async () => {
     map: scoreComments(comments, primary),
   };
   let display = primary;
-  if (settings.coordinatedDetection && page.batch.length >= 3) {
+  // X Home / Search / List timelines are feeds of strangers, not a thread.
+  const timeline = !coordinationApplies(platform, startedOn);
+  if (settings.coordinatedDetection && !timeline && page.batch.length >= 3) {
     const batch = batchKey(page.batch);
     if (coordination?.batch === batch) {
       display = applyCoordination(page.map, coordination.result, primary).displayPrimary;
@@ -218,7 +228,7 @@ const scan = serialTask(async () => {
       display = step.value.displayPrimary;
     }
   }
-  display = annotatePageChecks(page.map, { coordinationEnabled: settings.coordinatedDetection }, display);
+  display = annotatePageChecks(page.map, { coordinationEnabled: settings.coordinatedDetection, timeline }, display);
 
   lastPage = page;
   stats = { safe: 0, caution: 0, bot: 0 };
@@ -331,6 +341,9 @@ function listen(): void {
 
 async function init(): Promise<void> {
   if (platform === 'unknown') return;
+  // An earlier copy of this script (Firefox re-injects on update) may have
+  // left badges, folded comments and comment ids behind: start clean.
+  clearStaleInstance();
   settings = await loadSettings();
   setBadgeOptions({ showSourceContext: settings.showSourceContext, density: settings.badgeDensity });
   watchTheme();

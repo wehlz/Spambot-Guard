@@ -70,6 +70,24 @@ export function scoreComments(
 const MIN_COORDINATION_AUTHORS = 3;
 
 /**
+ * Whether the page is one conversation, so page-wide coordination checks
+ * mean something. X's Home, Search, List and profile timelines are feeds of
+ * unrelated posts from strangers: four people sharing their own newsletters
+ * there is not a campaign. Only a post page (`/handle/status/123`) and its
+ * replies is a thread. Every other platform's pages are scanned as threads.
+ */
+export function coordinationApplies(platform: string, url: string): boolean {
+  if (platform !== 'twitter') return true;
+  let path: string;
+  try {
+    path = new URL(url).pathname;
+  } catch {
+    return false;
+  }
+  return /^\/\w{1,15}\/status\/\d+/.test(path);
+}
+
+/**
  * Record page-level check status on every result (and the page subject) for
  * the tooltip's "Checks evaluated" lines: how many distinct authors were on
  * the page and whether coordination ran. Explainability only: scores,
@@ -77,13 +95,15 @@ const MIN_COORDINATION_AUTHORS = 3;
  */
 export function annotatePageChecks(
   map: Map<string, DetectionResult>,
-  options: { coordinationEnabled: boolean },
+  options: { coordinationEnabled: boolean; timeline?: boolean },
   primary?: DetectionResult | null,
 ): DetectionResult | null {
   const pageAuthors = map.size;
   const coordination: CheckSummary['coordination'] = !options.coordinationEnabled
     ? 'off'
-    : pageAuthors < MIN_COORDINATION_AUTHORS
+    : options.timeline
+      ? 'timeline'
+      : pageAuthors < MIN_COORDINATION_AUTHORS
       ? 'too-few-authors'
       : 'checked';
   const annotate = (r: DetectionResult): DetectionResult =>

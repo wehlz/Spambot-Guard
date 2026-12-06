@@ -10,6 +10,7 @@
 
 // Normalization
 
+import { scanSlice } from './limits';
 import { memo } from './memo';
 import { registrableDomain, splitDomain } from './urls';
 
@@ -73,8 +74,9 @@ export function deobfuscate(normalized: string): Deobfuscated {
   const text = normalized
     // A sentence-ending period after a complete hostname is punctuation:
     // "help.steampowered.com. never trust…" must not become the fake host
-    // "help.steampowered.com.never" in the join below.
-    .replace(/\b((?:[a-z0-9-]+\.)+[a-z]{2,24})\.(?=\s)/g, '$1')
+    // "help.steampowered.com.never" in the join below. Anchored at the start
+    // of a host token: starting inside "a.a.a.a…" made this quadratic.
+    .replace(/(?<![a-z0-9.-])((?:[a-z0-9-]+\.)+[a-z]{2,24})\.(?=\s)/g, '$1')
     .replace(/\s*(?:\[\.\]|\(\.\)|\{\.\}|\[dot\]|\(dot\)|\s+dot\s+)\s*/g, '.')
     // "anna underscore invest" → "anna_invest"
     .replace(/([a-z0-9])\s*(?:\(underscore\)|\[underscore\]|\s+underscore\s+)\s*(?=[a-z0-9])/g, '$1_')
@@ -247,7 +249,7 @@ const FINANCE =
 
 /** An amount of money or crypto: "$3k", "€500", "1.5 btc", "2,000 usdt", "300 dollars". */
 const AMOUNT =
-  '(?:[$€£]\\s?\\d[\\d,.]*\\s?k?\\b|\\b\\d[\\d,.]*\\s?k?\\s?(?:btc|eth|usdt|sol|usd|eur|gbp|bitcoin|dollars|euros|pounds|grand)\\b)';
+  '(?:[$€£]\\s?\\d[\\d,.]*\\s?k?\\b|(?<![\\w,.])\\d[\\d,.]*\\s?k?\\s?(?:btc|eth|usdt|sol|usd|eur|gbp|bitcoin|dollars|euros|pounds|grand)\\b)';
 
 /** "$3k … reach(ed) … $41k", "grow 1.5 BTC to 6 BTC", "made $12,000", "withdrew 2 eth" */
 const PROFIT_CLAIM = [
@@ -465,7 +467,8 @@ export function editDistance(a: string, b: string, max: number): number {
   return prev[b.length]!;
 }
 
-const DOMAIN = /\b((?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24})\b/g;
+/** Hostnames, matched only from the start of a host token (never mid-way through "a.a.a…"). */
+const DOMAIN = /(?<![a-z0-9.-])((?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24})\b/g;
 
 /** Returns the first lookalike hostname impersonating a known brand, else null. */
 export function detectLookalikeDomain(deob: string): string | null {
@@ -499,7 +502,7 @@ export function detectLookalikeDomain(deob: string): string | null {
 const CONFUSABLES = Object.keys(HOMOGLYPHS).join('');
 const CONFUSABLE_RE = new RegExp(`[${CONFUSABLES}]`, 'u');
 const RAW_HOST = new RegExp(
-  `(?:[a-z0-9${CONFUSABLES}](?:[a-z0-9${CONFUSABLES}-]{0,61}[a-z0-9${CONFUSABLES}])?\\.)+[a-z${CONFUSABLES}]{2,24}`,
+  `(?<![a-z0-9${CONFUSABLES}.-])(?:[a-z0-9${CONFUSABLES}](?:[a-z0-9${CONFUSABLES}-]{0,61}[a-z0-9${CONFUSABLES}])?\\.)+[a-z${CONFUSABLES}]{2,24}`,
   'gu',
 );
 const ONLY_CONFUSABLE = new RegExp(`^[${CONFUSABLES}0-9-]+$`, 'u');
@@ -513,6 +516,8 @@ const ONLY_CONFUSABLE = new RegExp(`^[${CONFUSABLES}0-9-]+$`, 'u');
  */
 export function detectHomoglyphDomain(text: string): string | null {
   const raw = text.normalize('NFKC').replace(ZERO_WIDTH, '').toLowerCase();
+  // No lookalike letters at all: nothing to find, skip the host scan.
+  if (!CONFUSABLE_RE.test(raw)) return null;
   for (const m of raw.matchAll(RAW_HOST)) {
     const host = m[0];
     if (!CONFUSABLE_RE.test(host)) continue;
@@ -636,7 +641,8 @@ export interface ScamAnalysis extends ScamFamilies {
   ringTargets: string[];
 }
 
-export const analyzeScam = memo(computeScam);
+/** Scam analysis of a comment's first MAX_SCAN_CHARS characters (see ./limits). */
+export const analyzeScam = memo((text: string) => computeScam(scanSlice(text)));
 
 function computeScam(text: string): ScamAnalysis {
   const norm = normalizeText(text);

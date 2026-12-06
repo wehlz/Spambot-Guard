@@ -66,6 +66,8 @@ export function checkSummaryLines(result: DetectionResult): string[] {
     );
   } else if (s.coordination === 'off') {
     lines.push('Coordination checks are off (popup setting)');
+  } else if (s.coordination === 'timeline') {
+    lines.push('Timeline, not a thread — swarm checks run on post pages');
   }
   if (s.emphaticFraming) lines.push('Emphatic/caps phrasing ignored — no multi-account coordination');
   return lines;

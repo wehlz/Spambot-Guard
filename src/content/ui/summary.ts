@@ -118,7 +118,10 @@ function onKey(event: KeyboardEvent): void {
     return paint();
   }
   if (event.key !== 'j' && event.key !== 'k') return;
-  const t = event.target as HTMLElement | null;
+  // The real target, inside any shadow root: at document level `event.target`
+  // is retargeted to the host (Reddit's <faceplate-search-input>), which is
+  // neither an input nor contenteditable.
+  const t = (event.composedPath?.()[0] ?? event.target) as HTMLElement | null;
   if (t?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t?.tagName ?? '')) return;
   event.preventDefault();
   event.stopImmediatePropagation();

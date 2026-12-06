@@ -35,6 +35,12 @@ describe('Chrome Web Store disclosure', () => {
     }
   });
 
+  it('PRIVACY.md carries the Chrome Web Store Limited Use affirmation (2026 User Data Policy)', () => {
+    expect(privacy).toContain(
+      'Use of information received complies with the Chrome Web Store User Data Policy, including the Limited Use requirements.',
+    );
+  });
+
   it('PRIVACY.md documents exactly the API permissions the manifest declares', () => {
     const declared = [...(wxt.match(/^\s*permissions: \[([^\]]*)\]/m)?.[1] ?? '').matchAll(/'([^']+)'/g)].map(
       (m) => m[1]!,
@@ -63,6 +69,12 @@ describe('AMO / Chrome manifest settings', () => {
     // data_collection_permissions: desktop 140, Android 142. With no gecko_android
     // entry the validator applies this minimum to Android as well, so < 142 warns.
     expect(Number.parseFloat(GECKO_SETTINGS.strict_min_version)).toBeGreaterThanOrEqual(142);
+  });
+
+  it('Firefox declares browser_action.default_icon itself (WXT drops it when converting action)', async () => {
+    const ff = (await manifestFor('firefox', 2)) as Manifest & { browser_action?: { default_icon?: object }; action?: unknown };
+    expect(Object.keys(ff.browser_action?.default_icon ?? {})).toEqual(['16', '32', '48', '128']);
+    expect(ff).not.toHaveProperty('action');
   });
 
   it('Chrome omits browser_specific_settings', async () => {
@@ -106,6 +118,32 @@ describe('AMO / Chrome manifest settings', () => {
 
   it.skipIf(!existsSync(built('chrome-mv3')))('built Chrome manifest has no browser_specific_settings', () => {
     expect(read('chrome-mv3')).not.toHaveProperty('browser_specific_settings');
+  });
+
+  it.skipIf(!existsSync(built('firefox-mv2')))('built Firefox manifest sets the toolbar icon (browser_action.default_icon)', () => {
+    const action = (read('firefox-mv2') as { browser_action?: { default_icon?: Record<string, string>; default_popup?: string } })
+      .browser_action;
+    expect(action?.default_icon).toEqual({
+      16: 'icons/icon-16.png',
+      32: 'icons/icon-32.png',
+      48: 'icons/icon-48.png',
+      128: 'icons/icon-128.png',
+    });
+    expect(action?.default_popup).toBe('popup.html');
+  });
+
+  it.skipIf(!existsSync(built('chrome-mv3')))('built Chrome manifest keeps action.default_icon', () => {
+    const action = (read('chrome-mv3') as { action?: { default_icon?: Record<string, string> } }).action;
+    expect(Object.keys(action?.default_icon ?? {})).toEqual(['16', '32', '48', '128']);
+  });
+});
+
+describe('AMO sources zip', () => {
+  it('includes .nvmrc, which the build instructions name, and leaves out store art and docs', () => {
+    expect(config.zip?.includeSources).toContain('.nvmrc');
+    for (const excluded of ['eval/**', 'tests/**', 'assets/**', 'docs/**', '.env*']) {
+      expect(config.zip?.excludeSources).toContain(excluded);
+    }
   });
 });
 

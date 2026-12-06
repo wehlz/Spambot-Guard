@@ -9,6 +9,7 @@
 import type { DetectionResult, ExtractedData } from '../types';
 import { hasManipulativeFraming } from './framing';
 import { memo } from './memo';
+import { PROTECTED_NEWS_DOMAINS } from './news-domains';
 import { isPlatformDefaultHandle, normalizeUsername } from './normalize';
 import { analyzeScam } from './scam';
 import { extractUrls, pageHost, registrableDomain } from './urls';
@@ -376,15 +377,14 @@ function findDuplicateClusters(dataBatch: ExtractedData[]): string[][] {
     return i;
   };
 
-  for (let i = 0; i < eligible.length; i++) {
-    const a = eligible[i]!.set;
-    for (let j = i + 1; j < eligible.length; j++) {
-      const b = eligible[j]!.set;
-      // Jaccard ≤ min/max size: skip pairs that cannot reach the threshold.
-      if (Math.min(a.size, b.size) < DUPLICATE_SIMILARITY * Math.max(a.size, b.size)) continue;
-      if (setSimilarity(a, b) >= DUPLICATE_SIMILARITY) parent[find(i)] = find(j);
-    }
-  }
+  forEachSimilarPair(
+    eligible.map((e) => e.set),
+    DUPLICATE_SIMILARITY,
+    (i, j) => find(i) === find(j),
+    (i, j) => {
+      parent[find(i)] = find(j);
+    },
+  );
 
   const clusters = new Map<number, Set<string>>();
   eligible.forEach((e, i) => {
@@ -406,8 +406,9 @@ export function calculateSimilarity(a: string, b: string): number {
 
 /** Word set used for similarity: 1–2 letter function words ("a", "is") inflate overlap. */
 const wordSetOf = memo((text: string) => new Set(tokenize(text).filter((w) => w.length > 2)));
+const NO_WORDS: ReadonlySet<string> = new Set();
 
-function setSimilarity(wordsA: Set<string>, wordsB: Set<string>): number {
+function setSimilarity(wordsA: ReadonlySet<string>, wordsB: ReadonlySet<string>): number {
   if (wordsA.size === 0 || wordsB.size === 0) return 0;
 
   let intersection = 0;
@@ -416,6 +417,51 @@ function setSimilarity(wordsA: Set<string>, wordsB: Set<string>): number {
   }
   const union = wordsA.size + wordsB.size - intersection;
   return union > 0 ? intersection / union : 0;
+}
+
+/**
+ * Calls `onPair(i, j)` (i < j) for every pair of non-empty sets with
+ * Jaccard ≥ `threshold`: the same pairs an all-pairs loop finds, without
+ * comparing them all. Prefix filtering (AllPairs): with tokens in one global
+ * rarest-first order, two sets that reach the threshold must share a token
+ * among the first |S| − ⌈threshold·|S|⌉ + 1 tokens of each, so only pairs
+ * sharing such a token are compared. `skip(i, j)` drops a candidate before
+ * the comparison (e.g. already in one cluster).
+ */
+export function forEachSimilarPair(
+  sets: ReadonlyArray<ReadonlySet<string>>,
+  threshold: number,
+  skip: (i: number, j: number) => boolean,
+  onPair: (i: number, j: number) => void,
+): void {
+  const df = new Map<string, number>();
+  for (const set of sets) for (const w of set) df.set(w, (df.get(w) ?? 0) + 1);
+  const order = (a: string, b: string) => df.get(a)! - df.get(b)! || (a < b ? -1 : a > b ? 1 : 0);
+
+  const index = new Map<string, number[]>();
+  const seen = new Int32Array(sets.length).fill(-1);
+  sets.forEach((set, j) => {
+    if (set.size === 0) return;
+    // The epsilon keeps 0.7 × 10 = 7.000000000000001 from rounding the overlap up.
+    const minOverlap = Math.max(1, Math.ceil(threshold * set.size - 1e-9));
+    const prefix = [...set].sort(order).slice(0, set.size - minOverlap + 1);
+    for (const w of prefix) {
+      for (const i of index.get(w) ?? []) {
+        if (seen[i] === j) continue;
+        seen[i] = j;
+        const other = sets[i]!;
+        // Jaccard ≤ min/max size: skip pairs that cannot reach the threshold.
+        if (Math.min(other.size, set.size) < threshold * Math.max(other.size, set.size)) continue;
+        if (skip(i, j)) continue;
+        if (setSimilarity(other, set) >= threshold) onPair(i, j);
+      }
+    }
+    for (const w of prefix) {
+      const list = index.get(w);
+      if (list) list.push(j);
+      else index.set(w, [j]);
+    }
+  });
 }
 
 interface TimedItem {
@@ -516,12 +562,14 @@ function similarSubgroups(
   const long = texts.map((t) => tokenize(t).length >= minTokens);
   const parent = items.map((_, i) => i);
   const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i]!)));
-  for (let a = 0; a < items.length; a++) {
-    if (!long[a]) continue;
-    for (let b = a + 1; b < items.length; b++) {
-      if (long[b] && calculateSimilarity(texts[a]!, texts[b]!) >= threshold) parent[find(a)] = find(b);
-    }
-  }
+  forEachSimilarPair(
+    texts.map((t, i) => (long[i] ? wordSetOf(t) : NO_WORDS)),
+    threshold,
+    (a, b) => find(a) === find(b),
+    (a, b) => {
+      parent[find(a)] = find(b);
+    },
+  );
   const comps = new Map<number, number[]>();
   items.forEach((_, i) => {
     if (!long[i]) return;
@@ -564,23 +612,56 @@ function detectBurstActivity(
   return burstUsers;
 }
 
-function hasTimeBurst(comments: ExtractedData[]): boolean {
-  const timed = preciselyTimed(comments, BURST_WINDOW_MS);
-  for (let i = 0; i + BURST_MIN_COMMENTS - 1 < timed.length; i++) {
-    let end = i + BURST_MIN_COMMENTS - 1;
-    if (timed[end]!.t - timed[i]!.t > BURST_WINDOW_MS) continue;
-    while (end + 1 < timed.length && timed[end + 1]!.t - timed[i]!.t <= BURST_WINDOW_MS) end++;
-    const texts = timed
-      .slice(i, end + 1)
-      .map((x) => x.item.content ?? '')
-      .filter((t) => tokenize(t).length >= TIMED_MIN_TOKENS);
-    for (let a = 0; a < texts.length; a++) {
-      for (let b = a + 1; b < texts.length; b++) {
-        if (calculateSimilarity(texts[a]!, texts[b]!) >= TIMED_SIMILARITY) return true;
-      }
+/**
+ * Similarity checks one account's comments may cost. Pairs are visited
+ * nearest-first, so every pair of an account with up to ~60 comments is
+ * still checked; a page where one account posts hundreds of distinct
+ * comments can no longer stall the tab.
+ */
+export const MAX_PAIR_CHECKS_PER_AUTHOR = 2_000;
+
+/**
+ * True when some pair (a, b) passes `similar`, visiting pairs by distance
+ * (b − a = 1, 2, …) up to `reach[a]`, within the shared comparison budget.
+ */
+function anyNearPair(n: number, reach: (a: number) => number, similar: (a: number, b: number) => boolean): boolean {
+  let budget = MAX_PAIR_CHECKS_PER_AUTHOR;
+  for (let gap = 1; gap < n; gap++) {
+    let visited = false;
+    for (let a = 0; a + gap < n; a++) {
+      if (a + gap > reach(a)) continue;
+      visited = true;
+      if (budget-- <= 0) return false;
+      if (similar(a, a + gap)) return true;
     }
+    if (!visited) return false;
   }
   return false;
+}
+
+function hasTimeBurst(comments: ExtractedData[]): boolean {
+  const timed = preciselyTimed(comments, BURST_WINDOW_MS);
+  const n = timed.length;
+  if (n < BURST_MIN_COMMENTS) return false;
+  // A 5-minute window starting at comment i covers i..end(i); it counts when
+  // it holds ≥ BURST_MIN_COMMENTS. Pair (a, b) shares such a window iff some
+  // counting window starting at or before a reaches b: reach[a] ≥ b.
+  const reach: number[] = [];
+  let end = 0;
+  let best = -1;
+  for (let i = 0; i < n; i++) {
+    end = Math.max(end, i);
+    while (end + 1 < n && timed[end + 1]!.t - timed[i]!.t <= BURST_WINDOW_MS) end++;
+    if (end - i + 1 >= BURST_MIN_COMMENTS) best = Math.max(best, end);
+    reach.push(best);
+  }
+  const texts = timed.map((x) => x.item.content ?? '');
+  const long = texts.map((t) => tokenize(t).length >= TIMED_MIN_TOKENS);
+  return anyNearPair(
+    n,
+    (a) => reach[a]!,
+    (a, b) => long[a]! && long[b]! && calculateSimilarity(texts[a]!, texts[b]!) >= TIMED_SIMILARITY,
+  );
 }
 
 /**
@@ -660,17 +741,34 @@ function detectAdvisorRings(dataBatch: ExtractedData[]): string[] {
 }
 
 /**
- * Mainstream platforms and references people link organically. Exempt from
- * BOTH co-URL and co-domain: on real threads (UCI YouTube set) several
- * genuine viewers paste the same video link, and one Wikipedia article cited
- * by three people is a citation, not a swarm. Copypasta pushing a platform
- * link is still caught by the duplicate / swarm text signals.
+ * Mainstream destinations people link organically. Exempt from BOTH co-URL
+ * and co-domain: on real threads (UCI YouTube set) several genuine viewers
+ * paste the same video link, one Wikipedia article cited by three people is a
+ * citation, four people sharing their own Substack posts on an X timeline or
+ * four Amazon picks in a "best kettle" thread are not a campaign. Copypasta
+ * pushing one of these links is still caught by the duplicate / swarm text
+ * signals.
+ *
+ * Deliberately NOT exempt: URL shorteners (bit.ly, amzn.to…: the target is
+ * hidden), messaging invites (t.me, wa.me, discord.gg, chat.whatsapp.com),
+ * link-in-bio hubs (linktr.ee) and every unknown or promo domain.
  */
-const MAINSTREAM_PLATFORMS = new Set([
+export const COMMON_LINK_DESTINATIONS: ReadonlySet<string> = new Set([
+  // Platforms
   'youtube.com', 'youtu.be', 'x.com', 'twitter.com', 'reddit.com', 'redd.it', 'imgur.com',
-  'steamcommunity.com', 'steampowered.com', 'tiktok.com', 'twitch.tv', 't.co',
+  'steamcommunity.com', 'steampowered.com', 'tiktok.com', 'twitch.tv', 't.co', 'vimeo.com',
+  'instagram.com', 'facebook.com', 'linkedin.com', 'threads.net', 'bsky.app', 'pinterest.com', 'tumblr.com',
+  // Writing, music and podcasts
+  'substack.com', 'medium.com', 'spotify.com', 'soundcloud.com', 'bandcamp.com', 'apple.com',
+  // Shopping
+  'amazon.com', 'amazon.co.uk', 'amazon.de', 'amazon.fr', 'amazon.it', 'amazon.es', 'amazon.ca',
+  'amazon.com.au', 'amazon.co.jp', 'amazon.in', 'amazon.com.mx', 'amazon.com.br',
+  // Reference and code
+  'wikipedia.org', 'github.com', 'gitlab.com', 'stackoverflow.com', 'stackexchange.com', 'arxiv.org',
+  'archive.org', 'archive.ph', 'google.com',
+  // Major news outlets (the same list the spoofed-news check protects)
+  ...PROTECTED_NEWS_DOMAINS,
 ]);
-const REFERENCE_SITES = new Set(['wikipedia.org', 'github.com', 'archive.org', 'google.com', 'archive.ph']);
 
 /** Thresholds: same URL from 3+ accounts; same site from 4+ accounts. */
 const CO_URL_MIN_ACCOUNTS = 3;
@@ -699,22 +797,16 @@ function detectLinkSwarms(dataBatch: ExtractedData[]): LinkSwarms {
       const site = registrableDomain(link.cleanHost);
       if (!site) continue;
       // The page's own site is never a "domain push"; linking back to the
-      // page itself is never a "link swarm".
-      const ownSite = site === ownHost;
-      const mainstream = MAINSTREAM_PLATFORMS.has(site) || ownSite;
-      const reference = REFERENCE_SITES.has(site);
+      // page itself is never a "link swarm"; common destinations are neither.
+      if (site === ownHost || COMMON_LINK_DESTINATIONS.has(site) || link.normalized === ownUrl) continue;
 
-      if (!reference && !mainstream && link.normalized !== ownUrl) {
-        const users = usersByUrl.get(link.normalized) ?? new Set<string>();
-        users.add(user);
-        usersByUrl.set(link.normalized, users);
-      }
-      if (!mainstream && !reference) {
-        const entry = byDomain.get(site) ?? { users: new Set<string>(), urls: new Set<string>() };
-        entry.users.add(user);
-        entry.urls.add(link.normalized);
-        byDomain.set(site, entry);
-      }
+      const users = usersByUrl.get(link.normalized) ?? new Set<string>();
+      users.add(user);
+      usersByUrl.set(link.normalized, users);
+      const entry = byDomain.get(site) ?? { users: new Set<string>(), urls: new Set<string>() };
+      entry.users.add(user);
+      entry.urls.add(link.normalized);
+      byDomain.set(site, entry);
     }
   }
 
@@ -742,16 +834,12 @@ function detectLinkSwarms(dataBatch: ExtractedData[]): LinkSwarms {
 }
 
 function hasSelfDuplicates(comments: ExtractedData[]): boolean {
-  for (let i = 0; i < comments.length; i++) {
-    for (let j = i + 1; j < comments.length; j++) {
-      const a = comments[i]?.content?.trim() ?? '';
-      const b = comments[j]?.content?.trim() ?? '';
-      if (a.length >= 12 && b.length >= 12 && calculateSimilarity(a, b) >= 0.7) {
-        return true;
-      }
-    }
-  }
-  return false;
+  const texts = comments.map((c) => c.content?.trim() ?? '');
+  return anyNearPair(
+    texts.length,
+    () => texts.length,
+    (a, b) => texts[a]!.length >= 12 && texts[b]!.length >= 12 && calculateSimilarity(texts[a]!, texts[b]!) >= 0.7,
+  );
 }
 
 /** Accounts sharing a name pattern up to digits ("sam1", "sam22", "sam333"), 3+ per pattern. */

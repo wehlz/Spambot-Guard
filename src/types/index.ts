@@ -24,8 +24,9 @@ export interface InlineScanRule {
 
 /**
  * Remote selector hotfixes, fetched from the repo's `config` branch. Rules
- * and fallbacks are tried BEFORE the built-ins, so a push can patch a broken
- * selector without a store release, and an empty config changes nothing.
+ * are a fallback, used only when the built-in rules find no comments, so a
+ * push can patch a broken selector without a store release but can never
+ * disable a working one. An empty config changes nothing.
  */
 export interface RemoteConfig {
   /** Config revision, bumped on every change (not the extension version). */
@@ -96,8 +97,8 @@ export interface CheckSummary {
   emphaticFraming: boolean;
   /** Distinct authors on the page (set by the page pipeline). */
   pageAuthors?: number;
-  /** Page-level coordination status (set by the page pipeline). */
-  coordination?: 'checked' | 'too-few-authors' | 'off';
+  /** Page-level coordination status (set by the page pipeline). `timeline`: a feed, not a thread (X Home / Search). */
+  coordination?: 'checked' | 'too-few-authors' | 'off' | 'timeline';
 }
 
 export interface DetectionResult {
