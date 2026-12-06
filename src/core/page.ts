@@ -1,0 +1,134 @@
+/**
+ * Page-level scoring pipeline shared by the content script and the eval
+ * harness, so `npm run eval` measures exactly what users see.
+ *
+ *   batch ──► scoreComments ──► per-user map ──► coordinatePage ──► badges
+ */
+import type { CheckSummary, DetectionResult, ExtractedData } from '../types';
+import {
+  applyCoordinatedFlags,
+  coordinationSteps,
+  enrichWithCoordination,
+  finish,
+  type CoordinatedResult,
+} from './coordinator';
+import { runDetection } from './engine';
+import { applyImpersonation, creatorFrom, detectImpersonation } from './impersonation';
+import { normalizeUsername } from './normalize';
+
+/** Per-comment results by author + text; rescans only score what is new. */
+const resultCache = new Map<string, DetectionResult>();
+const RESULT_CACHE_SIZE = 5_000;
+/** The scanner reuses a comment's data object while the comment is unchanged. */
+const byObject = new WeakMap<ExtractedData, DetectionResult>();
+
+/** One comment's own result (cached); scoreComments keeps each author's worst. */
+export function detectComment(data: ExtractedData): DetectionResult {
+  const known = byObject.get(data);
+  if (known) return known;
+  const key = [data.platform, data.username, data.content, data.profileLink, JSON.stringify(data.metadata ?? ''), JSON.stringify(data.links ?? '')].join('\u0001');
+  let result = resultCache.get(key);
+  if (!result) {
+    result = runDetection(data);
+    if (resultCache.size >= RESULT_CACHE_SIZE) resultCache.delete(resultCache.keys().next().value!);
+    resultCache.set(key, result);
+  }
+  if (result.data !== data) result = { ...result, data };
+  byObject.set(data, result);
+  return result;
+}
+
+/**
+ * Score EVERY comment and keep, per account, its most suspicious one (lowest
+ * trust; ties keep the earlier comment). A bot can't hide spam behind a
+ * harmless first comment: the account's badge and tooltip reflect the worst
+ * thing it posted on the page. `primary` (page subject) overrides its user's
+ * entry.
+ */
+export function scoreComments(
+  comments: ExtractedData[],
+  primary?: DetectionResult | null,
+): Map<string, DetectionResult> {
+  const map = new Map<string, DetectionResult>();
+  const creator = creatorFrom(primary);
+  for (const data of comments) {
+    const key = normalizeUsername(data.username);
+    if (!key) continue;
+    let result = detectComment(data);
+    if (result.skipped) continue;
+    // Accounts named like the page author, in the author's own thread.
+    if (creator) result = applyImpersonation(result, detectImpersonation(creator, data.username, data.content));
+    const current = map.get(key);
+    if (!current || result.trustScore < current.trustScore) map.set(key, result);
+  }
+  const primaryKey = normalizeUsername(primary?.data?.username);
+  if (primary && !primary.skipped && primaryKey) map.set(primaryKey, primary);
+  return map;
+}
+
+/** Swarm checks need at least this many distinct accounts. */
+const MIN_COORDINATION_AUTHORS = 3;
+
+/**
+ * Record page-level check status on every result (and the page subject) for
+ * the tooltip's "Checks evaluated" lines: how many distinct authors were on
+ * the page and whether coordination ran. Explainability only: scores,
+ * flags and levels are untouched. Call after coordinatePage().
+ */
+export function annotatePageChecks(
+  map: Map<string, DetectionResult>,
+  options: { coordinationEnabled: boolean },
+  primary?: DetectionResult | null,
+): DetectionResult | null {
+  const pageAuthors = map.size;
+  const coordination: CheckSummary['coordination'] = !options.coordinationEnabled
+    ? 'off'
+    : pageAuthors < MIN_COORDINATION_AUTHORS
+      ? 'too-few-authors'
+      : 'checked';
+  const annotate = (r: DetectionResult): DetectionResult =>
+    r.checkSummary ? { ...r, checkSummary: { ...r.checkSummary, pageAuthors, coordination } } : r;
+  for (const [key, result] of map) map.set(key, annotate(result));
+  return primary ? annotate(primary) : null;
+}
+
+export interface CoordinationOutcome {
+  coordinated: CoordinatedResult;
+  /** Primary result with coordination applied (fresh copy; never stacked). */
+  displayPrimary: DetectionResult | null;
+}
+
+/**
+ * Coordinated-behavior detection over the raw batch (duplicates kept), one
+ * window per step, then each user's own evidence is applied to `map` in
+ * place. The page subject is exempt from burst detection.
+ */
+export function* coordinatePageSteps(
+  map: Map<string, DetectionResult>,
+  batch: ExtractedData[],
+  primary?: DetectionResult | null,
+): Generator<void, CoordinationOutcome> {
+  const coordinated = yield* coordinationSteps(batch, { opUsernames: [primary?.data?.username] });
+  return applyCoordination(map, coordinated, primary);
+}
+
+/** Apply a coordination result to a freshly scored map (also reused while the batch is unchanged). */
+export function applyCoordination(
+  map: Map<string, DetectionResult>,
+  coordinated: CoordinatedResult,
+  primary?: DetectionResult | null,
+): CoordinationOutcome {
+  if (coordinated.flags.length === 0) return { coordinated, displayPrimary: primary ?? null };
+  applyCoordinatedFlags(map, coordinated);
+  const displayPrimary = primary ? enrichWithCoordination({ ...primary, flags: [...primary.flags] }, coordinated) : null;
+  return { coordinated, displayPrimary };
+}
+
+export function coordinatePage(
+  map: Map<string, DetectionResult>,
+  batch: ExtractedData[],
+  _platform?: string,
+  primary?: DetectionResult | null,
+): CoordinationOutcome {
+  return finish(coordinatePageSteps(map, batch, primary));
+}

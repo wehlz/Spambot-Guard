@@ -1,0 +1,779 @@
+/**
+ * Coordinated Signals – detects reply swarms, near-identical comments,
+ * and burst patterns across a page.
+ *
+ * Evidence is tracked PER USER: each signal carries its own confidence, and
+ * a user is penalized only for the signals they were actually part of.
+ * Page-level `flags` / `confidence` are kept for the floating badge and logs.
+ */
+import type { DetectionResult, ExtractedData } from '../types';
+import { hasManipulativeFraming } from './framing';
+import { memo } from './memo';
+import { normalizeUsername } from './normalize';
+import { analyzeScam } from './scam';
+import { extractUrls, pageHost, registrableDomain } from './urls';
+import {
+  buildReason,
+  scoreHeuristics,
+} from './scorer';
+
+export type Confidence = 'low' | 'medium' | 'high';
+
+export const SIGNAL_FLAGS = {
+  duplicate: 'Near-identical comments detected',
+  swarm: 'Reply swarm detected',
+  burst: 'Burst activity detected',
+  usernameCluster: 'Suspicious username clustering',
+  vouchChain: 'Vouching reply chain',
+  coUrl: 'Coordinated link sharing (same URL across multiple accounts)',
+  coDomain: 'Coordinated domain push (multiple accounts linking same site)',
+  /** Corroborative only: never fires without another coordination signal. */
+  framing: 'Coordinated manipulative / shock framing',
+} as const;
+
+export type SignalKind = keyof typeof SIGNAL_FLAGS;
+
+/**
+ * Per-signal confidence — independent of what else fired on the page.
+ * Timing alone never produces a signal: swarm and burst both require
+ * content similarity (or templating) alongside it.
+ */
+export const SIGNAL_CONFIDENCE: Record<SignalKind, Confidence> = {
+  duplicate: 'medium',
+  swarm: 'medium',
+  burst: 'high',
+  usernameCluster: 'low',
+  vouchChain: 'high',
+  coUrl: 'medium',
+  coDomain: 'medium',
+  framing: 'low',
+};
+
+export const CONFIDENCE_PENALTY: Record<Confidence, number> = {
+  low: 8,
+  medium: 15,
+  high: 25,
+};
+
+/**
+ * Trust penalty per signal. Defaults to its confidence's penalty; link
+ * swarms carry their own weights. Alone, each stays at or above trust 70
+ * for an otherwise clean account (a single signal never turns a badge
+ * yellow); two signals reach the cap.
+ */
+export const SIGNAL_PENALTY: Record<SignalKind, number> = {
+  duplicate: CONFIDENCE_PENALTY.medium,
+  swarm: CONFIDENCE_PENALTY.medium,
+  burst: CONFIDENCE_PENALTY.high,
+  usernameCluster: CONFIDENCE_PENALTY.low,
+  vouchChain: CONFIDENCE_PENALTY.high,
+  coUrl: 30,
+  coDomain: 25,
+  framing: 15,
+};
+
+/**
+ * Shock framing only ADDS to an account that already has another
+ * coordination signal, on top of the cap. On its own it scores 0: an angry
+ * eyewitness typing in capitals stays clear.
+ */
+export const FRAMING_BONUS = SIGNAL_PENALTY.framing;
+
+/**
+ * Extra penalty per additional distinct signal on the same user. Two
+ * independent signals (e.g. copypasta + reply swarm: 15 + 20) reach the cap,
+ * so every participant lands at trust ≤ 65 (yellow) even with a clean
+ * username; one signal alone (−8…−25) keeps an otherwise clean account green.
+ */
+export const MULTI_SIGNAL_BONUS = 20;
+export const MAX_COORDINATION_PENALTY = 35;
+
+export interface UserEvidence {
+  signals: SignalKind[];
+  confidence: Confidence;
+  penalty: number;
+}
+
+export interface CoordinatedResult {
+  /** Page-level flags (any signal that fired anywhere on the page). */
+  flags: string[];
+  /** Page-level confidence (strongest signal on the page). Display only. */
+  confidence: Confidence;
+  /** Normalized usernames implicated in coordinated activity */
+  involvedUsernames: string[];
+  /** Normalized username → the signals that user was part of. */
+  userEvidence: Record<string, UserEvidence>;
+}
+
+export interface CoordinationOptions {
+  /**
+   * Page subject / OP (video owner, post author, tweet author). Excluded from
+   * burst detection — an author replying in their own thread is normal.
+   */
+  opUsernames?: Array<string | null | undefined>;
+}
+
+/**
+ * Coordination runs over overlapping windows of this many comments (DOM
+ * order, step WINDOW_SIZE / 2), so long threads are covered end to end while
+ * the pairwise checks stay bounded. The page subject (OP) joins every window.
+ */
+export const WINDOW_SIZE = 400;
+
+function windows(batch: ExtractedData[], opUsers: Set<string>): ExtractedData[][] {
+  if (batch.length <= WINDOW_SIZE) return [batch];
+  const isOp = (d: ExtractedData) => opUsers.has(normalizeUsername(d.username));
+  const ops = batch.filter(isOp);
+  const rest = batch.filter((d) => !isOp(d));
+  const size = WINDOW_SIZE - ops.length;
+  const out: ExtractedData[][] = [];
+  for (let start = 0; ; start += Math.max(1, size >> 1)) {
+    out.push([...rest.slice(start, start + size), ...ops]);
+    if (start + size >= rest.length) return out;
+  }
+}
+
+/** Reply-swarm time window. */
+const SWARM_WINDOW_MS = 60_000;
+
+/** Burst: this many comments from one account inside this window. */
+const BURST_MIN_COMMENTS = 3;
+const BURST_WINDOW_MS = 5 * 60_000;
+
+/**
+ * Coordination over a page, one window per step: drive it to completion
+ * synchronously (detectCoordinatedBehavior) or yield to the main thread
+ * between windows (the content script).
+ */
+export function* coordinationSteps(
+  batch: ExtractedData[],
+  options: CoordinationOptions = {},
+): Generator<void, CoordinatedResult> {
+  const evidence = new Map<string, Set<SignalKind>>();
+  const mark = (username: string | null | undefined, kind: SignalKind): void => {
+    const user = normalizeUsername(username);
+    if (!user) return;
+    const kinds = evidence.get(user) ?? new Set<SignalKind>();
+    kinds.add(kind);
+    evidence.set(user, kinds);
+  };
+  const opUsers = new Set((options.opUsernames ?? []).map(normalizeUsername).filter(Boolean));
+
+  if (batch.length >= 3) {
+    for (const window of windows(batch, opUsers)) {
+      for (const users of findDuplicateClusters(window)) users.forEach((u) => mark(u, 'duplicate'));
+      for (const group of detectReplySwarms(window)) group.forEach((d) => mark(d.username, 'swarm'));
+      for (const user of detectBurstActivity(window, opUsers)) mark(user, 'burst');
+      for (const user of detectUsernamePatterns(window)) mark(user, 'usernameCluster');
+      for (const user of detectVouchChains(window)) mark(user, 'vouchChain');
+      const links = detectLinkSwarms(window);
+      links.coUrl.forEach((u) => mark(u, 'coUrl'));
+      links.coDomain.forEach((u) => mark(u, 'coDomain'));
+      yield;
+    }
+    // Shock framing only corroborates: it is added to accounts that already
+    // carry a signal, never on its own.
+    for (const d of batch) {
+      const kinds = evidence.get(normalizeUsername(d.username));
+      if (kinds && kinds.size > 0 && hasManipulativeFraming(d.content)) kinds.add('framing');
+    }
+  }
+  return buildResult(evidence);
+}
+
+/** Coordinated-behavior signals across a batch of comments. */
+export function detectCoordinatedBehavior(
+  batch: ExtractedData[],
+  _platform?: string,
+  options: CoordinationOptions = {},
+): CoordinatedResult {
+  return finish(coordinationSteps(batch, options));
+}
+
+/** Run a step generator to its result. */
+export function finish<T>(steps: Generator<void, T>): T {
+  for (;;) {
+    const step = steps.next();
+    if (step.done) return step.value;
+  }
+}
+
+function buildResult(evidence: Map<string, Set<SignalKind>>): CoordinatedResult {
+  const userEvidence: Record<string, UserEvidence> = {};
+  const pageSignals = new Set<SignalKind>();
+  let pageConfidence: Confidence = 'low';
+
+  for (const [user, kinds] of evidence) {
+    const signals = [...kinds];
+    for (const k of signals) pageSignals.add(k);
+    const ue = evaluateUser(signals);
+    userEvidence[user] = ue;
+    pageConfidence = maxConfidence(pageConfidence, ue.confidence);
+  }
+
+  const order: SignalKind[] = [
+    'duplicate', 'swarm', 'burst', 'usernameCluster', 'vouchChain', 'coUrl', 'coDomain', 'framing',
+  ];
+  return {
+    flags: order.filter((k) => pageSignals.has(k)).map((k) => SIGNAL_FLAGS[k]),
+    confidence: pageConfidence,
+    involvedUsernames: Object.keys(userEvidence),
+    userEvidence,
+  };
+}
+
+/** Confidence + penalty for one user from only that user's own signals. */
+function evaluateUser(signals: SignalKind[]): UserEvidence {
+  // Framing is corroborative: it never counts as an independent signal,
+  // never raises confidence and never fires alone.
+  const core = signals.filter((s) => s !== 'framing');
+  const framing = core.length > 0 && signals.includes('framing');
+  let confidence: Confidence = 'low';
+  let base = 0;
+  for (const s of core) {
+    confidence = maxConfidence(confidence, SIGNAL_CONFIDENCE[s]);
+    base = Math.max(base, SIGNAL_PENALTY[s]);
+  }
+  // Independent signals corroborate each other: bump one level.
+  if (core.length >= 2) {
+    confidence = confidence === 'low' ? 'medium' : 'high';
+  }
+  const penalty =
+    Math.min(MAX_COORDINATION_PENALTY, base + MULTI_SIGNAL_BONUS * Math.max(0, core.length - 1)) +
+    (framing ? FRAMING_BONUS : 0);
+  return { signals: framing ? [...core, 'framing'] : core, confidence, penalty };
+}
+
+/**
+ * Merge coordinated flags into per-username detection results.
+ * Each account is penalized only by its OWN evidence; accounts with no
+ * evidence are left untouched (page-level confidence never bleeds over).
+ */
+export function applyCoordinatedFlags(
+  detectionMap: Map<string, DetectionResult>,
+  coordinated: CoordinatedResult,
+): Map<string, DetectionResult> {
+  if (coordinated.involvedUsernames.length === 0) {
+    return detectionMap;
+  }
+
+  for (const [key, result] of detectionMap) {
+    // Never penalize the same result twice (rescans rebuild the map, but
+    // the primary result can persist across cycles).
+    if (result.coordinated) continue;
+
+    const username = normalizeUsername(result.data?.username ?? key);
+    const ue = coordinated.userEvidence[username];
+    if (!ue) continue;
+
+    detectionMap.set(key, applyEvidence(result, ue));
+  }
+  return detectionMap;
+}
+
+function applyEvidence(result: DetectionResult, ue: UserEvidence): DetectionResult {
+  const userFlags = ue.signals.map((s) => SIGNAL_FLAGS[s]);
+  const mergedFlags = [...new Set([...result.flags, ...userFlags])];
+  const trustScore = Math.max(0, result.trustScore - ue.penalty);
+  const scored = scoreHeuristics({
+    score: 100 - trustScore,
+    flags: mergedFlags,
+  });
+
+  return {
+    ...result,
+    trustScore: scored.trustScore,
+    suspicionLevel: scored.suspicionLevel,
+    recommendation:
+      scored.suspicionLevel === 'low'
+        ? `Part of coordinated activity on this page (${ue.confidence} confidence).`
+        : `Coordinated activity detected (${ue.confidence} confidence). ${scored.recommendation}`,
+    flags: mergedFlags,
+    reason: buildReason(mergedFlags, scored.trustScore),
+    coordinated: true,
+    details: {
+      ...result.details,
+      heuristicScore: scored.trustScore,
+      behaviorScore: 100 - ue.penalty,
+    },
+  };
+}
+
+/**
+ * Apply coordinated flags to a single (floating badge) result.
+ * If the subject has no evidence of their own, page-level awareness is
+ * surfaced as "Page: …" flags without changing their score.
+ */
+export function enrichWithCoordination(
+  result: DetectionResult,
+  coordinated: CoordinatedResult,
+): DetectionResult {
+  if (coordinated.flags.length === 0 || result.coordinated) return result;
+
+  const username = normalizeUsername(result.data?.username ?? '');
+  const ue = username ? coordinated.userEvidence[username] : undefined;
+  if (ue) return applyEvidence(result, ue);
+
+  const pageFlags = [...new Set([...result.flags, ...coordinated.flags.map((f) => `Page: ${f}`)])];
+  return {
+    ...result,
+    flags: pageFlags,
+    reason: buildReason(pageFlags, result.trustScore),
+  };
+}
+
+/** Near-duplicate clustering thresholds. */
+const DUPLICATE_SIMILARITY = 0.7;
+/** Short popular reactions ("this aged well", "first!") are not templates. */
+const DUPLICATE_MIN_TOKENS = 8;
+/** A copy shared by two people is a coincidence; three+ is a campaign signal. */
+const DUPLICATE_MIN_ACCOUNTS = 3;
+
+/**
+ * Lowercased word tokens with punctuation stripped ("Video!" → "video").
+ * NFKC folds full-width / stylized letters that spammers use to dodge
+ * exact matching.
+ */
+export const tokenize = memo(computeTokens);
+
+function computeTokens(text: string): string[] {
+  return text
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}'\s]+/gu, ' ')
+    .split(/\s+/)
+    .map((w) => w.replace(/^'+|'+$/g, ''))
+    .filter(Boolean);
+}
+
+/**
+ * Groups of near-identical comments (single-link clustering at
+ * DUPLICATE_SIMILARITY) that span ≥3 distinct accounts. Comments shorter
+ * than DUPLICATE_MIN_TOKENS never participate.
+ */
+function findDuplicateClusters(dataBatch: ExtractedData[]): string[][] {
+  const eligible = dataBatch
+    .map((d) => ({ user: normalizeUsername(d.username), text: d.content ?? '' }))
+    .filter((e) => e.user && tokenize(e.text).length >= DUPLICATE_MIN_TOKENS)
+    .map((e) => ({ user: e.user, set: wordSetOf(e.text) }))
+    .filter((e) => e.set.size > 0);
+
+  const parent = eligible.map((_, i) => i);
+  const find = (i: number): number => {
+    while (parent[i] !== i) {
+      parent[i] = parent[parent[i]!]!;
+      i = parent[i]!;
+    }
+    return i;
+  };
+
+  for (let i = 0; i < eligible.length; i++) {
+    const a = eligible[i]!.set;
+    for (let j = i + 1; j < eligible.length; j++) {
+      const b = eligible[j]!.set;
+      // Jaccard ≤ min/max size: skip pairs that cannot reach the threshold.
+      if (Math.min(a.size, b.size) < DUPLICATE_SIMILARITY * Math.max(a.size, b.size)) continue;
+      if (setSimilarity(a, b) >= DUPLICATE_SIMILARITY) parent[find(i)] = find(j);
+    }
+  }
+
+  const clusters = new Map<number, Set<string>>();
+  eligible.forEach((e, i) => {
+    const root = find(i);
+    const users = clusters.get(root) ?? new Set<string>();
+    users.add(e.user);
+    clusters.set(root, users);
+  });
+
+  return [...clusters.values()]
+    .filter((users) => users.size >= DUPLICATE_MIN_ACCOUNTS)
+    .map((users) => [...users]);
+}
+
+/** Jaccard similarity of word sets (punctuation/case-insensitive). */
+export function calculateSimilarity(a: string, b: string): number {
+  return setSimilarity(wordSetOf(a), wordSetOf(b));
+}
+
+/** Word set used for similarity: 1–2 letter function words ("a", "is") inflate overlap. */
+const wordSetOf = memo((text: string) => new Set(tokenize(text).filter((w) => w.length > 2)));
+
+function setSimilarity(wordsA: Set<string>, wordsB: Set<string>): number {
+  if (wordsA.size === 0 || wordsB.size === 0) return 0;
+
+  let intersection = 0;
+  for (const w of wordsA) {
+    if (wordsB.has(w)) intersection += 1;
+  }
+  const union = wordsA.size + wordsB.size - intersection;
+  return union > 0 ? intersection / union : 0;
+}
+
+interface TimedItem {
+  item: ExtractedData;
+  index: number;
+  t: number;
+}
+
+/** Items whose timestamps are precise enough for a window of `windowMs`. */
+function preciselyTimed(dataBatch: ExtractedData[], windowMs: number): TimedItem[] {
+  const timed: TimedItem[] = [];
+  dataBatch.forEach((item, index) => {
+    const parsed = parseTimestamp(item.timestamp);
+    // A "3 hours ago" label only says the comment is somewhere inside a
+    // one-hour bucket — it cannot place comments within a 60 s window.
+    // Minute-level labels ("1 minute ago") DO qualify for a 60 s window, so
+    // swarms caught live on YouTube (relative labels only) still register.
+    if (parsed && parsed.precisionMs <= windowMs) {
+      timed.push({ item, index, t: parsed.t });
+    }
+  });
+  return timed.sort((a, b) => a.t - b.t);
+}
+
+/**
+ * Detect reply swarms without mutating the input batch.
+ * Uses timestamps only when they are precise; otherwise uses adjacent
+ * DOM-order clusters of highly similar comments.
+ */
+function detectReplySwarms(dataBatch: ExtractedData[]): ExtractedData[][] {
+  const groups: ExtractedData[][] = [];
+  const used = new Set<number>();
+  const timed = preciselyTimed(dataBatch, SWARM_WINDOW_MS);
+
+  let i = 0;
+  while (i < timed.length) {
+    const cluster = [timed[i]!];
+    let j = i + 1;
+    while (
+      j < timed.length &&
+      timed[j]!.t - cluster[0]!.t < SWARM_WINDOW_MS
+    ) {
+      cluster.push(timed[j]!);
+      j += 1;
+    }
+    // Timing alone is how busy threads look (a viral post gets dozens of
+    // distinct replies a minute). Only the SIMILAR subset of a time cluster,
+    // spanning ≥3 accounts, is a swarm.
+    if (cluster.length >= 4) {
+      for (const members of similarSubgroups(cluster.map((c) => c.item))) {
+        groups.push(members.map((m) => cluster[m]!.item));
+        for (const m of members) used.add(cluster[m]!.index);
+      }
+    }
+    i = Math.max(j, i + 1);
+  }
+
+  // DOM-order fallback: sliding window of 5 comments with high pairwise similarity
+  if (groups.length === 0) {
+    const windowSize = 5;
+    for (let start = 0; start <= dataBatch.length - windowSize; start++) {
+      if (used.has(start)) continue;
+      const windowItems = dataBatch.slice(start, start + windowSize);
+      const users = new Set(
+        windowItems.map((d) => normalizeUsername(d.username ?? '')).filter(Boolean),
+      );
+      if (users.size < 3) continue;
+
+      // Only the similar comments themselves, spanning ≥3 DISTINCT accounts,
+      // are a swarm — one account's own repeats are burst evidence, and the
+      // unrelated neighbours in the window are not implicated. Same length
+      // floor as duplicate detection: runs of short reactions are human.
+      const subgroups = similarSubgroups(windowItems, DUPLICATE_MIN_TOKENS, 0.55);
+      if (subgroups.length > 0) {
+        for (const members of subgroups) groups.push(members.map((m) => windowItems[m]!));
+        break; // one DOM-order swarm signal is enough
+      }
+    }
+  }
+
+  return groups;
+}
+
+/** Content floor/threshold for timing-backed signals (swarm, burst). */
+const TIMED_MIN_TOKENS = 5;
+const TIMED_SIMILARITY = 0.5;
+
+/**
+ * Indices of `items` forming similar-content groups (single-link at
+ * `threshold`, ≥ `minTokens` tokens each) that span ≥3 distinct accounts.
+ */
+function similarSubgroups(
+  items: ExtractedData[],
+  minTokens = TIMED_MIN_TOKENS,
+  threshold = TIMED_SIMILARITY,
+): number[][] {
+  const texts = items.map((d) => d.content ?? '');
+  const long = texts.map((t) => tokenize(t).length >= minTokens);
+  const parent = items.map((_, i) => i);
+  const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i]!)));
+  for (let a = 0; a < items.length; a++) {
+    if (!long[a]) continue;
+    for (let b = a + 1; b < items.length; b++) {
+      if (long[b] && calculateSimilarity(texts[a]!, texts[b]!) >= threshold) parent[find(a)] = find(b);
+    }
+  }
+  const comps = new Map<number, number[]>();
+  items.forEach((_, i) => {
+    if (!long[i]) return;
+    const r = find(i);
+    comps.set(r, [...(comps.get(r) ?? []), i]);
+  });
+  return [...comps.values()].filter(
+    (idx) => idx.length >= 2 && new Set(idx.map((i) => normalizeUsername(items[i]!.username))).size >= 3,
+  );
+}
+
+/**
+ * An account is "bursting" only with CONTENT evidence:
+ *  - ≥3 comments inside 5 minutes (precise timestamps) of which at least two
+ *    are similar (≥ TIMED_SIMILARITY), or
+ *  - ≥2 of its own comments are near-duplicates of each other (templating).
+ * Fast replying alone (an argument, an OP answering questions) is never a
+ * signal. Page subjects / OPs are never flagged.
+ */
+function detectBurstActivity(
+  dataBatch: ExtractedData[],
+  opUsers: Set<string>,
+): string[] {
+  const byUser = new Map<string, ExtractedData[]>();
+  for (const data of dataBatch) {
+    const user = normalizeUsername(data.username ?? '');
+    if (!user || opUsers.has(user)) continue;
+    const list = byUser.get(user) ?? [];
+    list.push(data);
+    byUser.set(user, list);
+  }
+
+  const burstUsers: string[] = [];
+  for (const [user, comments] of byUser) {
+    if (comments.length < BURST_MIN_COMMENTS) continue;
+    if (hasTimeBurst(comments) || hasSelfDuplicates(comments)) {
+      burstUsers.push(user);
+    }
+  }
+  return burstUsers;
+}
+
+function hasTimeBurst(comments: ExtractedData[]): boolean {
+  const timed = preciselyTimed(comments, BURST_WINDOW_MS);
+  for (let i = 0; i + BURST_MIN_COMMENTS - 1 < timed.length; i++) {
+    let end = i + BURST_MIN_COMMENTS - 1;
+    if (timed[end]!.t - timed[i]!.t > BURST_WINDOW_MS) continue;
+    while (end + 1 < timed.length && timed[end + 1]!.t - timed[i]!.t <= BURST_WINDOW_MS) end++;
+    const texts = timed
+      .slice(i, end + 1)
+      .map((x) => x.item.content ?? '')
+      .filter((t) => tokenize(t).length >= TIMED_MIN_TOKENS);
+    for (let a = 0; a < texts.length; a++) {
+      for (let b = a + 1; b < texts.length; b++) {
+        if (calculateSimilarity(texts[a]!, texts[b]!) >= TIMED_SIMILARITY) return true;
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * Accounts vouching for the same contact or named advisor inside one reply
+ * thread (≥2 accounts), or across the page when no thread structure is
+ * available (≥3 accounts). The shared target must appear in at least one
+ * comment with a contact handoff or investment testimonial, so a thread
+ * where several people just mention "Mr Beast" never qualifies.
+ */
+function detectVouchChains(dataBatch: ExtractedData[]): string[] {
+  const groups = new Map<string, ExtractedData[]>();
+  for (const d of dataBatch) {
+    const key = d.threadId ? `thread:${d.threadId}` : 'page';
+    groups.set(key, [...(groups.get(key) ?? []), d]);
+  }
+
+  const members = new Set<string>();
+  for (const [key, items] of groups) {
+    const minAccounts = key === 'page' ? 3 : 2;
+    const usersByTarget = new Map<string, Set<string>>();
+    const evidenced = new Set<string>();
+    for (const d of items) {
+      const user = normalizeUsername(d.username);
+      if (!user || !d.content) continue;
+      const scam = analyzeScam(d.content);
+      for (const target of scam.targets) {
+        const users = usersByTarget.get(target) ?? new Set<string>();
+        users.add(user);
+        usersByTarget.set(target, users);
+        if (scam.contactHandoff || scam.testimonial) evidenced.add(target);
+      }
+    }
+    for (const [target, users] of usersByTarget) {
+      if (evidenced.has(target) && users.size >= minAccounts) {
+        for (const u of users) members.add(u);
+      }
+    }
+  }
+  return [...members];
+}
+
+/**
+ * Mainstream platforms and references people link organically. Exempt from
+ * BOTH co-URL and co-domain: on real threads (UCI YouTube set) several
+ * genuine viewers paste the same video link, and one Wikipedia article cited
+ * by three people is a citation, not a swarm. Copypasta pushing a platform
+ * link is still caught by the duplicate / swarm text signals.
+ */
+const MAINSTREAM_PLATFORMS = new Set([
+  'youtube.com', 'youtu.be', 'x.com', 'twitter.com', 'reddit.com', 'redd.it', 'imgur.com',
+  'steamcommunity.com', 'steampowered.com', 'tiktok.com', 'twitch.tv', 't.co',
+]);
+const REFERENCE_SITES = new Set(['wikipedia.org', 'github.com', 'archive.org', 'google.com', 'archive.ph']);
+
+/** Thresholds: same URL from 3+ accounts; same site from 4+ accounts. */
+const CO_URL_MIN_ACCOUNTS = 3;
+const CO_DOMAIN_MIN_ACCOUNTS = 4;
+
+interface LinkSwarms {
+  coUrl: Set<string>;
+  coDomain: Set<string>;
+}
+
+/**
+ * Co-URL and co-domain swarms over the page batch. An account counted in a
+ * co-URL swarm is never also counted in a co-domain push for that same site.
+ */
+function detectLinkSwarms(dataBatch: ExtractedData[]): LinkSwarms {
+  const pageUrl = dataBatch.find((d) => d.url)?.url;
+  const ownHost = registrableDomain(pageHost(pageUrl));
+  const ownUrl = extractUrls(pageUrl)[0]?.normalized;
+  const usersByUrl = new Map<string, Set<string>>();
+  const byDomain = new Map<string, { users: Set<string>; urls: Set<string> }>();
+
+  for (const d of dataBatch) {
+    const user = normalizeUsername(d.username ?? '');
+    if (!user) continue;
+    for (const link of extractUrls(d.content)) {
+      const site = registrableDomain(link.cleanHost);
+      if (!site) continue;
+      // The page's own site is never a "domain push"; linking back to the
+      // page itself is never a "link swarm".
+      const ownSite = site === ownHost;
+      const mainstream = MAINSTREAM_PLATFORMS.has(site) || ownSite;
+      const reference = REFERENCE_SITES.has(site);
+
+      if (!reference && !mainstream && link.normalized !== ownUrl) {
+        const users = usersByUrl.get(link.normalized) ?? new Set<string>();
+        users.add(user);
+        usersByUrl.set(link.normalized, users);
+      }
+      if (!mainstream && !reference) {
+        const entry = byDomain.get(site) ?? { users: new Set<string>(), urls: new Set<string>() };
+        entry.users.add(user);
+        entry.urls.add(link.normalized);
+        byDomain.set(site, entry);
+      }
+    }
+  }
+
+  const coUrl = new Set<string>();
+  /** site → accounts already counted through a co-URL swarm on it. */
+  const coUrlBySite = new Map<string, Set<string>>();
+  for (const [url, users] of usersByUrl) {
+    if (users.size < CO_URL_MIN_ACCOUNTS) continue;
+    const site = registrableDomain(url.split('/')[0]!);
+    const counted = coUrlBySite.get(site) ?? new Set<string>();
+    for (const u of users) {
+      coUrl.add(u);
+      counted.add(u);
+    }
+    coUrlBySite.set(site, counted);
+  }
+
+  const coDomain = new Set<string>();
+  for (const [site, { users, urls }] of byDomain) {
+    if (users.size < CO_DOMAIN_MIN_ACCOUNTS || urls.size < 2) continue;
+    const already = coUrlBySite.get(site);
+    for (const u of users) if (!already?.has(u)) coDomain.add(u);
+  }
+  return { coUrl, coDomain };
+}
+
+function hasSelfDuplicates(comments: ExtractedData[]): boolean {
+  for (let i = 0; i < comments.length; i++) {
+    for (let j = i + 1; j < comments.length; j++) {
+      const a = comments[i]?.content?.trim() ?? '';
+      const b = comments[j]?.content?.trim() ?? '';
+      if (a.length >= 12 && b.length >= 12 && calculateSimilarity(a, b) >= 0.7) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+/** Accounts sharing a name pattern up to digits ("sam1", "sam22", "sam333"), 3+ per pattern. */
+function detectUsernamePatterns(dataBatch: ExtractedData[]): string[] {
+  const groups = new Map<string, Set<string>>();
+  for (const d of dataBatch) {
+    const name = normalizeUsername(d.username);
+    const pattern = name.replace(/\d+/g, '#');
+    if (!name || !pattern.includes('#')) continue;
+    groups.set(pattern, (groups.get(pattern) ?? new Set<string>()).add(name));
+  }
+  return [...groups.values()].filter((names) => names.size >= 3).flatMap((names) => [...names]);
+}
+
+export interface ParsedTimestamp {
+  /** Epoch ms (for relative labels: estimated). */
+  t: number;
+  /** Uncertainty of `t` — the size of the bucket the label describes. */
+  precisionMs: number;
+}
+
+const UNIT_MS: Record<string, number> = {
+  second: 1_000,
+  minute: 60_000,
+  hour: 3_600_000,
+  day: 86_400_000,
+  week: 604_800_000,
+  month: 2_592_000_000,
+  year: 31_536_000_000,
+};
+
+const ISO_RE =
+  /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?)?(?:Z|[+-]\d{2}:?\d{2})?$/;
+
+/**
+ * Parse a timestamp and report how precise it is.
+ * Only ISO-8601 is accepted for absolute times: `Date.parse` guesses at
+ * free text (e.g. "Nov 3" → year 2001), which is worse than no timestamp.
+ */
+export function parseTimestamp(raw?: string): ParsedTimestamp | null {
+  const s = raw?.trim();
+  if (!s) return null;
+
+  const iso = s.match(ISO_RE);
+  if (iso) {
+    const ms = Date.parse(s);
+    if (Number.isNaN(ms)) return null;
+    const precisionMs = iso[6] !== undefined
+      ? UNIT_MS.second!
+      : iso[4] !== undefined
+        ? UNIT_MS.minute!
+        : UNIT_MS.day!;
+    return { t: ms, precisionMs };
+  }
+
+  // Relative: "2 minutes ago", "1 hour ago"
+  const rel = s
+    .toLowerCase()
+    .match(/(\d+)\s*(second|minute|hour|day|week|month|year)s?\s*ago/);
+  if (rel) {
+    const unitMs = UNIT_MS[rel[2]!]!;
+    return { t: Date.now() - Number(rel[1]) * unitMs, precisionMs: unitMs };
+  }
+
+  return null;
+}
+
+function maxConfidence(a: Confidence, b: Confidence): Confidence {
+  const order = { low: 0, medium: 1, high: 2 };
+  return order[a] >= order[b] ? a : b;
+}
