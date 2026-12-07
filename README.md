@@ -12,9 +12,10 @@ impersonators and coordinated reply swarms on YouTube, Reddit, X, TikTok and
 Steam.** All of the checking happens inside your browser, and nothing you read
 is sent anywhere.
 
-**Install:** the Chrome, Firefox and Edge store listings aren't live yet.
-Until they are, [load a release zip](#install) (about a minute). Seeing a badge
-on a real person? [Report it](https://github.com/wehlz/Spambot-Guard/issues/new/choose).
+**Install:** version 1.1.5 is submitted to the Chrome Web Store and Firefox
+Add-ons and is waiting on their review; store links will appear here once it's
+approved. Until then, [load a release zip](#install) (about a minute). Seeing a
+badge on a real person? [Report it](https://github.com/wehlz/Spambot-Guard/issues/new/choose).
 
 <!-- Store badges: uncomment once the listings are live.
 [![Chrome Web Store](https://img.shields.io/chrome-web-store/v/EXTENSION_ID?label=Chrome%20Web%20Store)](https://chromewebstore.google.com/detail/EXTENSION_ID)
@@ -100,8 +101,9 @@ from a single account with no shared script or link can get through.
 
 ### Install
 
-**Stores:** listings on the Chrome Web Store, Firefox Add-ons and Microsoft
-Edge Add-ons are coming soon. Links will appear here.
+**Stores:** version 1.1.5 is under review at the Chrome Web Store and Firefox
+Add-ons, and links will appear here once it's approved. Edge and Brave can
+install from the Chrome Web Store listing.
 
 **From a release (about 1 minute):** download
 `spambot-guard-<version>-chrome.zip` (Chrome, Edge, Brave) or
