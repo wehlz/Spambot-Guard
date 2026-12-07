@@ -8,7 +8,7 @@ import type { DetectionResult } from '../../types';
 import { DETAILS_CSS, renderDetails } from './details';
 import { icon, type IconName } from './icons';
 import { createHost, shadow } from './shadow';
-import { currentTheme, THEME_CSS } from './theme';
+import { adoptFont, currentTheme, THEME_CSS } from './theme';
 import { hideTooltip, isTooltipPinned, showTooltip, tooltipAnchor } from './tooltip';
 
 export const SUMMARY_ID = 'spambot-guard-badge';
@@ -197,6 +197,8 @@ export function renderSummary(next: PageSummary): void {
   // Attached hosts follow theme changes via refreshTheme; a detached one catches up here.
   if (host.parentNode !== document.body) {
     host.setAttribute('data-theme', currentTheme());
+    // The font of a scanned comment, not <body>'s (serif on X).
+    adoptFont(host, document.querySelector('[data-spambot-guard-scanned]'));
     document.body.append(host);
   }
 }

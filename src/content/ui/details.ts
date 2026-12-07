@@ -134,7 +134,9 @@ export function renderDetails(result: DetectionResult, options: DetailsOptions):
       out.append(list('muted', checks));
     }
   } else {
-    if (own.length > 0) {
+    // Chips say why an account is flagged: an unflagged one with minor
+    // signals (digits in a name) must not wear a "Bot-like account" label.
+    if (own.length > 0 && isFlagged(result)) {
       const chips = el('div', `chips ${result.suspicionLevel}`);
       for (const name of reasonChips(own).slice(0, MAX_CHIPS)) chips.append(el('span', 'chip', name));
       out.append(chips);

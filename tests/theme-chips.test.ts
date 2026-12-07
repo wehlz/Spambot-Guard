@@ -1,8 +1,10 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from 'vitest';
-import { DETAILS_CSS, headline, reasonChips } from '../src/content/ui/details';
+import { DETAILS_CSS, headline, reasonChips, renderDetails } from '../src/content/ui/details';
 import { createHost } from '../src/content/ui/shadow';
-import { classifyBackground, currentTheme, refreshTheme, resolveTheme, setThemePreference, THEME_CSS } from '../src/content/ui/theme';
+import { removeSummary, renderSummary, SUMMARY_ID } from '../src/content/ui/summary';
+import { classifyBackground, currentTheme, fontNear, refreshTheme, resolveTheme, setThemePreference, THEME_CSS } from '../src/content/ui/theme';
+import { hideTooltip, showTooltip, TOOLTIP_ID } from '../src/content/ui/tooltip';
 import { runDetection } from '../src/core';
 
 afterEach(() => {
@@ -72,6 +74,36 @@ describe('appearance preference', () => {
   });
 });
 
+describe('font of hosts attached to <body>', () => {
+  // X sets its font on text elements only: <body> and every container above
+  // the text are the browser's default serif.
+  const xComment = () => {
+    document.body.innerHTML =
+      '<article data-spambot-guard-scanned="c1"><div><div><span style="font-family: Chirp, sans-serif">Name</span></div>' +
+      '<sg-badge data-spambot-guard-inline></sg-badge></div></article>';
+    return document.querySelector<HTMLElement>('sg-badge')!;
+  };
+
+  it('fontNear finds the font the comment text uses, not the bare container font', () => {
+    expect(fontNear(xComment())).toContain('Chirp');
+    expect(fontNear(null)).toBe('');
+  });
+
+  it('the tooltip takes the comment font', () => {
+    const badge = xComment();
+    showTooltip(badge, document.createDocumentFragment());
+    expect(document.getElementById(TOOLTIP_ID)!.style.fontFamily).toContain('Chirp');
+    hideTooltip();
+  });
+
+  it('the page pill takes the comment font', () => {
+    xComment();
+    renderSummary({ targets: [], flagged: 1, authors: 1, subject: null, showSourceContext: true });
+    expect(document.getElementById(SUMMARY_ID)!.style.fontFamily).toContain('Chirp');
+    removeSummary();
+  });
+});
+
 describe('reason chips', () => {
   it('map flag prefixes to plain categories, most severe first', () => {
     expect(reasonChips(['Generic username pattern', 'Contact handoff (telegram)', 'Lookalike domain (paypa1.com)'])).toEqual([
@@ -82,6 +114,22 @@ describe('reason chips', () => {
     expect(reasonChips(['Coordinated domain push (multiple accounts linking same site)'])).toEqual(['Scam link']);
     expect(reasonChips(['Reply swarm detected', 'Coordinated manipulative / shock framing'])).toEqual(['Bot swarm']);
     expect(reasonChips(['Wallet drainer or airdrop phishing', 'Creator impersonation'])).toEqual(['Crypto / money scam', 'Impersonator']);
+  });
+
+  it('an unflagged account with minor signals wears no category chip', () => {
+    // Live r/wallstreetbets case: digits in a handle, grey 80, labelled "Bot-like account".
+    const r = runDetection({ username: 'StockPlay1888', content: "This is the dumbest idea I've ever seen.", platform: 'reddit', url: 'x' });
+    expect(r.trustScore).toBeGreaterThanOrEqual(70);
+    expect(r.flags.length).toBeGreaterThan(0);
+    const minor = document.createElement('div');
+    minor.append(renderDetails(r, { showSourceContext: true }));
+    expect(minor.querySelector('.chips')).toBeNull();
+    expect(minor.textContent).not.toContain('Bot-like account');
+    expect(minor.textContent).toContain('Minor signals only');
+
+    const flagged = document.createElement('div');
+    flagged.append(renderDetails({ ...r, trustScore: 55, suspicionLevel: 'medium' }, { showSourceContext: true }));
+    expect(flagged.querySelector('.chips')?.textContent).toBe('Bot-like account');
   });
 
   it('headline: "Likely scam" only with a scam-family flag on a flagged account', () => {

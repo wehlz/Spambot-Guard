@@ -101,6 +101,40 @@ export function themeAt(el: Element): Theme {
   return backgroundThemeOf(el) ?? theme;
 }
 
+/** How many elements `fontNear` looks through before giving up. */
+const FONT_SEARCH_LIMIT = 200;
+
+const hasOwnText = (el: Element): boolean =>
+  [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && !!n.textContent?.trim());
+
+/**
+ * The font the page actually shows near `el`, for the hosts we attach to
+ * <body> (tooltip, page pill). X sets its font on text elements only, so
+ * <body> alone, and every container above the text, is the browser's
+ * default serif. Falls back to `el`'s own font.
+ */
+export function fontNear(el: Element | null): string {
+  if (!el) return '';
+  const own = getComputedStyle(el).fontFamily;
+  const body = document.body ? getComputedStyle(document.body).fontFamily : '';
+  if (own && own !== body) return own;
+  const scope = el.closest('[data-spambot-guard-scanned]') ?? el.parentElement;
+  let seen = 0;
+  for (const node of scope?.querySelectorAll('*') ?? []) {
+    if (++seen > FONT_SEARCH_LIMIT) break;
+    if (node.closest(INJECTED_SELECTOR) || !hasOwnText(node)) continue;
+    const font = getComputedStyle(node).fontFamily;
+    if (font && font !== body) return font;
+  }
+  return own;
+}
+
+/** Give a <body>-attached host the page's own font (see `fontNear`). */
+export function adoptFont(host: HTMLElement, near: Element | null): void {
+  const font = fontNear(near);
+  if (font) host.style.fontFamily = font;
+}
+
 /** An explicit Light / Dark wins; 'auto' (anything else) follows the host page. */
 export function resolveTheme(pref: unknown, detect: () => Theme = detectTheme): Theme {
   return pref === 'light' || pref === 'dark' ? pref : detect();

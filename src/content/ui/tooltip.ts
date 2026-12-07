@@ -5,7 +5,7 @@
  */
 import { createHost, shadow } from './shadow';
 import { DETAILS_CSS } from './details';
-import { THEME_CSS, themeAt } from './theme';
+import { adoptFont, THEME_CSS, themeAt } from './theme';
 
 export const TOOLTIP_ID = 'spambot-guard-tooltip';
 
@@ -55,6 +55,7 @@ export function showTooltip(target: HTMLElement, content: DocumentFragment, pin 
   // Themed from the badge's own surroundings, not just <html> / <body>:
   // a white card over a dark thread is the one thing it must never be.
   host.setAttribute('data-theme', themeAt(target));
+  adoptFont(host, target);
   if (host.parentNode !== document.body) document.body.append(host);
   anchor = target;
   pinned = pin;
