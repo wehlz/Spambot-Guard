@@ -5,7 +5,7 @@
  */
 import { createHost, shadow } from './shadow';
 import { DETAILS_CSS } from './details';
-import { currentTheme, THEME_CSS } from './theme';
+import { THEME_CSS, themeAt } from './theme';
 
 export const TOOLTIP_ID = 'spambot-guard-tooltip';
 
@@ -52,10 +52,10 @@ export function showTooltip(target: HTMLElement, content: DocumentFragment, pin 
   const root = shadow(host)!;
   root.querySelector('.tip')?.remove();
   root.append(tip);
-  if (host.parentNode !== document.body) {
-    host.setAttribute('data-theme', currentTheme());
-    document.body.append(host);
-  }
+  // Themed from the badge's own surroundings, not just <html> / <body>:
+  // a white card over a dark thread is the one thing it must never be.
+  host.setAttribute('data-theme', themeAt(target));
+  if (host.parentNode !== document.body) document.body.append(host);
   anchor = target;
   pinned = pin;
   position();
@@ -104,4 +104,7 @@ function listen(): void {
   addEventListener('scroll', () => anchor && position(), { capture: true, passive: true });
   addEventListener('resize', () => anchor && position(), { passive: true });
   document.addEventListener('keydown', (e) => e.key === 'Escape' && anchor && hideTooltip(), true);
+  // Never left behind over the page: switching tabs or windows closes it.
+  document.addEventListener('visibilitychange', () => document.hidden && anchor && hideTooltip());
+  addEventListener('blur', () => anchor && !pinned && hideTooltip());
 }

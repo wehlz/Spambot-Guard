@@ -1,13 +1,20 @@
-# Spambot Guard
+<p align="center"><img src="assets/spambot-guard-logo.png" alt="Spambot Guard logo: a blue shield with a three-eyed robot head" width="112"></p>
 
-[![CI](https://github.com/wehlz/Spambot-Guard/actions/workflows/ci.yml/badge.svg)](https://github.com/wehlz/Spambot-Guard/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-22c55e.svg)](LICENSE)
+<h1 align="center">Spambot Guard</h1>
 
-**Flags crypto-scam comments, creator impersonators and bot swarms on YouTube, Reddit, X, TikTok and Steam, scored 100% locally in your browser.**
+<p align="center">
+<a href="https://github.com/wehlz/Spambot-Guard/actions/workflows/ci.yml"><img src="https://github.com/wehlz/Spambot-Guard/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+<a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-22c55e.svg" alt="License: MIT"></a>
+</p>
 
-**Install:** [Download v1.1.0](https://github.com/wehlz/Spambot-Guard/releases/tag/v1.1.0) (Chrome, Brave, Edge, Firefox) ·
-Chrome Web Store, Firefox Add-ons and Edge Add-ons listings coming soon ·
-[Report a false positive](https://github.com/wehlz/Spambot-Guard/issues/new/choose)
+**Spambot Guard is a browser extension that marks comment scams, creator
+impersonators and coordinated reply swarms on YouTube, Reddit, X, TikTok and
+Steam.** Every check runs locally in your browser. It collects no data, needs
+no account and has no servers.
+
+**Install:** store listings (Chrome Web Store, Firefox Add-ons, Microsoft Edge
+Add-ons) are coming soon · [download a release](#install) ·
+[report a false positive](https://github.com/wehlz/Spambot-Guard/issues/new/choose)
 
 <!-- Store badges: uncomment once the listings are live.
 [![Chrome Web Store](https://img.shields.io/chrome-web-store/v/EXTENSION_ID?label=Chrome%20Web%20Store)](https://chromewebstore.google.com/detail/EXTENSION_ID)
@@ -26,37 +33,65 @@ Chrome Web Store, Firefox Add-ons and Edge Add-ons listings coming soon ·
 > coordination check: on a real 5,045-comment run across 33 threads that
 > was 18 comments from 4 accounts. Expect badges under crypto, trading and
 > giveaway content and in Steam trading threads, not on every video. To see
-> that it is working, open the toolbar popup: its **Safe / Caution / Likely
-> automated** counters show every account checked on the page.
+> that it is working, open the toolbar popup: **Checked** counts every
+> comment it read on the page, and **Flagged** stays at 0 on a clean thread.
 
-**Zero telemetry, provably:** the extension makes exactly one network
-request, a daily fetch of a selector file with no cookies and no data about
-you ([`src/utils/remote-config.ts`](src/utils/remote-config.ts)). There are no
-accounts, no analytics and no servers.
+**Contents:**
+[What it detects](#what-it-detects) ·
+[How to use it](#how-to-use-it) ·
+[Privacy & security](#privacy--security) ·
+[Evaluation](#evaluation--benchmark-discipline) ·
+[How it works](#how-it-works) ·
+[Build from source](#build-from-source--reproducibility) ·
+[Fix a selector](#fix-a-broken-selector-in-5-minutes) ·
+[Development](#development)
 
-## What it catches
+## What it detects
+
+### Supported platforms
+
+| Platform | Where it runs |
+|---|---|
+| **YouTube** | Comments and replies under videos (`youtube.com`) |
+| **Reddit** | Post comment threads on new Reddit and old Reddit (`reddit.com`) |
+| **X** | Replies on post pages, plus author headers on timelines (`x.com`, `twitter.com`). Logged-out X hides most replies, so sign in to see them checked |
+| **TikTok** | Comments under videos (`tiktok.com`) |
+| **Steam** | Steam Community comment threads such as Workshop items and profiles (`steamcommunity.com`, `steampowered.com`) |
+
+It runs on these sites only. Everywhere else the extension does nothing and
+can't read the page.
+
+### What it catches
 
 - **Crypto and investment scams.** "Mrs X helped me turn $3k into $41k"
   testimonials, payout shills, recovery scams and wallet-drainer links.
 - **Off-platform handoffs.** Telegram / WhatsApp / Signal handles and links,
   "message her on WhatsApp", `+CC` phone numbers, including stylized,
   homoglyph and `c.h.e.c.k`-spaced versions written to dodge filters.
-- **Phishing links.** Typo-squatted and mixed-script domains
+- **Suspicious links.** Typo-squatted and mixed-script domains
   (`steamcomrnunity.com`, `stеamcommunity.com`), spoofed news sites, and links
   whose text says one site while the link opens another.
-- **Creator impersonators.** `@MrBeast.Giveaway` replying under a MrBeast
-  video, fake "support" accounts threatening your account.
-- **Coordinated rings.** Near-identical comments across 3+ accounts, vouching
-  reply chains and repeated-advisor rings, with per-account evidence: nobody
-  is penalized for what someone else on the page did.
+- **Creator impersonators.** Unicode lookalike and name-stuffed handles such as
+  `@MrBeast.Giveaway` replying under a MrBeast video, and fake "support"
+  accounts threatening your account.
+- **Coordinated rings.** Copy-paste comments across 3+ accounts, reply swarms,
+  vouching reply chains and repeated-advisor rings, with per-account
+  evidence: nobody is penalized for what someone else on the page did.
 
 Hover any badge to see exactly which signals fired. Every rule is
 [listed below](#how-scoring-works) and runs on your machine.
 
-## What it doesn't catch
+### What it leaves alone
 
-Spambot Guard is deliberately narrow. It **does not** flag:
+Spambot Guard is deliberately narrow. Signals that real people trip are capped
+so they can never flag anyone on their own, and it **does not** flag:
 
+- **Normal human replies.** Digits in a handle, emoji, all caps, short
+  "lol" replies and heated arguments are how people write. Shape cues alone
+  never produce a badge.
+- **State-affiliated media and satire.** An optional grey **ℹ State media** or
+  **ℹ Satire** label gives context and **never** changes a score
+  ([details](#source-context-neutral-labels)).
 - **AI-written filler replies** ("Great point! This really highlights…"):
   generic AI-sounding prose is how many people write too.
 - **Generic X reply bots** and engagement farms that post on-topic,
@@ -68,7 +103,181 @@ Spambot Guard is deliberately narrow. It **does not** flag:
 - **Account history.** It sees only what the page shows, so a convincing scam
   from a single account with no shared script or link can go unflagged.
 
-## Real-world results
+## How to use it
+
+### Install
+
+**Stores:** listings on the Chrome Web Store, Firefox Add-ons and Microsoft
+Edge Add-ons are coming soon. Links will appear here.
+
+**From a release (about 1 minute):** download
+`spambot-guard-<version>-chrome.zip` (Chrome, Edge, Brave) or
+`spambot-guard-<version>-firefox.zip` from the
+[latest release](https://github.com/wehlz/Spambot-Guard/releases/latest) and
+unzip it, then:
+
+1. **Chrome / Edge / Brave:** open `chrome://extensions` (Edge:
+   `edge://extensions`, Brave: `brave://extensions`), turn on
+   **Developer mode**, click **Load unpacked** and pick the unzipped folder.
+2. **Firefox:** open `about:debugging#/runtime/this-firefox`, click
+   **Load Temporary Add-on** and pick `manifest.json` from the unzipped
+   folder. Temporary add-ons are removed when Firefox restarts; the Firefox
+   Add-ons listing installs permanently.
+3. **Reload any tab that was already open** on a supported site. The browser
+   only adds the extension to pages loaded after installation.
+
+**From source:** see [Build from source](#build-from-source--reproducibility).
+
+### Understanding badges
+
+Badges appear at the end of each comment's author and timestamp line, never
+in front of a name. By default only flagged accounts get one.
+
+| What you see | Meaning |
+|---|---|
+| **✓** in a grey outline | No scam or bot signals detected. Shown only when **Badges** is set to **All** |
+| **Grey number** (70–100) | Minor signals only, for example digits in a handle. Not flagged |
+| **Yellow number** (40–69) | **Caution:** worth a second look. Weak cues stacked up, or one scam cue |
+| **Red number** (0–39) | **Likely automated:** a concrete scam mechanism or coordination across accounts |
+
+The number is a trust score: 100 minus suspicion points. Hover a badge for the
+details, or click it to pin them open. **Escape**, a click elsewhere or
+moving the pointer away closes the details. They show:
+
+- a headline (**Likely scam** when a scam mechanism fired, **Likely
+  automated**, **Worth a second look** or **Minor signals only**) and the
+  trust score,
+- plain-language categories such as **Off-platform contact**, **Crypto / money
+  scam**, **Scam link**, **Impersonator** or **Bot swarm**,
+- every signal that fired, and for a ✓ the checks that ran and found nothing,
+- the reminder *"A signal, not a verdict."*
+
+Badges and details take on each site's own font and its light, dark or dim
+theme. When anything is flagged, a small **"N flagged"** pill appears in the
+page corner and the toolbar icon shows the same count: amber for caution
+only, red once a likely-automated account is flagged. Click **↓** on the pill
+to jump to the next flagged comment, then use **j / k** to move between
+them. **Esc** gives j / k back to the site, which uses them for its own
+shortcuts. **×** hides the pill until the page reloads.
+
+### Popup controls
+
+Click the toolbar icon to open the popup. The header shows whether it is
+active on the current site, with a switch to turn it off for that site only.
+Below that:
+
+- **Checked / Flagged:** comments read on this page and how many accounts are
+  flagged, with a "likely automated · caution" breakdown when any are.
+- A one-line privacy note linking to [PRIVACY.md](PRIVACY.md).
+
+| Setting | What it does |
+|---|---|
+| **Spambot Guard on** | Main switch. Off pauses checks on every site |
+| **Badges: Flagged / All / Off** | **Flagged** (default) badges only yellow and red accounts; **All** also puts a neutral ✓ or grey score on everyone checked; **Off** hides badges and the page pill |
+| **Collapse likely scams** | Off by default. Folds comments with a lookalike domain, disguised link, off-platform contact handoff, wallet drainer or fake-support pattern behind one line with a **Show anyway** button. Score-only signals (digits in a name, emoji) never fold anything |
+| **Coordination checks** | Reply swarms and copy-paste bot rings across accounts on the page |
+| **Source context labels** | The neutral **ℹ State media** / **ℹ Satire** pills. Never scored |
+| **Appearance: System / Light / Dark** | Theme for the popup and on-page badges. **System** follows each site's own light or dark theme |
+
+**Advanced** (collapsed by default):
+
+- **Page snapshot:** **Download JSON** or **Copy** the analyzed comments
+  as local JSON (hostname only, no profile links). Nothing is uploaded. See
+  [what a snapshot contains](#privacy--security).
+- **Selector rules:** **Built-in**, or **Hotfix revision N** when a selector
+  fix from this repository is active. **Check for fixes** fetches it now
+  instead of waiting for the daily check.
+- **Version:** the installed version.
+
+### FAQ and troubleshooting
+
+**Why does every page say 0 Flagged?** That's expected. Most threads are
+clean, and Spambot Guard only flags strong signals, never just because a
+handle has digits or a comment uses emoji. If **Checked** is above 0, it is
+working. Set **Badges** to **All** to see a ✓ on every account it checked.
+
+**The popup says "Not active on this page" or "Reload the tab to start
+scanning".** Either the tab isn't one of the five supported sites, or it was
+already open when you installed the extension. Reload the tab.
+
+**Checked stays at 0 on a supported site.** Scroll down until the comments
+load: most sites only load them when you reach them. On X, sign in, because
+logged-out X hides most replies. If it still shows 0, the site may have
+changed its page layout. Open **Advanced → Check for fixes** and reload the
+tab. If that doesn't help,
+[open an issue](https://github.com/wehlz/Spambot-Guard/issues/new/choose).
+
+**What are "selector hotfixes"?** Sites rename their HTML often. When that
+breaks comment detection, a fix can ship as a small static JSON file of CSS
+selectors from this repository's `config` branch, without a store update.
+It contains no code, it is checked against a strict schema, and it is used
+only when the built-in rules find no comments at all
+([details](#privacy--security)).
+
+**Can a badge be wrong?** Yes. A badge is a signal, not a verdict, and it is
+tuned to keep false positives on real people near zero (see
+[Evaluation](#evaluation--benchmark-discipline)). If you see one on a real
+person, please
+[report it](https://github.com/wehlz/Spambot-Guard/issues/new/choose).
+
+## Privacy & security
+
+- **100% local.** Comments are read and scored in memory on your device.
+  Usernames, comment text and URLs are never stored, logged or sent anywhere.
+- **No telemetry, no accounts, no servers.** No analytics, crash reports,
+  tracking or ads.
+- **Minimal permissions:** `storage` plus host access to the seven URL
+  patterns of the five supported sites, and nothing else.
+- **No remote code.** The only download is a static JSON file of CSS
+  selectors. It is used only as `querySelector` input and is never executed.
+- **Open and reproducible.** Every store package can be rebuilt
+  byte-for-byte from source ([how](#build-from-source--reproducibility)).
+
+The full policy is in [PRIVACY.md](PRIVACY.md).
+
+| Permission | Why |
+|---|---|
+| `storage` | Saves your settings and the cached selector hotfixes, locally only. |
+| Host access to `youtube.com`, `reddit.com`, `twitter.com`, `x.com`, `tiktok.com`, `steamcommunity.com`, `steampowered.com` | Runs the content script that reads comments and draws badges, on these sites only (never `<all_urls>`). |
+
+No other permissions are requested: there's no `tabs`, `activeTab`, `scripting`,
+`downloads`, `clipboardWrite` or `<all_urls>`. The popup talks to the current
+tab only by sending a message to Spambot Guard's own content script.
+
+**The one network request:** the background worker fetches `config.json`
+from this repo's `config` branch, without cookies
+([`src/utils/remote-config.ts`](src/utils/remote-config.ts)). It needs no host
+permission: GitHub serves the file to any origin, and the request is a plain
+CORS GET with no custom headers, so `raw.githubusercontent.com` never appears
+on the install screen.
+- A valid response is cached for **24 hours**.
+- If the fetch fails (404, offline, invalid document), the extension runs on
+  its built-in selectors and **waits 6 hours** before trying again, so a
+  missing file costs one request rather than one per page.
+- The request sends nothing about you or the page you're on. As with any web
+  request, GitHub sees your IP address.
+
+**Never collected or sent:** page content, usernames, URLs, browsing
+history, analytics or crash reports.
+
+**Snapshot export** (popup → **Advanced** → **Page snapshot** → **Download
+JSON** / **Copy**) creates a local file or clipboard copy, only when you click.
+It contains only the extracted comments (with their scores, any
+source-context labels and their links, query strings removed), the page
+author's handle, the platform, the hostname and the page kind, with no full
+page URL or commenters' profile links. It's used to build labeled test data,
+and it's never uploaded.
+
+## Evaluation & benchmark discipline
+
+Spambot Guard is tuned for one number first: **how often it flags a real
+person**. A missed scam leaves you where you started; a flagged human makes
+the extension harmful. So red needs a concrete scam mechanism or
+coordination, weak cues stop at yellow, and recall comes second. The full
+threat model, data provenance, train/serving-skew controls, labeling protocol
+and model ship gate are in **[docs/METHODOLOGY.md](docs/METHODOLOGY.md)**.
+
+### Real-world results
 
 On a real December 2026 audit of **5,045 comments from 4,147 accounts across
 33 threads** (YouTube, Reddit and Steam, deliberately including crypto and
@@ -81,95 +290,42 @@ trading threads):
 
 18 comments from 4 accounts were flagged, all yellow: three humans (weak cues
 stacking, never red) and a Telegram "mentor" scam ring, three of whose
-accomplice accounts slipped below the duplicate minimums. The full breakdown
-of all 18, data provenance, train/serving-skew controls and the labeling
-protocol are in **[docs/METHODOLOGY.md](docs/METHODOLOGY.md)**.
+accomplice accounts slipped below the duplicate minimums. This is an audit of
+false positives: flagged accounts were checked by hand, and the other authors
+are presumed human rather than individually labeled. Measured recall on real
+data, and any future model, are gated on a thread-grouped, frozen holdout
+with a blind gold set. Both are described in the
+[methodology](docs/METHODOLOGY.md).
 
-## Install
+### Regression test suite
 
-**Stores:** Chrome Web Store, Firefox Add-ons and Edge Add-ons listings are coming soon.
+`npm run eval` scores hand-written cases through the same `src/core`
+pipeline the extension runs: hard-negative humans, obvious bots, and subtle
+bots the heuristics are *expected* to miss. It reports precision, recall, F1
+and **human false-positive rate**, and it guards the scoring logic in CI. It
+is not an accuracy claim: for real-world numbers see
+[Real-world results](#real-world-results). Details:
+[eval/README.md](eval/README.md). For SQL / Power BI / Tableau analysis of
+eval runs, see [analytics/](analytics/README.md).
 
-**From a release (about 1 minute):** download `spambot-guard-1.1.0-chrome.zip` or `spambot-guard-1.1.0-firefox.zip` from
-[Release v1.1.0](https://github.com/wehlz/Spambot-Guard/releases/tag/v1.1.0) and unzip it, then:
+<!-- eval:start (generated by `npm run eval:readme` — do not edit by hand) -->
+> **Seed benchmark — synthetic data.** These numbers come from hand-written regression cases (hard-negative humans, obvious bots, and subtle bots the heuristics are *expected* to miss). They show the scoring logic behaves as designed; they are **not** a real-world accuracy claim. Real labeled snapshots will replace them.
 
-1. **Chrome / Brave / Edge:** open `chrome://extensions` (Edge: `edge://extensions`), turn on **Developer mode**, click **Load unpacked** and pick the unzipped folder.
-2. **Firefox:** open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on** and pick `manifest.json` from the unzipped folder.
+**176 labeled comments** (50 bot / 126 human) · ROC-AUC **0.965**
 
-**From source:** see [Build from source](#build-from-source).
+| Threshold | Precision | Recall | F1 | Human false-positive rate |
+|---|---:|---:|---:|---:|
+| Red badge — "Likely automated" (trust < 40) | 100.0% | 52.0% | 68.4% | **0.0%** (0 of 126 humans; 95% upper bound 3.0%) |
+| Yellow or red (trust < 70) | 100.0% | 92.0% | 95.8% | **0.0%** (0 of 126 humans; 95% upper bound 3.0%) |
 
-## Build from source
+Upper bounds are Wilson 95% intervals. Zero flagged humans in a sample this size is not a 0% rate: ruling out a 0.5% rate needs roughly 770 real humans with none flagged.
 
-These steps rebuild the exact packages uploaded to the stores (AMO reviewers:
-run them inside the unpacked `spambot-guard-<version>-sources.zip`).
+Signals that most often fire on humans in this set: Excessive emojis (12 of 126), Repetitive characters (8 of 126), All caps content (6 of 126).
+<!-- eval:end -->
 
-**Requirements:** Node.js **22** (the version in `.nvmrc`; Node 20 also works)
-and npm 10+. Any OS. No other tools, no network access beyond `npm ci`.
-
-```bash
-npm ci                   # exact dependency versions from package-lock.json
-npm run build:firefox    # Firefox (MV2) → dist/firefox-mv2/
-npm run build            # Chrome / Brave (MV3) → dist/chrome-mv3/
-```
-
-`npm run build-for-amo` is an alias for `npm run build:firefox`. The output in
-`dist/firefox-mv2/` is the content of the Firefox package; `npm run zip:firefox`
-packs it (and the sources zip) into `dist/`. The build bundles and minifies the
-TypeScript in `src/` with [WXT](https://wxt.dev) 0.19 / Vite; nothing is
-downloaded or generated at build time. CI rebuilds from the sources zip on every
-push and fails if any output file differs.
-
-## Using it
-
-- **Badges on flagged accounts only** (the default) or on every commenter
-  ("All comments", a neutral ✓ on unflagged accounts), from the popup.
-- **Page summary.** The corner pill appears only when something is flagged and
-  says how many accounts are; the toolbar icon shows the same count (amber for
-  caution only, red once a high-suspicion account is flagged). Click **↓** to scroll to the next flagged
-  comment, then use **j / k** to move between them (**Esc** gives j / k back to
-  the site, which uses them for its own shortcuts). **×** hides the pill until
-  the page reloads.
-- **Disguised links.** Each link's real destination is read from the link
-  itself, with YouTube, Steam, Reddit, Google and Facebook redirectors
-  unwrapped locally, so `[paypal.com](https://paypa1-login.example)` is
-  caught even though the visible text looks right.
-- **Collapse likely scams** (off by default). Comments with a lookalike
-  domain, disguised link, off-platform contact handoff, wallet-drainer or
-  fake-support pattern fold behind one line with a **Show anyway** button.
-  Score-only signals (digits in a name, emoji) never fold anything.
-- **Per-site switch.** Turn Spambot Guard off for the current site from the
-  popup, or everywhere with the main switch.
-
-## Privacy & permissions
-
-| Permission | Why |
-|---|---|
-| `storage` | Saves your settings and the cached selector hotfixes, locally only. |
-| Host access to `youtube.com`, `reddit.com`, `twitter.com`, `x.com`, `tiktok.com`, `steamcommunity.com`, `steampowered.com` | Runs the content script that reads comments and draws badges, on these sites only (never `<all_urls>`). |
-
-No other permissions are requested: there's no `tabs`, `activeTab`, `scripting`,
-`downloads`, `clipboardWrite` or `<all_urls>`. The popup talks to the current
-tab only by sending a message to Spambot Guard's own content script.
-
-**The one network request:** the background worker fetches `config.json`
-from this repo's `config` branch, without cookies. It needs no host
-permission: GitHub serves the file to any origin, and the request is a plain
-CORS GET with no custom headers, so `raw.githubusercontent.com` never appears
-on the install screen.
-- A valid response is cached for **24 hours**.
-- If the fetch fails (404, offline, invalid document), the extension runs on
-  its built-in selectors and **waits 6 hours** before trying again, so a
-  missing file costs one request rather than one per page.
-- The request sends nothing about you or the page you're on.
-
-**Never collected or sent:** page content, usernames, URLs, browsing
-history, analytics or crash reports. The full policy is in [PRIVACY.md](PRIVACY.md).
-
-**Snapshot export** (popup → *Download page snapshot* / *Copy JSON*) creates a
-local file on request. It contains only the extracted comments (with their
-scores, any source-context labels and their links, query strings removed),
-the page author's handle, the platform, the hostname and the page kind, with
-no full page URL or commenters' profile links. It's used to build labeled
-test data, and it's never uploaded.
+**Help make these numbers real:** export snapshots of threads you know well,
+label them (`npm run eval:import`), and share what you're comfortable sharing
+in a [false-positive report](https://github.com/wehlz/Spambot-Guard/issues/new/choose).
 
 ## How it works
 
@@ -365,8 +521,7 @@ comment *links* to one (`rt.com`, `theonion.com`).
   [`src/core/data/source-context.ts`](src/core/data/source-context.ts); nothing
   is looked up online, and only exact handles and domains match. Changes go
   through a PR with a public source.
-- **Optional.** Turn it off in the popup: *Source context labels (state media /
-  satire)*.
+- **Optional.** Turn it off in the popup: **Source context labels**.
 
 Clicking or hovering a neutral ✓ also lists **what was checked**: scam, handoff
 and impersonation checks (0 signals), how many links were checked for spoofed
@@ -376,35 +531,32 @@ in memory for the tooltip only and never change a score.
 
 </details>
 
-## Regression test suite
+## Build from source & reproducibility
 
-`npm run eval` scores hand-written cases through the same `src/core`
-pipeline the extension runs: hard-negative humans, obvious bots, and subtle
-bots the heuristics are *expected* to miss. It reports precision, recall, F1
-and **human false-positive rate**, and it guards the scoring logic in CI. It
-is not an accuracy claim: for real-world numbers see
-[Real-world results](#real-world-results). Details:
-[eval/README.md](eval/README.md). For SQL / Power BI / Tableau analysis of
-eval runs, see [analytics/](analytics/README.md).
+These steps rebuild the exact packages uploaded to the stores (AMO reviewers:
+run them inside the unpacked `spambot-guard-<version>-sources.zip`).
 
-<!-- eval:start (generated by `npm run eval:readme` — do not edit by hand) -->
-> **Seed benchmark — synthetic data.** These numbers come from hand-written regression cases (hard-negative humans, obvious bots, and subtle bots the heuristics are *expected* to miss). They show the scoring logic behaves as designed; they are **not** a real-world accuracy claim. Real labeled snapshots will replace them.
+**Requirements:** Node.js **22** (the version in [`.nvmrc`](.nvmrc); Node 20
+also works) and npm 10+. Any OS. No other tools, no network access beyond
+`npm ci`.
 
-**176 labeled comments** (50 bot / 126 human) · ROC-AUC **0.965**
+```bash
+npm ci                   # exact dependency versions from package-lock.json
+npm run build            # Chrome / Edge / Brave (MV3) → dist/chrome-mv3/
+npm run build:firefox    # Firefox (MV2)              → dist/firefox-mv2/
+npm run zip              # → dist/spambot-guard-<version>-chrome.zip
+npm run zip:firefox      # → dist/spambot-guard-<version>-firefox.zip + -sources.zip
+```
 
-| Threshold | Precision | Recall | F1 | Human false-positive rate |
-|---|---:|---:|---:|---:|
-| Red badge — "Likely automated" (trust < 40) | 100.0% | 52.0% | 68.4% | **0.0%** (0 of 126 humans; 95% upper bound 3.0%) |
-| Yellow or red (trust < 70) | 100.0% | 92.0% | 95.8% | **0.0%** (0 of 126 humans; 95% upper bound 3.0%) |
+`npm run build-for-amo` is an alias for `npm run build:firefox`. The build
+bundles and minifies the TypeScript in `src/` with [WXT](https://wxt.dev)
+0.19 / Vite. Nothing is downloaded or generated at build time, and the output
+is not obfuscated. CI rebuilds from the sources zip on every push and fails
+if any output file differs. To lint the Firefox package the way AMO does:
 
-Upper bounds are Wilson 95% intervals. Zero flagged humans in a sample this size is not a 0% rate: ruling out a 0.5% rate needs roughly 770 real humans with none flagged.
-
-Signals that most often fire on humans in this set: Excessive emojis (12 of 126), Repetitive characters (8 of 126), All caps content (6 of 126).
-<!-- eval:end -->
-
-**Help make these numbers real:** export snapshots of threads you know well,
-label them (`npm run eval:import`), and share what you're comfortable sharing
-in a [false-positive report](https://github.com/wehlz/Spambot-Guard/issues/new/choose).
+```bash
+npm run lint:firefox     # web-ext lint --warnings-as-errors on dist/firefox-mv2/
+```
 
 ## Fix a broken selector in 5 minutes
 

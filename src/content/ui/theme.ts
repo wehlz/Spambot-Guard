@@ -51,14 +51,54 @@ export function classifyBackground(r: number, g: number, b: number): Theme {
   return luminance >= 0.01 && b > r + 10 ? 'dim' : 'dark';
 }
 
-/** The first opaque background of <html> / <body>, else the OS preference. */
+const rgbaOf = (color: string): number[] | null => {
+  const rgba = color.match(/[\d.]+/g)?.map(Number);
+  return rgba && rgba.length >= 3 ? rgba : null;
+};
+
+/** The theme of `el`'s own opaque background, else null. */
+function ownBackground(el: Element): Theme | null {
+  const rgba = rgbaOf(getComputedStyle(el).backgroundColor);
+  return rgba && (rgba[3] ?? 1) > 0.5 ? classifyBackground(rgba[0]!, rgba[1]!, rgba[2]!) : null;
+}
+
+/** The first opaque background from `el` up to <html>, else null. */
+export function backgroundThemeOf(el: Element | null): Theme | null {
+  for (let node = el; node; node = node.parentElement) {
+    const found = ownBackground(node);
+    if (found) return found;
+  }
+  return null;
+}
+
+/**
+ * The page theme. <html> / <body> first; apps that paint their background
+ * further in (new Reddit) are read from the middle of the viewport, then
+ * from the text colour (light text means a dark page); the OS preference last.
+ */
 export function detectTheme(): Theme {
   for (const el of [document.documentElement, document.body]) {
-    if (!el) continue;
-    const rgba = getComputedStyle(el).backgroundColor.match(/[\d.]+/g)?.map(Number);
-    if (rgba && rgba.length >= 3 && (rgba[3] ?? 1) > 0.5) return classifyBackground(rgba[0]!, rgba[1]!, rgba[2]!);
+    const found = el && ownBackground(el);
+    if (found) return found;
+  }
+  const probe = document.elementFromPoint?.(innerWidth / 2, innerHeight / 2);
+  const inner = probe && !probe.closest(INJECTED_SELECTOR) ? backgroundThemeOf(probe) : null;
+  if (inner) return inner;
+  const text = document.body && rgbaOf(getComputedStyle(document.body).color);
+  if (text && (text[3] ?? 1) > 0.5) {
+    const luminance = 0.2126 * linear(text[0]!) + 0.7152 * linear(text[1]!) + 0.0722 * linear(text[2]!);
+    if (luminance > 0.5) return 'dark';
   }
   return globalThis.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
+/**
+ * The theme right where `el` sits (a badge inside a dark comment card on an
+ * otherwise light page, or the reverse). A forced Light / Dark still wins.
+ */
+export function themeAt(el: Element): Theme {
+  if (preference === 'light' || preference === 'dark') return preference;
+  return backgroundThemeOf(el) ?? theme;
 }
 
 /** An explicit Light / Dark wins; 'auto' (anything else) follows the host page. */

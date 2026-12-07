@@ -9,6 +9,7 @@ import type { ContextLabel, DetectionResult } from '../../types';
 import { isStaleNode, visibleText } from '../../utils/dom-helpers';
 import { CLEAR_TOOLTIP_TEXT, contextText, isClearResult, isFlagged, renderDetails } from './details';
 import { icon } from './icons';
+import { AUTHOR_HEADER, badgeSlot, type BadgeSlot } from './placement';
 import { usernameFallbacks, type PageScanResult } from './scan';
 import { createHost, shadow } from './shadow';
 import { THEME_CSS } from './theme';
@@ -17,12 +18,6 @@ import { hideTooltip, isTooltipPinned, showTooltip, showTooltipSoon, tooltipAnch
 export const BADGE_TAG = 'sg-badge';
 const BADGE_ATTR = 'data-spambot-guard-inline';
 const BADGE = `${BADGE_TAG}[${BADGE_ATTR}]`;
-
-/**
- * Author headers that hold several links to the same account (X: display
- * name + @handle). Each header gets one badge; a quoted post has its own.
- */
-const AUTHOR_HEADER = '[data-testid="User-Name"], [data-testid="UserName"]';
 
 /**
  * Yellow / red tints only for flagged accounts; low and clear stay neutral
@@ -43,7 +38,8 @@ const CSS = `
 `;
 
 /** On the host itself: page CSS outranks :host rules, inline !important does not. */
-const HOST_STYLE = 'display:inline-block!important;margin:0 0 0 6px!important;vertical-align:middle!important;position:relative!important;z-index:10!important;';
+const HOST_STYLE =
+  'display:inline-block!important;margin:0 0 0 6px!important;vertical-align:middle!important;white-space:nowrap!important;flex:none!important;position:relative!important;z-index:10!important;';
 
 const results = new WeakMap<HTMLElement, DetectionResult>();
 const painted = new WeakMap<HTMLElement, string>();
@@ -180,13 +176,17 @@ function listenForClicks(): void {
   }
 }
 
-/** The badge already in `anchor`'s author header, or right next to it. */
-function existingBadge(anchor: Element): HTMLElement | null {
-  const inHeader = anchor.closest(AUTHOR_HEADER)?.querySelector(BADGE);
+/**
+ * The badge already in this slot: in the X author header (one per header;
+ * a quoted post has its own), or right at the slot.
+ */
+function existingBadge({ el, mode }: BadgeSlot): HTMLElement | null {
+  const inHeader = el.closest(AUTHOR_HEADER)?.querySelector(BADGE);
   if (inHeader) return inHeader as HTMLElement;
-  const next = anchor.nextElementSibling;
+  if (mode === 'append') return el.querySelector(`:scope > ${BADGE}`);
+  const next = el.nextElementSibling;
   if (next?.matches(BADGE)) return next as HTMLElement;
-  return anchor.parentElement?.querySelector(`:scope > ${BADGE}`) ?? null;
+  return el.parentElement?.querySelector(`:scope > ${BADGE}`) ?? null;
 }
 
 /**
@@ -202,10 +202,10 @@ function inlineAnchor(root: HTMLElement): HTMLElement | null {
   return null;
 }
 
-/** Place or update the badge after `target`; true when one was inserted. */
-function upsert(target: HTMLElement, result: DetectionResult, touched: Set<HTMLElement>): boolean {
+/** Place or update the badge at `slot`; true when one was inserted. */
+function upsert(slot: BadgeSlot, result: DetectionResult, touched: Set<HTMLElement>): boolean {
   if (flaggedOnly && !isFlagged(result)) return false;
-  let existing = existingBadge(target);
+  let existing = existingBadge(slot);
   // A badge some other copy of the script drew (no shadow root we own): replace it.
   if (existing && !shadow(existing)) {
     existing.remove();
@@ -217,7 +217,8 @@ function upsert(target: HTMLElement, result: DetectionResult, touched: Set<HTMLE
     return false;
   }
   const badge = createBadge(result);
-  target.after(badge);
+  if (slot.mode === 'append') slot.el.append(badge);
+  else slot.el.after(badge);
   touched.add(badge);
   return true;
 }
@@ -225,18 +226,20 @@ function upsert(target: HTMLElement, result: DetectionResult, touched: Set<HTMLE
 /** Reconcile the page's badges with a scan; returns how many were inserted. */
 export function renderInlineBadges(page: PageScanResult): number {
   const touched = new Set<HTMLElement>();
-  const anchors = new Set<HTMLElement>();
+  const slots = new Set<HTMLElement>();
   let inserted = 0;
+  const platform = page.comments[0]?.platform ?? page.batch[0]?.platform ?? '';
 
   for (const entry of page.entries) {
     const result = page.map.get(normalizeUsername(entry.data.username));
     const target = entry.anchorIsRoot ? inlineAnchor(entry.anchor) : entry.anchor;
-    if (!result || !target?.isConnected || anchors.has(target)) continue;
-    anchors.add(target);
-    if (upsert(target, result, touched)) inserted += 1;
+    if (!result || !target?.isConnected) continue;
+    const slot = badgeSlot(platform, target, entry.root);
+    if (slots.has(slot.el)) continue;
+    slots.add(slot.el);
+    if (upsert(slot, result, touched)) inserted += 1;
   }
 
-  const platform = page.comments[0]?.platform ?? page.batch[0]?.platform ?? '';
   for (const selector of usernameFallbacks(platform)) {
     let nodes: NodeListOf<Element>;
     try {
@@ -247,7 +250,7 @@ export function renderInlineBadges(page: PageScanResult): number {
     for (const node of nodes) {
       if (isStaleNode(node, platform)) continue;
       const result = page.map.get(normalizeUsername(visibleText(node)));
-      if (result && node instanceof HTMLElement && upsert(node, result, touched)) inserted += 1;
+      if (result && node instanceof HTMLElement && upsert(badgeSlot(platform, node), result, touched)) inserted += 1;
     }
   }
 
