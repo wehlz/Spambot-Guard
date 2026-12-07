@@ -22,10 +22,8 @@ Add-ons) are coming soon · [download a release](#install) ·
 [![Edge Add-ons](https://img.shields.io/badge/Edge%20Add--ons-available-0078d7)](https://microsoftedge.microsoft.com/addons/detail/EXTENSION_ID)
 -->
 
-<!-- Media: uncomment once docs/media/demo.gif and docs/media/before-after.png are added.
-<p align="center"><img src="docs/media/demo.gif" alt="Spambot Guard flagging a crypto-scam reply ring under a YouTube video" width="720"></p>
+<p align="center"><img src="docs/media/demo.gif" alt="Spambot Guard flagging a creator impersonator and a crypto-scam testimonial under a YouTube video, showing why on click, then folding them behind Show anyway" width="720"></p>
 <p align="center"><img src="docs/media/before-after.png" alt="The same comment section without and with Spambot Guard" width="720"></p>
--->
 
 > [!NOTE]
 > **Silence is normal.** In the default mode most pages show nothing at all.
