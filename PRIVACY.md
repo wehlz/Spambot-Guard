@@ -58,7 +58,7 @@ Spambot Guard receives nothing from it.
 
 ## Optional snapshot export
 
-The popup offers **Download page snapshot (JSON)** and **Copy JSON**. These
+The popup offers **Download JSON** and **Copy**. These
 only run when you click them. They save the comments analyzed on the current
 page (usernames, comment text, timestamps, scores, any source-context
 matches, the links inside comments with their query strings removed, and the
