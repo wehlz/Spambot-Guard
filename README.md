@@ -123,16 +123,17 @@ unzip it, then:
 
 ### Screenshots
 
-These use the same sample thread as the demo above.
+The YouTube shot uses the sample thread from the demo above. The X, Steam and
+Reddit shots are live pages, with other people's names and faces blurred.
 
 <table>
   <tr>
-    <td align="center" width="50%"><a href="assets/store/screenshots/01-scam-detection.png"><img src="assets/store/screenshots/01-scam-detection.png" alt="Dark YouTube thread: an impersonator's scam reply flagged with a red badge and the evidence popover open, human comments unbadged"></a><br><sub>Scam detection with the evidence popover</sub></td>
-    <td align="center" width="50%"><a href="assets/store/screenshots/02-auto-collapse.png"><img src="assets/store/screenshots/02-auto-collapse.png" alt="Two likely scams folded behind Show anyway bars between untouched human comments"></a><br><sub>Optional auto-collapse</sub></td>
+    <td align="center" width="50%"><a href="assets/store/screenshots/01-scam-detection.png"><img src="assets/store/screenshots/01-scam-detection.png" alt="Sample YouTube thread: an impersonator's scam reply flagged with a red badge and the evidence popover open, human comments unbadged"></a><br><sub>YouTube (sample thread): a scam reply and why it was flagged</sub></td>
+    <td align="center" width="50%"><a href="assets/store/screenshots/02-x-replies.png"><img src="assets/store/screenshots/02-x-replies.png" alt="Live X post: a grey 80 badge on an account whose handle ends in digits, with the popover reading Minor signals only, not enough to flag this account"></a><br><sub>X: digits in a handle stay grey, never flagged</sub></td>
   </tr>
   <tr>
-    <td align="center" width="50%"><a href="assets/store/screenshots/03-popup-dark.png"><img src="assets/store/screenshots/03-popup-dark.png" alt="Dark popup showing Active on YouTube, 8 checked and 2 flagged, with the settings"></a><br><sub>Dark popup with live counts</sub></td>
-    <td align="center" width="50%"><a href="assets/store/screenshots/04-popup-light.png"><img src="assets/store/screenshots/04-popup-light.png" alt="Light popup and light thread with matching light badges"></a><br><sub>Light theme</sub></td>
+    <td align="center" width="50%"><a href="assets/store/screenshots/03-steam-community.png"><img src="assets/store/screenshots/03-steam-community.png" alt="Live Steam Workshop comments with a grey check on each commenter and the popover listing the checks that ran, including Checked across 8 authors"></a><br><sub>Steam Community: every check explained</sub></td>
+    <td align="center" width="50%"><a href="assets/store/screenshots/04-reddit.png"><img src="assets/store/screenshots/04-reddit.png" alt="Live Reddit thread with a grey check popover reading Checked across 25 authors, no coordination by this account, and a grey 80 badge further down"></a><br><sub>Reddit: checks across the whole thread</sub></td>
   </tr>
 </table>
 
