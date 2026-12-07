@@ -63,6 +63,84 @@ describe('Reddit: badge trails the timestamp', () => {
     expect(document.querySelectorAll(BADGE)).toHaveLength(2);
   });
 
+  /**
+   * Live shreddit markup: a text-less avatar link first, then the meta row
+   * with the handle, a bullet and <faceplate-timeago>, whose <time> lives in
+   * its own shadow root (no light-DOM timestamp link).
+   */
+  function liveShreddit(author: string, text: string, metaWrap = (m: string) => m): string {
+    return `
+      <shreddit-comment author="${author}">
+        <a slot="commentAvatar" href="/user/${author}/"><img alt=""></a>
+        ${metaWrap(`<div slot="commentMeta"><a href="/user/${author}/">${author}</a><span>•</span><faceplate-timeago ts="2026-12-05T12:00:00Z"></faceplate-timeago></div>`)}
+        <div slot="comment"><p>${text}</p></div>
+      </shreddit-comment>`;
+  }
+  const withShadowTime = () => {
+    for (const t of document.querySelectorAll('faceplate-timeago')) {
+      if (!t.shadowRoot) t.attachShadow({ mode: 'open' }).innerHTML = '<time datetime="2026-12-05T12:00:00Z">21h ago</time>';
+    }
+  };
+
+  it('live shreddit: after <faceplate-timeago> at the end of commentMeta, never after the avatar', () => {
+    document.body.innerHTML = liveShreddit('Roadjunkie09', 'Drove that route last spring, the detour is worth it.');
+    withShadowTime();
+    renderInlineBadges(buildPageData('reddit'));
+
+    expect(document.querySelectorAll(BADGE)).toHaveLength(1);
+    const badge = document.querySelector(BADGE)!;
+    const meta = document.querySelector('[slot="commentMeta"]')!;
+    expect(meta.lastElementChild).toBe(badge);
+    expect(badge.previousElementSibling?.tagName).toBe('FACEPLATE-TIMEAGO');
+    const avatar = document.querySelector('[slot="commentAvatar"]')!;
+    expect(avatar.nextElementSibling?.matches(BADGE)).toBe(false);
+    expect(follows(badge, meta.querySelector('a')!)).toBe(true);
+  });
+
+  it('live shreddit: commentMeta nested below the comment still gets the badge at its end', () => {
+    document.body.innerHTML = liveShreddit('nested_meta', 'Meta row wrapped one level deeper.', (m) => `<div class="row"><div>${m}</div></div>`);
+    withShadowTime();
+    renderInlineBadges(buildPageData('reddit'));
+    const meta = document.querySelector('[slot="commentMeta"]')!;
+    expect(meta.lastElementChild?.matches(BADGE)).toBe(true);
+    expect(document.querySelectorAll(BADGE)).toHaveLength(1);
+  });
+
+  it('live shreddit: a nested reply never borrows its parent meta row (and vice versa)', () => {
+    document.body.innerHTML = liveShreddit('parent_live', 'Parent text.').replace(
+      '</shreddit-comment>',
+      `${liveShreddit('child_live', 'Child reply text.')}</shreddit-comment>`,
+    );
+    renderInlineBadges(buildPageData('reddit'));
+    const metas = document.querySelectorAll('[slot="commentMeta"]');
+    expect(metas).toHaveLength(2);
+    for (const meta of metas) expect(meta.querySelectorAll(`:scope > ${BADGE}`)).toHaveLength(1);
+  });
+
+  it('shreddit without commentMeta: after <faceplate-timeago>', () => {
+    document.body.innerHTML = `
+      <shreddit-comment author="no_meta">
+        <a href="/user/no_meta/"><img alt=""></a>
+        <div class="row"><a href="/user/no_meta/">no_meta</a> <faceplate-timeago ts="2026-12-05T12:00:00Z"></faceplate-timeago></div>
+        <div slot="comment"><p>No meta slot here.</p></div>
+      </shreddit-comment>`;
+    renderInlineBadges(buildPageData('reddit'));
+    expect(document.querySelector(BADGE)!.previousElementSibling?.tagName).toBe('FACEPLATE-TIMEAGO');
+  });
+
+  it('shreddit without meta or timestamp: after the visible handle wrapper, skipping the avatar', () => {
+    document.body.innerHTML = `
+      <shreddit-comment author="handle_only">
+        <a href="/user/handle_only/"><img alt=""></a>
+        <div class="row"><faceplate-hovercard><a href="/user/handle_only/">handle_only</a></faceplate-hovercard><span>•</span></div>
+        <div slot="comment"><p>Only a handle.</p></div>
+      </shreddit-comment>`;
+    renderInlineBadges(buildPageData('reddit'));
+    const badge = document.querySelector(BADGE)!;
+    expect(badge.previousElementSibling?.tagName).toBe('FACEPLATE-HOVERCARD');
+    expect(document.querySelector('shreddit-comment > a')!.nextElementSibling?.matches(BADGE)).toBe(false);
+  });
+
   it('old Reddit: appended at the end of the tagline', () => {
     document.body.innerHTML = `
       <div class="comment"><div class="entry">
@@ -140,6 +218,12 @@ describe('other platforms: trailing end of the header row', () => {
     expect(style.getPropertyValue('white-space')).toBe('nowrap');
     expect(style.getPropertyValue('vertical-align')).toBe('middle');
     expect(style.getPropertyValue('flex-shrink')).toBe('0');
+
+    // A page script that strips the gap gets it back on the next scan.
+    style.cssText = 'margin:0';
+    renderInlineBadges(buildPageData('reddit'));
+    expect(style.getPropertyValue('margin-left')).toBe('6px');
+    expect(style.getPropertyValue('vertical-align')).toBe('middle');
   });
 });
 

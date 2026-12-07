@@ -26,14 +26,43 @@ function timestampSlot(time: Element | null, within: Element): BadgeSlot | null 
   return asSlot(link && within.contains(link) ? link : time);
 }
 
-function redditSlot(root: HTMLElement): BadgeSlot | null {
-  if (root.tagName === 'SHREDDIT-COMMENT') {
-    // Slotted children are direct children, so a nested reply's meta row never matches.
-    const meta = root.querySelector(':scope > [slot="commentMeta"]');
-    if (!meta) return null;
-    // No timestamp yet: the end of the meta row is still past the username.
-    return timestampSlot(meta.querySelector('faceplate-timeago') ?? meta.querySelector('time'), meta) ?? asSlot(meta, 'append');
+/** The first match inside `root` that belongs to `root`, not to a nested reply. */
+function ownMatch(root: HTMLElement, selector: string, nested: string): Element | null {
+  for (const el of root.querySelectorAll(selector)) {
+    if (el.parentElement?.closest(nested) === root) return el;
   }
+  return null;
+}
+
+const SHREDDIT = 'shreddit-comment';
+
+/**
+ * New Reddit. The first `/user/` link in a comment is the text-less avatar,
+ * right in front of the handle, so it is never a target. In order: the end
+ * of the comment's own `[slot="commentMeta"]` row (after the timestamp,
+ * flair and bullets, at any depth); else after its timestamp; else after
+ * the wrapper of the visible handle.
+ */
+function shredditSlot(root: HTMLElement): BadgeSlot | null {
+  const meta = ownMatch(root, '[slot="commentMeta"]', SHREDDIT);
+  if (meta) return asSlot(meta, 'append');
+
+  const time = ownMatch(root, 'faceplate-timeago', SHREDDIT) ?? ownMatch(root, 'time', SHREDDIT);
+  if (time) return timestampSlot(time, root);
+
+  for (const link of root.querySelectorAll('a[href*="/user/"]')) {
+    if (link.parentElement?.closest(SHREDDIT) !== root) continue;
+    if (link.closest('[slot="commentAvatar"]') || !link.textContent?.trim()) continue;
+    // Climb single-child wrappers (faceplate-hovercard, span) to the handle's wrapper.
+    let el: Element = link;
+    while (el.parentElement && el.parentElement !== root && el.parentElement.childElementCount === 1) el = el.parentElement;
+    return asSlot(el);
+  }
+  return null;
+}
+
+function redditSlot(root: HTMLElement): BadgeSlot | null {
+  if (root.tagName === 'SHREDDIT-COMMENT') return shredditSlot(root);
   if (root.classList.contains('comment')) {
     // Old Reddit: the end of the comment's own tagline.
     return asSlot(root.querySelector(':scope > .entry > .tagline, :scope > .entry .tagline'), 'append');

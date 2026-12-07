@@ -37,7 +37,11 @@ const CSS = `
   .context { margin-left: 4px; font-weight: 500; background: var(--sg-subtle); border: 1px solid var(--sg-border); color: var(--sg-muted); }
 `;
 
-/** On the host itself: page CSS outranks :host rules, inline !important does not. */
+/**
+ * On the host itself: page CSS outranks :host rules, inline !important does
+ * not. Every badge, on every site and placement path, keeps a 6px gap from
+ * the text before it.
+ */
 const HOST_STYLE =
   'display:inline-block!important;margin:0 0 0 6px!important;vertical-align:middle!important;white-space:nowrap!important;flex:none!important;position:relative!important;z-index:10!important;';
 
@@ -212,6 +216,8 @@ function upsert(slot: BadgeSlot, result: DetectionResult, touched: Set<HTMLEleme
     existing = null;
   }
   if (existing) {
+    // The gap is part of the contract: restore it if a page script rewrote our style.
+    if (existing.style.getPropertyValue('margin-left') !== '6px') existing.style.cssText = HOST_STYLE;
     if (!touched.has(existing)) paint(existing, result);
     touched.add(existing);
     return false;
