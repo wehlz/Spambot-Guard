@@ -7,6 +7,7 @@ import { configManager } from '../../content/config-manager';
 import { HIGH_SUSPICION_LABEL } from '../../core/scorer';
 import { isPageSnapshot } from '../../core/snapshot';
 import type { ExtensionSettings } from '../../types';
+import { getPlatform } from '../../utils/dom-helpers';
 import { DONATION_LINKS } from '../../utils/donations';
 import { warn } from '../../utils/logger';
 import { MESSAGE, NO_CONTENT_SCRIPT_MESSAGE, type PageStatsResponse } from '../../utils/messages';
@@ -43,13 +44,27 @@ const SUPPORTED = 'YouTube, Reddit, X, TikTok or Steam';
 
 let settings: ExtensionSettings;
 let platform = '';
+/**
+ * A supported site whose tab didn't answer: it was open before install
+ * (Chrome injects on the next load), so it needs one reload.
+ */
+let needsReload = false;
 let prepared: { json: string; filename: string; summary: string } | null = null;
 let snapshotError = NO_CONTENT_SCRIPT_MESSAGE;
 let stats: PageStatsResponse['stats'] | undefined;
 
+/**
+ * The active tab. Without the "tabs" permission its `url` is only filled in
+ * on the five supported sites (our host permissions), else undefined.
+ */
+async function activeTab(): Promise<{ id?: number; url?: string } | undefined> {
+  const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
+  return tab;
+}
+
 /** Ask the active tab's content script; undefined when there is none. */
 async function askTab<T>(type: string): Promise<T | undefined> {
-  const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
+  const tab = await activeTab();
   if (tab?.id === undefined) return undefined;
   try {
     return (await browser.tabs.sendMessage(tab.id, { type })) as T;
@@ -73,11 +88,13 @@ function render(): void {
   }
   $('site-status').textContent = !settings.enabled
     ? 'Paused everywhere'
-    : !platform
-      ? 'Not active on this page'
-      : siteOn
-        ? `Active on ${site}`
-        : `Off on ${site}`;
+    : needsReload
+      ? 'Reload this tab to start scanning'
+      : !platform
+        ? 'Not active on this page'
+        : siteOn
+          ? `Active on ${site}`
+          : `Off on ${site}`;
   renderMetrics();
 }
 
@@ -93,9 +110,11 @@ function renderMetrics(): void {
     breakdown.hidden = true;
     idle.textContent = !settings.enabled
       ? 'Paused. Turn Spambot Guard on to check comments.'
-      : platform
-        ? `Off on ${SITE_NAMES[platform] ?? platform}. Use the switch above to check this site.`
-        : `Open a comment thread on ${SUPPORTED} to see results here.`;
+      : needsReload
+        ? 'Tabs opened before Spambot Guard was installed need one refresh.'
+        : platform
+          ? `Off on ${SITE_NAMES[platform] ?? platform}. Use the switch above to check this site.`
+          : `Open a comment thread on ${SUPPORTED} to see results here.`;
     return;
   }
   const m = pageMetrics(stats!);
@@ -135,6 +154,7 @@ async function loadStats(): Promise<void> {
   const response = await askTab<PageStatsResponse>(MESSAGE.pageStats);
   platform = response?.platform ?? '';
   stats = response?.stats;
+  needsReload = !response && getPlatform((await activeTab().catch(() => undefined))?.url ?? '') !== 'unknown';
   render();
 }
 
