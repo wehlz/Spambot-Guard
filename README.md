@@ -126,6 +126,19 @@ unzip it, then:
 
 **From source:** see [Build from source](#build-from-source--reproducibility).
 
+### Screenshots
+
+<table>
+  <tr>
+    <td align="center" width="50%"><a href="assets/store/screenshots/01-scam-detection.png"><img src="assets/store/screenshots/01-scam-detection.png" alt="Dark YouTube thread: an impersonator's scam reply flagged with a red badge and the evidence popover open, human comments unbadged"></a><br><sub>Scam detection with the evidence popover</sub></td>
+    <td align="center" width="50%"><a href="assets/store/screenshots/02-auto-collapse.png"><img src="assets/store/screenshots/02-auto-collapse.png" alt="Two likely scams folded behind Show anyway bars between untouched human comments"></a><br><sub>Optional auto-collapse</sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="50%"><a href="assets/store/screenshots/03-popup-dark.png"><img src="assets/store/screenshots/03-popup-dark.png" alt="Dark popup showing Active on YouTube, 8 checked and 2 flagged, with the settings"></a><br><sub>Dark popup with live counts</sub></td>
+    <td align="center" width="50%"><a href="assets/store/screenshots/04-popup-light.png"><img src="assets/store/screenshots/04-popup-light.png" alt="Light popup and light thread with matching light badges"></a><br><sub>Light theme</sub></td>
+  </tr>
+</table>
+
 ### Understanding badges
 
 Badges appear at the end of each comment's author and timestamp line, never
