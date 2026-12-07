@@ -18,11 +18,12 @@ import {
   type CoordinatedResult,
 } from '../core';
 import type { DetectionResult, ExtensionSettings, ExtractedData, PageStats, SupportedPlatform } from '../types';
-import { debounce, getPlatform, INJECTED_SELECTOR, isStaleNode } from '../utils/dom-helpers';
+import { debounce, getPlatform, INJECTED_SELECTOR } from '../utils/dom-helpers';
 import { debug } from '../utils/logger';
 import { serialTask } from '../utils/serial-task';
 import { loadSettings, mergeSettings } from '../utils/settings';
 import { isMessage, MESSAGE, type PageStatsResponse } from '../utils/messages';
+import { watchCommentsArea } from './comments-area';
 import { configManager } from './config-manager';
 import { extractSubject } from './subject';
 import { placeholderFor, restoreAll, syncCollapsed } from './ui/collapse';
@@ -34,15 +35,6 @@ import { refreshTheme, setThemePreference, watchTheme } from './ui/theme';
 import { invalidateScan, resetScan, scanPage, setInlineScanOverrides, type PageScanResult } from './ui/scan';
 
 type Platform = Exclude<SupportedPlatform, 'unknown'>;
-
-/** The smallest stable element holding every comment; the body until it exists. */
-const COMMENTS_AREA: Record<Platform, string> = {
-  youtube: 'ytd-comments#comments, ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-comments-section"]',
-  reddit: 'shreddit-comment-tree, .commentarea',
-  twitter: '[data-testid="primaryColumn"]',
-  tiktok: '[class*="CommentListContainer"], [data-e2e="comment-list"]',
-  steam: '.commentthread_area, #AppHubContent',
-};
 
 const SCAN_DELAY_MS = 300;
 const SCAN_MAX_WAIT_MS = 1_500;
@@ -60,8 +52,6 @@ let stats: PageStats = EMPTY_STATS;
 /** Coordination result for an unchanged batch (rescans that found nothing new). */
 let coordination: { batch: string; result: CoordinatedResult } | null = null;
 
-const observer = new MutationObserver(onMutations);
-let observed: Element | null = null;
 const scheduleScan = debounce(() => void scan(), SCAN_DELAY_MS, SCAN_MAX_WAIT_MS);
 let scanWhenVisible = false;
 
@@ -91,18 +81,12 @@ function onMutations(records: MutationRecord[]): void {
 }
 
 /**
- * Watch the comments area of the page on screen, falling back to the body
- * until it exists. Never a hidden cached page's area (YouTube keeps the
- * watch page around while you're on Shorts or Home).
+ * The comments container on screen, else the body until it is back (never
+ * a hidden cached page's container: YouTube keeps the watch page around
+ * while you're on Shorts or Home). A container that is removed or hidden
+ * mid-page (SPA navigation) rebinds and rescans.
  */
-function observeCommentsArea(): void {
-  const candidates = document.querySelectorAll(COMMENTS_AREA[platform as Platform]);
-  const area = [...candidates].find((el) => !isStaleNode(el, platform)) ?? document.body;
-  if (!area || area === observed) return;
-  observer.disconnect();
-  observer.observe(area, { childList: true, subtree: true, characterData: true });
-  observed = area;
-}
+const commentsArea = watchCommentsArea(platform, onMutations, () => schedule());
 
 /** FNV-1a over what coordination reads: equal hashes mean an unchanged batch. */
 function batchKey(batch: ExtractedData[]): string {
@@ -175,7 +159,7 @@ function render(page: PageScanResult, subject: DetectionResult | null): void {
 
 const scan = serialTask(async () => {
   if (!activeHere()) return;
-  observeCommentsArea();
+  commentsArea.bind();
   const startedOn = url;
   const started = performance.now();
 
@@ -229,6 +213,9 @@ const scan = serialTask(async () => {
     }
   }
   display = annotatePageChecks(page.map, { coordinationEnabled: settings.coordinatedDetection, timeline }, display);
+
+  // Nothing found: the container may have been swapped while this scan ran.
+  if (page.comments.length === 0) commentsArea.bind();
 
   lastPage = page;
   stats = { safe: 0, caution: 0, bot: 0 };
@@ -327,8 +314,7 @@ function listen(): void {
     }
   });
   addEventListener('pagehide', () => {
-    observer.disconnect();
-    observed = null;
+    commentsArea.disconnect();
     scheduleScan.cancel();
   });
   // Back/forward cache: the page comes back frozen, our observer gone.
