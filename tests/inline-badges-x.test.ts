@@ -141,3 +141,16 @@ describe('unflagged accounts get a neutral mark, not a green "100"', () => {
     expect(badge.dataset.level).toBe('low');
   });
 });
+
+describe('X: badges use the page font', () => {
+  it('a badge in an unstyled X name row takes the font of the tweet text, not the browser serif', () => {
+    // X styles text elements only; the containers a badge sits in have no font.
+    document.body.innerHTML = tweet('janedoe', 'Jane Doe', 'Watching the launch from the beach today.').replace(
+      '<span>Jane Doe</span>',
+      '<span style="font-family: TwitterChirp, sans-serif">Jane Doe</span>',
+    );
+    renderInlineBadges(buildPageData('twitter'));
+    const badge = document.querySelector<HTMLElement>(BADGE)!;
+    expect(badge.style.fontFamily).toContain('TwitterChirp');
+  });
+});

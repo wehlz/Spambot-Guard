@@ -12,7 +12,7 @@ import { icon } from './icons';
 import { AUTHOR_HEADER, badgeSlot, type BadgeSlot } from './placement';
 import { usernameFallbacks, type PageScanResult } from './scan';
 import { createHost, shadow } from './shadow';
-import { THEME_CSS } from './theme';
+import { adoptFont, THEME_CSS } from './theme';
 import { hideTooltip, isTooltipPinned, showTooltip, showTooltipSoon, tooltipAnchor } from './tooltip';
 
 export const BADGE_TAG = 'sg-badge';
@@ -217,7 +217,10 @@ function upsert(slot: BadgeSlot, result: DetectionResult, touched: Set<HTMLEleme
   }
   if (existing) {
     // The gap is part of the contract: restore it if a page script rewrote our style.
-    if (existing.style.getPropertyValue('margin-left') !== '6px') existing.style.cssText = HOST_STYLE;
+    if (existing.style.getPropertyValue('margin-left') !== '6px') {
+      existing.style.cssText = HOST_STYLE;
+      adoptFont(existing, existing);
+    }
     if (!touched.has(existing)) paint(existing, result);
     touched.add(existing);
     return false;
@@ -225,6 +228,8 @@ function upsert(slot: BadgeSlot, result: DetectionResult, touched: Set<HTMLEleme
   const badge = createBadge(result);
   if (slot.mode === 'append') slot.el.append(badge);
   else slot.el.after(badge);
+  // X's name row has no font of its own (browser serif): use the comment's.
+  adoptFont(badge, badge);
   touched.add(badge);
   return true;
 }
