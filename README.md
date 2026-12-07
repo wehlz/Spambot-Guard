@@ -9,12 +9,12 @@
 
 **Spambot Guard is a browser extension that marks comment scams, creator
 impersonators and coordinated reply swarms on YouTube, Reddit, X, TikTok and
-Steam.** Every check runs locally in your browser. It collects no data, needs
-no account and has no servers.
+Steam.** All of the checking happens inside your browser, and nothing you read
+is sent anywhere.
 
-**Install:** store listings (Chrome Web Store, Firefox Add-ons, Microsoft Edge
-Add-ons) are coming soon · [download a release](#install) ·
-[report a false positive](https://github.com/wehlz/Spambot-Guard/issues/new/choose)
+**Install:** the Chrome, Firefox and Edge store listings aren't live yet.
+Until they are, [load a release zip](#install) (about a minute). Seeing a badge
+on a real person? [Report it](https://github.com/wehlz/Spambot-Guard/issues/new/choose).
 
 <!-- Store badges: uncomment once the listings are live.
 [![Chrome Web Store](https://img.shields.io/chrome-web-store/v/EXTENSION_ID?label=Chrome%20Web%20Store)](https://chromewebstore.google.com/detail/EXTENSION_ID)
@@ -22,8 +22,14 @@ Add-ons) are coming soon · [download a release](#install) ·
 [![Edge Add-ons](https://img.shields.io/badge/Edge%20Add--ons-available-0078d7)](https://microsoftedge.microsoft.com/addons/detail/EXTENSION_ID)
 -->
 
-<p align="center"><img src="docs/media/demo.gif" alt="Spambot Guard flagging a creator impersonator and a crypto-scam testimonial under a YouTube video, showing why on click, then folding them behind Show anyway" width="720"></p>
-<p align="center"><img src="docs/media/before-after.png" alt="The same comment section without and with Spambot Guard" width="720"></p>
+<p align="center"><img src="docs/media/demo.gif" alt="Demo on a sample YouTube-style thread: Spambot Guard flags an impersonator's giveaway reply and a crypto-scam testimonial, shows why on click, then folds them behind Show anyway" width="720"><br>
+<sub>Demo on a sample thread made for these screenshots. The channel and accounts are made up.</sub></p>
+
+<p align="center"><img src="docs/media/live-capture.png" alt="Spambot Guard running on the real YouTube page for Me at the zoo, logged out, with Badges set to All: grey check marks on each commenter and the details for the pinned San Diego Zoo comment open, listing the checks that ran and found nothing" width="720"><br>
+<sub>Unedited capture on a live YouTube page, with <b>Badges</b> set to <b>All</b>. A normal thread like this gets no badges in the default mode.</sub></p>
+
+<p align="center"><img src="docs/media/before-after.png" alt="The sample thread without and with Spambot Guard, with Badges set to All" width="720"><br>
+<sub>The same sample thread with and without the extension. <b>Badges</b> is set to <b>All</b> here, so real people get a grey ✓; in the default <b>Flagged</b> mode only the two scams get a badge.</sub></p>
 
 > [!NOTE]
 > **Silence is normal.** In the default mode most pages show nothing at all.
@@ -61,45 +67,34 @@ can't read the page.
 
 ### What it catches
 
-- **Crypto and investment scams.** "Mrs X helped me turn $3k into $41k"
-  testimonials, payout shills, recovery scams and wallet-drainer links.
-- **Off-platform handoffs.** Telegram / WhatsApp / Signal handles and links,
-  "message her on WhatsApp", `+CC` phone numbers, including stylized,
-  homoglyph and `c.h.e.c.k`-spaced versions written to dodge filters.
-- **Suspicious links.** Typo-squatted and mixed-script domains
-  (`steamcomrnunity.com`, `stеamcommunity.com`), spoofed news sites, and links
-  whose text says one site while the link opens another.
-- **Creator impersonators.** Unicode lookalike and name-stuffed handles such as
-  `@MrBeast.Giveaway` replying under a MrBeast video, and fake "support"
-  accounts threatening your account.
-- **Coordinated rings.** Copy-paste comments across 3+ accounts, reply swarms,
-  vouching reply chains and repeated-advisor rings, with per-account
-  evidence: nobody is penalized for what someone else on the page did.
+| Kind of scam | What it looks like |
+|---|---|
+| Crypto and investment | "Mrs X helped me turn $3k into $41k" testimonials, payout shills, recovery scams, wallet-drainer links |
+| Off-platform handoffs | Telegram, WhatsApp or Signal handles and links, "message her on WhatsApp", `+CC` phone numbers, including fancy-font, lookalike-letter and `c.h.e.c.k`-spaced versions written to dodge filters |
+| Suspicious links | Typo-squatted and mixed-script domains (`steamcomrnunity.com`, `stеamcommunity.com`), spoofed news sites, link text that names one site while the link opens another |
+| Creator impersonators | Lookalike or name-stuffed handles like `@MrBeast.Giveaway` replying under a MrBeast video, fake "support" accounts threatening your account |
+| Coordinated rings | The same comment pasted from 3+ accounts, reply swarms, vouching reply chains, repeated-advisor rings |
 
-Hover any badge to see exactly which signals fired. Every rule is
-[listed below](#how-scoring-works) and runs on your machine.
+Each account is judged on what it posted and the rings it actually took part
+in, so nobody gets marked because of someone else's comment. Hover a badge to
+see which checks fired. Every rule is [listed below](#how-scoring-works).
 
 ### What it leaves alone
 
-Spambot Guard is deliberately narrow. Signals that real people trip are capped
-so they can never flag anyone on their own, and it **does not** flag:
+It's deliberately narrow. Anything real people do all the time is capped so it
+can't flag anyone by itself: digits in a handle, emoji, all caps, one-word
+replies and heated arguments never produce a badge on their own.
 
-- **Normal human replies.** Digits in a handle, emoji, all caps, short
-  "lol" replies and heated arguments are how people write. Shape cues alone
-  never produce a badge.
-- **State-affiliated media and satire.** An optional grey **ℹ State media** or
-  **ℹ Satire** label gives context and **never** changes a score
-  ([details](#source-context-neutral-labels)).
-- **AI-written filler replies** ("Great point! This really highlights…"):
-  generic AI-sounding prose is how many people write too.
-- **Generic X reply bots** and engagement farms that post on-topic,
-  non-scam replies.
-- **Karma farms and repost bots** on Reddit, or ordinary self-promotion, ads
-  and opinions.
-- **Misinformation.** It is not a fact-checker and never judges whether a post
-  is true.
-- **Account history.** It sees only what the page shows, so a convincing scam
-  from a single account with no shared script or link can go unflagged.
+It also doesn't try to catch generic AI-written filler ("Great point! This
+really highlights…"), since plenty of people write like that. The same goes for
+reply bots that post on-topic non-scam replies, Reddit karma farms and repost
+bots, and ordinary self-promotion and ads. It doesn't fact-check anything.
+State-affiliated outlets and satire sites can get an optional grey **ℹ State
+media** or **ℹ Satire** label for context, which has no effect on the score
+([details](#source-context-neutral-labels)).
+
+It only sees what's on the page, with no account history, so a convincing scam
+from a single account with no shared script or link can get through.
 
 ## How to use it
 
@@ -127,6 +122,8 @@ unzip it, then:
 **From source:** see [Build from source](#build-from-source--reproducibility).
 
 ### Screenshots
+
+These use the same sample thread as the demo above.
 
 <table>
   <tr>
@@ -225,26 +222,20 @@ It contains no code, it is checked against a strict schema, and it is used
 only when the built-in rules find no comments at all
 ([details](#privacy--security)).
 
-**Can a badge be wrong?** Yes. A badge is a signal, not a verdict, and it is
-tuned to keep false positives on real people near zero (see
-[Evaluation](#evaluation--benchmark-discipline)). If you see one on a real
-person, please
+**Can a badge be wrong?** Yes. It's tuned to keep false positives on real
+people near zero (see [Evaluation](#evaluation--benchmark-discipline)), but it
+will sometimes be wrong. If you see one on a real person, please
 [report it](https://github.com/wehlz/Spambot-Guard/issues/new/choose).
 
 ## Privacy & security
 
-- **100% local.** Comments are read and scored in memory on your device.
-  Usernames, comment text and URLs are never stored, logged or sent anywhere.
-- **No telemetry, no accounts, no servers.** No analytics, crash reports,
-  tracking or ads.
-- **Minimal permissions:** `storage` plus host access to the seven URL
-  patterns of the five supported sites, and nothing else.
-- **No remote code.** The only download is a static JSON file of CSS
-  selectors. It is used only as `querySelector` input and is never executed.
-- **Open and reproducible.** Every store package can be rebuilt
-  byte-for-byte from source ([how](#build-from-source--reproducibility)).
-
-The full policy is in [PRIVACY.md](PRIVACY.md).
+Comments are read and scored in memory on your device. Usernames, comment text
+and URLs are never stored, logged or sent anywhere, and there are no analytics,
+crash reports or ads. The only thing the extension downloads is a small JSON
+file of CSS selectors (see below), which is passed to `querySelector` and never
+executed. Every store package can be rebuilt byte-for-byte from this source
+([how](#build-from-source--reproducibility)). The full policy is in
+[PRIVACY.md](PRIVACY.md).
 
 | Permission | Why |
 |---|---|
@@ -256,20 +247,22 @@ No other permissions are requested: there's no `tabs`, `activeTab`, `scripting`,
 tab only by sending a message to Spambot Guard's own content script.
 
 **The one network request:** the background worker fetches `config.json`
-from this repo's `config` branch, without cookies
-([`src/utils/remote-config.ts`](src/utils/remote-config.ts)). It needs no host
+from this repo's `config` branch, without cookies. It sends nothing about you
+or the page you're on, though GitHub sees your IP address as with any request.
+A valid response is cached for **24 hours**. If the fetch fails (404, offline,
+invalid document), the extension keeps using its built-in selectors and
+**waits 6 hours** before trying again.
+
+<details>
+<summary>Why this request needs no extra permission</summary>
+
+The fetch is in [`src/utils/remote-config.ts`](src/utils/remote-config.ts). It needs no host
 permission: GitHub serves the file to any origin, and the request is a plain
 CORS GET with no custom headers, so `raw.githubusercontent.com` never appears
-on the install screen.
-- A valid response is cached for **24 hours**.
-- If the fetch fails (404, offline, invalid document), the extension runs on
-  its built-in selectors and **waits 6 hours** before trying again, so a
-  missing file costs one request rather than one per page.
-- The request sends nothing about you or the page you're on. As with any web
-  request, GitHub sees your IP address.
+on the install screen. The 6-hour wait after a failure means a missing file
+costs one request, not one per page.
 
-**Never collected or sent:** page content, usernames, URLs, browsing
-history, analytics or crash reports.
+</details>
 
 **Snapshot export** (popup → **Advanced** → **Page snapshot** → **Download
 JSON** / **Copy**) creates a local file or clipboard copy, only when you click.
@@ -281,11 +274,9 @@ and it's never uploaded.
 
 ## Evaluation & benchmark discipline
 
-Spambot Guard is tuned for one number first: **how often it flags a real
-person**. A missed scam leaves you where you started; a flagged human makes
-the extension harmful. So red needs a concrete scam mechanism or
-coordination, weak cues stop at yellow, and recall comes second. The full
-threat model, data provenance, train/serving-skew controls, labeling protocol
+The number Spambot Guard is tuned for first is **how often it flags a real
+person**, with recall second. That's why red needs a concrete scam mechanism
+or coordination and weak cues stop at yellow. The full threat model, data provenance, train/serving-skew controls, labeling protocol
 and model ship gate are in **[docs/METHODOLOGY.md](docs/METHODOLOGY.md)**.
 
 ### Real-world results
@@ -294,7 +285,7 @@ On a real December 2026 audit of **5,045 comments from 4,147 accounts across
 33 threads** (YouTube, Reddit and Steam, deliberately including crypto and
 trading threads):
 
-| | Human accounts flagged | One-sided 95% upper bound |
+| | Human accounts flagged | 95% upper bound (one-sided Clopper–Pearson) |
 |---|---:|---:|
 | **Red** ("Likely automated") | **0** of ≈4,143 | 0.072% |
 | **Yellow** ("Caution") | **3** of ≈4,143 (0.072%) | 0.19% |
@@ -313,9 +304,12 @@ with a blind gold set. Both are described in the
 `npm run eval` scores hand-written cases through the same `src/core`
 pipeline the extension runs: hard-negative humans, obvious bots, and subtle
 bots the heuristics are *expected* to miss. It reports precision, recall, F1
-and **human false-positive rate**, and it guards the scoring logic in CI. It
-is not an accuracy claim: for real-world numbers see
-[Real-world results](#real-world-results). Details:
+and **human false-positive rate**, and it guards the scoring logic in CI.
+Because the cases are hand-written, treat the table below as a regression
+check rather than an accuracy figure; the real-world numbers are
+[above](#real-world-results). The table is generated by `npm run eval:readme`
+and its bounds are two-sided Wilson intervals, while the real-world audit uses
+one-sided Clopper–Pearson bounds, as in the methodology. Details:
 [eval/README.md](eval/README.md). For SQL / Power BI / Tableau analysis of
 eval runs, see [analytics/](analytics/README.md).
 
@@ -510,29 +504,23 @@ precise: "3 hours ago" places a comment somewhere inside an hour, so it can't
 support a 60-second window. Minute-level labels ("1 minute ago") and ISO
 timestamps can.
 
-> These tables are tested: `tests/readme.test.ts` checks every row against the
-> constants in `src/core`, so a change to a weight fails CI until this README
-> is updated.
-
 ### Source context (neutral labels)
 
 Some sources get a small grey **ℹ State media** or **ℹ Satire** pill next to
 the badge: when the account *is* a listed outlet (`@rt_com`, `@TheOnion`), or a
-comment *links* to one (`rt.com`, `theonion.com`).
+comment *links* to one (`rt.com`, `theonion.com`). The pill is context only.
+It never changes the trust score, the colour or the flags, because sharing a
+state-media or satire link isn't suspicious, and the tooltip says so: *"Source
+context only — does not affect bot score."*
 
-- **Not a risk signal.** Labels never change the trust score, the colour or the
-  flags. Sharing a state-media or satire link is not suspicious, and the
-  tooltip says so: *"Source context only — does not affect bot score."*
-- **Not a truth judgment.** "State media" is a fact about ownership
-  (government-controlled outlets such as RT, Sputnik, TASS, Xinhua, CGTN,
-  Global Times, Press TV, teleSUR), and "Satire" means the publication calls
-  itself satire (The Onion, The Babylon Bee, ClickHole, Duffel Blog, …). Neither
-  says anything about whether a post is accurate.
-- **Local and exact.** The list is bundled in
-  [`src/core/data/source-context.ts`](src/core/data/source-context.ts); nothing
-  is looked up online, and only exact handles and domains match. Changes go
-  through a PR with a public source.
-- **Optional.** Turn it off in the popup: **Source context labels**.
+"State media" describes ownership (government-controlled outlets such as RT,
+Sputnik, TASS, Xinhua, CGTN, Global Times, Press TV, teleSUR), and "Satire"
+means the publication calls itself satire (The Onion, The Babylon Bee,
+ClickHole, Duffel Blog, …). Neither says whether a post is accurate. The list
+is bundled in [`src/core/data/source-context.ts`](src/core/data/source-context.ts)
+and matches exact handles and domains only; nothing is looked up online, and
+changes go through a PR with a public source. You can turn the labels off in
+the popup under **Source context labels**.
 
 Clicking or hovering a neutral ✓ also lists **what was checked**: scam, handoff
 and impersonation checks (0 signals), how many links were checked for spoofed
@@ -544,8 +532,7 @@ in memory for the tooltip only and never change a score.
 
 ## Build from source & reproducibility
 
-These steps rebuild the exact packages uploaded to the stores (AMO reviewers:
-run them inside the unpacked `spambot-guard-<version>-sources.zip`).
+These steps rebuild the exact packages uploaded to the stores.
 
 **Requirements:** Node.js **22** (the version in [`.nvmrc`](.nvmrc); Node 20
 also works) and npm 10+. Any OS. No other tools, no network access beyond
@@ -559,15 +546,23 @@ npm run zip              # → dist/spambot-guard-<version>-chrome.zip
 npm run zip:firefox      # → dist/spambot-guard-<version>-firefox.zip + -sources.zip
 ```
 
-`npm run build-for-amo` is an alias for `npm run build:firefox`. The build
-bundles and minifies the TypeScript in `src/` with [WXT](https://wxt.dev)
-0.19 / Vite. Nothing is downloaded or generated at build time, and the output
-is not obfuscated. CI rebuilds from the sources zip on every push and fails
-if any output file differs. To lint the Firefox package the way AMO does:
+The build bundles and minifies the TypeScript in `src/` with
+[WXT](https://wxt.dev) 0.19 / Vite. Nothing is downloaded or generated at
+build time, and the output is not obfuscated. CI rebuilds from the sources zip
+on every push and fails if any output file differs.
+
+<details>
+<summary>Notes for Firefox Add-ons (AMO) reviewers</summary>
+
+Run the steps above inside the unpacked `spambot-guard-<version>-sources.zip`.
+`npm run build-for-amo` is an alias for `npm run build:firefox`. To lint the
+Firefox package the way AMO does:
 
 ```bash
 npm run lint:firefox     # web-ext lint --warnings-as-errors on dist/firefox-mv2/
 ```
+
+</details>
 
 ## Fix a broken selector in 5 minutes
 
@@ -633,23 +628,23 @@ private vulnerability reports.
 
 ## Roadmap
 
-Every item below has to keep the same rules: no human false positives,
-everything on-device, and no new permissions.
+None of these gets to relax the current rules: real people stay out of red,
+and everything stays on your device with the permissions it has today.
 
-- **Opt-in cross-page campaign memory.** Remember salted local hashes of contact
-  handles that were *already* pushed by flagged comments, for 14 days in
-  `storage.local`, to catch campaigns that post one comment per video. Off by
-  default; it changes what [PRIVACY.md](PRIVACY.md) promises, so it ships only
-  with an updated policy.
-- **Page-topic weighting.** Weigh existing scam signals by context: a profit
-  testimonial on a cooking video counts more than on a finance video. Never a
-  signal on its own.
-- **Human-positive dampeners.** Creator hearts, video timestamps ("2:31") and
+- Remember contact handles across pages, opt-in, so campaigns that post one
+  comment per video still get caught. Only salted local hashes of handles
+  that flagged comments already pushed would be kept, for 14 days in
+  `storage.local`. That changes what [PRIVACY.md](PRIVACY.md) promises, so it
+  would ship with an updated policy.
+- Weigh scam signals by the page's topic: a profit testimonial under a cooking
+  video is more suspicious than one under a finance video. Topic would never
+  count as a signal by itself.
+- Let human cues such as creator hearts, video timestamps ("2:31") and
   on-topic replies cancel weak signals (never scam signals), once real data
   shows a weak signal misfiring.
-- **Real-data ML / on-device AI.** A compact local model trained only on real
-  labeled snapshots (not the synthetic sets), plus an optional Chrome built-in
-  AI second opinion that can only *downgrade* a yellow badge, never raise one.
+- A small on-device model trained only on real labeled snapshots, not the
+  synthetic sets, plus an optional second opinion from Chrome's built-in AI
+  that can only *downgrade* a yellow badge.
 
 ## Support this project
 
