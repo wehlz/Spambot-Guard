@@ -211,7 +211,57 @@ describe('wider handoff vocabulary keeps two cues', () => {
   });
 });
 
+describe('self-reply monologues', () => {
+  const monologue = (firstReply: string, secondReply: string, participants: ExtractedData[] = []): ExtractedData[] => [
+    c('@portfolio_guide', 'I started with $2,000 and she helped me understand the process'),
+    c('@portfolio_guide', firstReply, 'youtube'),
+    c('@portfolio_guide', secondReply, 'youtube'),
+    ...participants,
+  ].map((data, index) => ({
+    ...data,
+    commentId: `c${index}`,
+    threadId: 'c0',
+    ...(index > 0 && index < 3 ? { parentId: 'c0' } : {}),
+  }));
+
+  it('scores a scam pitch split across two self-replies as one account candidate', () => {
+    const result = scoreComments(monologue(
+      'My account reached $15,000 in three weeks',
+      'She’s only on Telegrams if you need the details',
+    )).get('portfolio_guide')!;
+    expect(result.suspicionLevel).toBe('high');
+    expect(result.flags).toEqual(expect.arrayContaining([
+      'Investment testimonial pattern',
+      'Contact handoff (off-platform messaging)',
+    ]));
+  });
+
+  it('excludes replies addressed to participants already present in the thread', () => {
+    const result = scoreComments(monologue(
+      '@alice My account reached $15,000 in three weeks',
+      '@bob She is only on Telegrams if you need the details',
+      [c('@alice', 'What happened next?'), c('@bob', 'Which app do you mean?')],
+    )).get('portfolio_guide')!;
+    expect(result.flags).not.toContain('Investment testimonial pattern');
+    expect(result.flags).not.toContain('Contact handoff (off-platform messaging)');
+  });
+
+  it('keeps leading handles that name accounts outside the thread', () => {
+    const result = scoreComments(monologue(
+      '@outside_one My account reached $15,000 in three weeks',
+      '@outside_two She is mostly on whatapps if you need the details',
+    )).get('portfolio_guide')!;
+    expect(result.suspicionLevel).toBe('high');
+    expect(result.flags).toContain('Contact handoff (off-platform messaging)');
+  });
+});
+
 describe('homoglyphs fold only where they disguise Latin text', () => {
+  it('normalizes curly apostrophes before matching', () => {
+    expect(normalizeText('She’s only on WhatsApps')).toBe("she's only on whatsapps");
+    expect(analyzeScam('I made $12,000 trading and she’s only on WhatsApps').contactHandoff).toBe(true);
+  });
+
   it('genuine Russian and Greek stay as written', () => {
     expect(normalizeText('Привет, как дела?')).toBe('привет, как дела?');
     expect(normalizeText('Πολύ καλό βίντεο')).toBe('πολύ καλό βίντεο');

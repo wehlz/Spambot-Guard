@@ -188,6 +188,37 @@ describe('snapshot → eval parity for link and creator-handle signals', () => {
   });
 });
 
+describe('snapshot → eval parity for self-reply monologues', () => {
+  const comments: ExtractedData[] = [
+    yt('@portfolio_guide', 'I started with $2,000 and she helped me understand the process', {
+      commentId: 'c0',
+      threadId: 'c0',
+    }),
+    yt('@portfolio_guide', 'My account reached $15,000 in three weeks', {
+      commentId: 'c1',
+      parentId: 'c0',
+      threadId: 'c0',
+    }),
+    yt('@portfolio_guide', 'She’s only on Telegrams if you need the details', {
+      commentId: 'c2',
+      parentId: 'c0',
+      threadId: 'c0',
+    }),
+  ];
+
+  it('raw snapshot rescoring keeps the browser account verdict', () => {
+    const live = scoreComments(comments).get('portfolio_guide')!;
+    const paths = tempPaths('sg-monologue-parity-');
+    const salt = loadSalt(paths);
+    writeRaw(paths, 'youtube/monologue.json', buildSnapshot({ platform: 'youtube', url: PAGE, comments }));
+    const [page] = loadRawPages(paths, salt).pages;
+    const evaluated = scoreRawPage(page!, salt).get(authorHashOf(salt, '@portfolio_guide'))!;
+    expect(evaluated.trustScore).toBe(live.trustScore);
+    expect(evaluated.flags).toEqual(live.flags);
+    expect(evaluated.suspicionLevel).toBe('high');
+  });
+});
+
 describe('page kind and link sanitizing', () => {
   it.each([
     ['youtube', 'https://www.youtube.com/watch?v=x', 'watch'],

@@ -53,7 +53,7 @@ function foldDisguisedLatin(lower: string): string {
  * zero-width characters, lowercase, map disguised homoglyphs, collapse whitespace.
  */
 export function normalizeText(text: string): string {
-  return foldDisguisedLatin(text.normalize('NFKC').replace(ZERO_WIDTH, '').toLowerCase())
+  return foldDisguisedLatin(text.normalize('NFKC').replace(ZERO_WIDTH, '').replace(/’/g, "'").toLowerCase())
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -94,7 +94,7 @@ export function deobfuscate(normalized: string): Deobfuscated {
 // Contact handoff
 
 const MESSAGING_APP =
-  '(?:telegram|telegarm|telegrm|tele gram|whatsapp|whats app|whatsap|signal app|wechat|viber|kik|snapchat)';
+  '(?:telegrams?|telegarm|telegrm|tele gram|whatsapps?|whats apps?|whatsaps?|watsapps?|whatapps?|signal app|wechat|viber|kik|snapchat)';
 
 const LINK_HANDOFF =
   /\b(?:t|telegram)\.me\/(\+?[a-z0-9_]{3,})|\bwa\.me\/(\+?\d{6,})|\bchat\.whatsapp\.com\/([a-z0-9]{6,})|\bsignal\.me\/#?([a-z0-9_.]{3,})/g;
@@ -128,7 +128,7 @@ const APP_AS_VERB = /\b(?:telegram|whatsapp|whats app|wechat|viber)\s+(?:me|us|h
  * money context (a profit claim or finance vocabulary), checked by the caller.
  */
 const APP_PRESENCE = new RegExp(
-  `\\b(?:she|he|they)(?:'s| is| are)\\s+(?:also\\s+)?(?:on|available on|active on|reachable on|reachable via)\\s+${MESSAGING_APP}\\b`,
+  `\\b(?:she|he|they)(?:'s| is| are)\\s+(?:(?:also|mostly|only)\\s+)?(?:on|available on|active on|reachable on|reachable via)\\s+${MESSAGING_APP}\\b`,
 );
 
 /**

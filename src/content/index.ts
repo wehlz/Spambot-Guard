@@ -117,10 +117,11 @@ function reportFlagged(count: number, level: 'high' | 'medium' = 'medium'): void
   browser.runtime.sendMessage({ type: MESSAGE.flaggedCount, count, level }).catch(() => {});
 }
 
-/** The comment's own scam family, for the opt-in collapse. */
-function scamFamily(entry: PageScanResult['entries'][number]): string | undefined {
-  const flags = detectComment(entry.data).flags;
-  return SCAM_FAMILY_FLAGS.find((family) => flags.some((f) => f.startsWith(family)));
+/** The account's worst concrete scam family, including combined-monologue evidence. */
+function scamFamily(page: PageScanResult, entry: PageScanResult['entries'][number]): string | undefined {
+  const result = page.map.get(normalizeUsername(entry.data.username));
+  if (result?.suspicionLevel !== 'high') return undefined;
+  return SCAM_FAMILY_FLAGS.find((family) => result.flags.some((flag) => flag.startsWith(family)));
 }
 
 function render(page: PageScanResult, subject: DetectionResult | null): void {
@@ -131,7 +132,7 @@ function render(page: PageScanResult, subject: DetectionResult | null): void {
   const folds = new Map<HTMLElement, string>();
   if (settings.collapseScams) {
     for (const entry of page.entries) {
-      const family = scamFamily(entry);
+      const family = scamFamily(page, entry);
       if (family) folds.set(entry.root, family);
     }
   }

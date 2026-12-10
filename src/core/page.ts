@@ -38,6 +38,49 @@ export function detectComment(data: ExtractedData): DetectionResult {
   return result;
 }
 
+const LEADING_HANDLE = /^\s*@([\p{L}\p{N}_.-]{1,64})(?=\s|[,:;!?]|$)/u;
+
+/** A leading @mention is conversation only when that account is actually in this thread. */
+function addressesThreadParticipant(data: ExtractedData, participants: Set<string>): boolean {
+  const match = data.content?.match(LEADING_HANDLE);
+  return !!match && participants.has(normalizeUsername(match[1]));
+}
+
+/**
+ * Additional account candidates made from a top-level author's own reply
+ * sequence. Scam pitches are often split across a root and several
+ * self-replies; ordinary replies addressed to another participant are not
+ * part of that monologue.
+ */
+function selfReplyMonologues(comments: ExtractedData[]): ExtractedData[] {
+  const threads = new Map<string, ExtractedData[]>();
+  for (const data of comments) {
+    if (!data.threadId) continue;
+    const thread = threads.get(data.threadId);
+    if (thread) thread.push(data);
+    else threads.set(data.threadId, [data]);
+  }
+
+  const out: ExtractedData[] = [];
+  for (const thread of threads.values()) {
+    const top = thread.find((data) => !data.parentId);
+    const author = normalizeUsername(top?.username);
+    if (!top || !author) continue;
+    const participants = new Set(thread.map((data) => normalizeUsername(data.username)).filter(Boolean));
+    const replies = thread.filter(
+      (data) => !!data.parentId && normalizeUsername(data.username) === author && !addressesThreadParticipant(data, participants),
+    );
+    if (replies.length < 2) continue;
+    const parts = [top, ...replies];
+    out.push({
+      ...top,
+      content: parts.map((data) => data.content?.trim()).filter(Boolean).join('\n'),
+      links: parts.flatMap((data) => data.links ?? []),
+    });
+  }
+  return out;
+}
+
 /**
  * Score EVERY comment and keep, per account, its most suspicious one (lowest
  * trust; ties keep the earlier comment). A bot can't hide spam behind a
@@ -51,16 +94,18 @@ export function scoreComments(
 ): Map<string, DetectionResult> {
   const map = new Map<string, DetectionResult>();
   const creator = creatorFrom(primary);
-  for (const data of comments) {
+  const scoreCandidate = (data: ExtractedData) => {
     const key = normalizeUsername(data.username);
-    if (!key) continue;
+    if (!key) return;
     let result = detectComment(data);
-    if (result.skipped) continue;
+    if (result.skipped) return;
     // Accounts named like the page author, in the author's own thread.
     if (creator) result = applyImpersonation(result, detectImpersonation(creator, data.username, data.content));
     const current = map.get(key);
     if (!current || result.trustScore < current.trustScore) map.set(key, result);
-  }
+  };
+  for (const data of comments) scoreCandidate(data);
+  for (const monologue of selfReplyMonologues(comments)) scoreCandidate(monologue);
   const primaryKey = normalizeUsername(primary?.data?.username);
   if (primary && !primary.skipped && primaryKey) map.set(primaryKey, primary);
   return map;
