@@ -9,7 +9,7 @@ import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildSnapshot, type ExtractedData } from '../src/core';
 import { ingest, looksCapsOrEmoji, looksNonEnglish } from '../eval/ingest';
-import { applyKey, current, loadSession, progress, render } from '../eval/label';
+import { applyKey, current, fastTrackQueue, loadSession, progress, render } from '../eval/label';
 import {
   authorHashOf,
   handleTraits,
@@ -249,6 +249,45 @@ describe('label', () => {
     expect(labels.map((l) => l.label)).toEqual(['human', 'uncertain']);
     expect(current(resumed)!.ckey).not.toBe(first.ckey);
     expect(progress(resumed).reduce((n, p) => n + p.done, 0)).toBe(2);
+  });
+
+  it('--eligible-only uses the split holdout rules without changing queue records', () => {
+    const queue = readJsonl<QueueRecord>(paths.queue);
+    const eligible = queue.find((q) => q.platform !== 'steam')!;
+    const offSurface = { ...eligible, id: 'off-surface', ckey: 'off-surface', surface: 'off-surface' as const };
+    const early = {
+      ...eligible,
+      id: 'early',
+      ckey: 'early',
+      source: 'arctic-shift',
+      captureLagSec: 3599,
+    };
+    writeFileSync(paths.queue, `${[offSurface, early, ...queue].map((q) => JSON.stringify(q)).join('\n')}\n`);
+
+    const session = loadSession(paths, 'default', 0, { eligibleOnly: true });
+    expect(session.queue.some((q) => q.ckey === offSurface.ckey || q.ckey === early.ckey)).toBe(false);
+    expect(session.queue.some((q) => q.ckey === eligible.ckey)).toBe(true);
+    expect(session.queue.every((q) => q.surface !== 'off-surface')).toBe(true);
+
+    writeFileSync(paths.queue, `${queue.map((q) => JSON.stringify(q)).join('\n')}\n`);
+  });
+
+  it('--active-first prioritizes flagged and scam-heavy active rows, then random rows', () => {
+    const base = readJsonl<QueueRecord>(paths.queue)[0]!;
+    const rows: QueueRecord[] = [
+      { ...base, ckey: 'random', stratum: 'random', stratumHint: [] },
+      { ...base, ckey: 'active-plain', stratum: 'active', stratumHint: ['borderline'] },
+      { ...base, ckey: 'active-scam-heavy', stratum: 'active', stratumHint: ['scam-magnet-thread'] },
+      { ...base, ckey: 'active-flagged', stratum: 'active', stratumHint: ['flagged'] },
+      { ...base, ckey: 'active-both', stratum: 'active', stratumHint: ['flagged', 'scam-magnet-thread'] },
+    ];
+    expect(fastTrackQueue(rows).map((q) => q.ckey)).toEqual([
+      'active-both',
+      'active-flagged',
+      'active-scam-heavy',
+      'active-plain',
+      'random',
+    ]);
   });
 
   it('labels the whole queue (by text: scam → bot)', () => {

@@ -19,10 +19,15 @@
  *               low confidence, spot-checks); `v` shows the LLM's label
  *               and reason and the engine's flags                   → "human_audit"
  *
+ * Fast-track filters leave queue.jsonl and saved label records unchanged:
+ *   --eligible-only  skip rows that eval:split cannot place in holdout
+ *   --active-first   label active rows before random rows
+ *
  * `b` only undoes a label made in the same mode, never an imported llm_agreed line.
  */
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { DEFAULT_GOLD_PER_PLATFORM, ensureGoldReserve, goldKeys, readGoldReserve, type AuditRecord } from './prelabel';
+import { holdoutExclusion } from './split';
 import {
   describeHandle,
   isHumanVerified,
@@ -47,6 +52,13 @@ const KEY_LABEL: Record<string, HumanLabel> = { h: 'human', s: 'bot', u: 'uncert
 
 export type LabelMode = 'default' | 'gold' | 'audit';
 
+export interface LabelOptions {
+  /** Only show rows that may enter the frozen holdout when human-labeled. */
+  eligibleOnly?: boolean;
+  /** Work through the active stratum before the random stratum. */
+  activeFirst?: boolean;
+}
+
 export const MODE_SOURCE: Record<LabelMode, LabelSource> = { default: 'human', gold: 'human_gold', audit: 'human_audit' };
 
 export interface Session {
@@ -57,6 +69,7 @@ export interface Session {
   labeled: Map<string, LabeledRecord>;
   /** Same-thread replies grouped by author, used only as blind labeling context. */
   repliesByAuthorThread: Map<string, PoolRecord[]>;
+  options: LabelOptions;
   peek: boolean;
 }
 
@@ -72,7 +85,25 @@ function interleave<T extends { platform: string }>(items: T[]): T[] {
   return out;
 }
 
-export function loadSession(paths: PrivatePaths, mode: LabelMode = 'default', goldPerPlatform = DEFAULT_GOLD_PER_PLATFORM): Session {
+/** Stable fast-track ordering: active rows first, with scam-bearing active rows most useful first. */
+export function fastTrackQueue<T extends QueueRecord | AuditRecord>(queue: T[]): T[] {
+  const priority = (q: T): number => {
+    if (q.stratum !== 'active') return 0;
+    const hints = new Set(q.stratumHint);
+    return 1 + (hints.has('flagged') ? 2 : 0) + (hints.has('scam-magnet-thread') ? 1 : 0);
+  };
+  return queue
+    .map((q, index) => ({ q, index, priority: priority(q) }))
+    .sort((a, b) => b.priority - a.priority || a.index - b.index)
+    .map(({ q }) => q);
+}
+
+export function loadSession(
+  paths: PrivatePaths,
+  mode: LabelMode = 'default',
+  goldPerPlatform = DEFAULT_GOLD_PER_PLATFORM,
+  options: LabelOptions = {},
+): Session {
   const labeled = labelsByCkey(paths.labeled);
   const repliesByAuthorThread = new Map<string, PoolRecord[]>();
   for (const r of readJsonl<PoolRecord>(paths.pool)) {
@@ -98,7 +129,9 @@ export function loadSession(paths: PrivatePaths, mode: LabelMode = 'default', go
     const gold = goldKeys(paths);
     queue = readJsonl<QueueRecord>(paths.queue).filter((q) => !gold.has(q.ckey));
   }
-  return { paths, mode, queue, labeled, repliesByAuthorThread, peek: false };
+  if (options.eligibleOnly) queue = queue.filter((q) => holdoutExclusion({ ...q, labelSource: 'human' }) === null);
+  if (options.activeFirst) queue = fastTrackQueue(queue);
+  return { paths, mode, queue, labeled, repliesByAuthorThread, options, peek: false };
 }
 
 /** Other replies made by this comment's author in the same thread. */
@@ -129,7 +162,9 @@ export function progress(s: Session): PlatformProgress[] {
       const mine = s.queue.filter((q) => q.platform === platform);
       const left = mine.filter((q) => needsLabel(s, q.ckey)).length;
       if (s.mode !== 'default') return { platform, done: mine.length - left, total: mine.length };
-      const done = [...s.labeled.values()].filter((l) => l.platform === platform).length;
+      const done = [...s.labeled.values()].filter(
+        (l) => l.platform === platform && (!s.options.eligibleOnly || holdoutExclusion(l) === null),
+      ).length;
       return { platform, done, total: done + left };
     })
     .filter((p) => p.total > 0);
@@ -256,9 +291,9 @@ export function render(s: Session, color = true): string {
   return lines.join('\n');
 }
 
-function interactive(paths: PrivatePaths, mode: LabelMode, goldPerPlatform: number): void {
+function interactive(paths: PrivatePaths, mode: LabelMode, goldPerPlatform: number, options: LabelOptions): void {
   if (!process.stdin.isTTY) throw new Error('eval:label needs an interactive terminal (stdin is not a TTY)');
-  const s = loadSession(paths, mode, goldPerPlatform);
+  const s = loadSession(paths, mode, goldPerPlatform, options);
   if (s.queue.length === 0) {
     throw new Error(
       mode === 'audit'
@@ -277,8 +312,13 @@ function interactive(paths: PrivatePaths, mode: LabelMode, goldPerPlatform: numb
         process.stdin.setRawMode(false);
         process.stdin.pause();
         const done = [...s.labeled.values()].length;
-        const flag = mode === 'default' ? '' : ` -- --${mode}`;
-        process.stdout.write(`\n\nSaved. ${done} label(s) in ${paths.labeled}. Run \`npm run eval:label${flag}\` to resume.\n`);
+        const flags = [
+          ...(mode === 'default' ? [] : [`--${mode}`]),
+          ...(options.eligibleOnly ? ['--eligible-only'] : []),
+          ...(options.activeFirst ? ['--active-first'] : []),
+        ];
+        const suffix = flags.length ? ` -- ${flags.join(' ')}` : '';
+        process.stdout.write(`\n\nSaved. ${done} label(s) in ${paths.labeled}. Run \`npm run eval:label${suffix}\` to resume.\n`);
         return;
       }
     }
@@ -288,13 +328,21 @@ function interactive(paths: PrivatePaths, mode: LabelMode, goldPerPlatform: numb
 
 if (isMain(import.meta.url)) {
   try {
-    const f = parseFlags(process.argv.slice(2), { dir: 'string', gold: 'boolean', audit: 'boolean', 'gold-per-platform': 'number' });
+    const f = parseFlags(process.argv.slice(2), {
+      dir: 'string',
+      gold: 'boolean',
+      audit: 'boolean',
+      'gold-per-platform': 'number',
+      'eligible-only': 'boolean',
+      'active-first': 'boolean',
+    });
     if (f.gold && f.audit) throw new Error('choose one of --gold or --audit');
     const mode: LabelMode = f.gold ? 'gold' : f.audit ? 'audit' : 'default';
     interactive(
       privatePaths(typeof f.dir === 'string' ? f.dir : undefined),
       mode,
       (f['gold-per-platform'] as number | undefined) ?? DEFAULT_GOLD_PER_PLATFORM,
+      { eligibleOnly: !!f['eligible-only'], activeFirst: !!f['active-first'] },
     );
   } catch (error) {
     process.stderr.write(`label failed: ${(error as Error).message}\n`);
