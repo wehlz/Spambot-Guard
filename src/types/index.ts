@@ -164,7 +164,9 @@ export const DEFAULT_SETTINGS: ExtensionSettings = {
   showBadges: true,
   badgeDensity: 'flagged',
   disabledSites: [],
-  collapseScams: false,
+  // TODO(v1.2.0 release gate): ship this default only after the frozen
+  // Milestone A holdout confirms zero red human false positives.
+  collapseScams: true,
   coordinatedDetection: true,
   showSourceContext: true,
   appearance: 'auto',

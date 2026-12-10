@@ -12,6 +12,16 @@ import { DONATION_LINKS } from '../../utils/donations';
 import { warn } from '../../utils/logger';
 import { MESSAGE, NO_CONTENT_SCRIPT_MESSAGE, type PageStatsResponse } from '../../utils/messages';
 import { loadSettings, saveSettings, SETTINGS_KEY } from '../../utils/settings';
+import {
+  clearAccountChoices,
+  emptyAccountChoices,
+  loadAccountChoices,
+  loadMonthlyStats,
+  mergeMonthlyStats,
+  resetMonthlyStats,
+  type AccountChoices,
+  type MonthlyStats,
+} from '../../utils/local-state';
 import { copyText, snapshotFilename, triggerDownload } from './export';
 import { pageMetrics } from './metrics';
 
@@ -52,6 +62,8 @@ let needsReload = false;
 let prepared: { json: string; filename: string; summary: string } | null = null;
 let snapshotError = NO_CONTENT_SCRIPT_MESSAGE;
 let stats: PageStatsResponse['stats'] | undefined;
+let monthly: MonthlyStats = mergeMonthlyStats(undefined);
+let accountChoices: AccountChoices = emptyAccountChoices();
 
 /**
  * The active tab. Without the "tabs" permission its `url` is only filled in
@@ -96,6 +108,16 @@ function render(): void {
           ? `Active on ${site}`
           : `Off on ${site}`;
   renderMetrics();
+  renderLocalState();
+}
+
+function renderLocalState(): void {
+  $('month-checked').textContent = String(monthly.checked);
+  $('month-flagged').textContent = String(monthly.scamsFlagged);
+  $('month-hidden').textContent = String(monthly.hidden);
+  $('account-choice-status').textContent = `${accountChoices.trusted.length} trusted · ${accountChoices.hidden.length} hidden`;
+  $<HTMLButtonElement>('clear-trusted').disabled = accountChoices.trusted.length === 0;
+  $<HTMLButtonElement>('clear-hidden').disabled = accountChoices.hidden.length === 0;
 }
 
 /** Checked / Flagged, or a plain idle line when there is nothing to count. */
@@ -232,9 +254,21 @@ function init(): void {
     await showConfigStatus();
     button.disabled = false;
   });
+  $('monthly-reset').addEventListener('click', async () => {
+    monthly = await resetMonthlyStats();
+    renderLocalState();
+  });
+  $('clear-trusted').addEventListener('click', async () => {
+    accountChoices = await clearAccountChoices('trusted');
+    renderLocalState();
+  });
+  $('clear-hidden').addEventListener('click', async () => {
+    accountChoices = await clearAccountChoices('hidden');
+    renderLocalState();
+  });
 
   void (async () => {
-    settings = await loadSettings();
+    [settings, monthly, accountChoices] = await Promise.all([loadSettings(), loadMonthlyStats(), loadAccountChoices()]);
     await themeReady;
     render();
     await Promise.all([loadStats(), prepareSnapshot(), showConfigStatus()]);

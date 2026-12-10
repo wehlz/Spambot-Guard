@@ -36,14 +36,17 @@ describe('P1 #4: leftovers of an earlier script copy are cleaned at startup', ()
       '<sg-badge data-spambot-guard-inline="45"></sg-badge></div>' +
       '<sg-collapsed></sg-collapsed><div id="folded-old" style="display: none !important">old copy, no marker</div>' +
       `<div id="folded-new" ${FOLDED_ATTR} style="display: none !important">marked</div>` +
+      '<sg-protection></sg-protection><sg-copy-notice></sg-copy-notice>' +
+      '<a id="evidence" data-spambot-guard-evidence style="outline: 2px solid red; outline-offset: 1px">link</a>' +
       '<div id="spambot-guard-badge"></div><div id="spambot-guard-tooltip"></div>';
     clearStaleInstance();
-    expect(document.querySelectorAll('sg-badge, sg-collapsed, #spambot-guard-badge, #spambot-guard-tooltip')).toHaveLength(0);
+    expect(document.querySelectorAll('sg-badge, sg-collapsed, sg-protection, sg-copy-notice, #spambot-guard-badge, #spambot-guard-tooltip')).toHaveLength(0);
     expect(document.getElementById('folded-old')!.style.display).toBe('');
     expect(document.getElementById('folded-new')!.style.display).toBe('');
     expect(document.querySelector(`[${FOLDED_ATTR}]`)).toBeNull();
     expect(document.querySelector(`[${SCANNED_ATTR}]`)).toBeNull();
     expect(document.querySelector('.who')!.textContent).toBe('ann'); // page content untouched
+    expect(document.getElementById('evidence')!.getAttribute('style') ?? '').not.toContain('outline');
   });
 
   it('folding marks the comment, so a later copy can find it', () => {

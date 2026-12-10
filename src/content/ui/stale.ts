@@ -23,6 +23,12 @@ export function clearStaleInstance(doc: Document = document): number {
     if (next instanceof HTMLElement && next.style.getPropertyValue('display') === 'none') unfold(next);
   }
   for (const comment of doc.querySelectorAll(`[${FOLDED_ATTR}]`)) unfold(comment);
+  for (const link of doc.querySelectorAll<HTMLElement>('[data-spambot-guard-evidence]')) {
+    link.style.removeProperty('outline');
+    link.style.removeProperty('outline-offset');
+    link.removeAttribute('data-spambot-guard-evidence');
+    cleaned += 1;
+  }
   for (const node of doc.querySelectorAll(INJECTED_SELECTOR)) {
     node.remove();
     cleaned += 1;

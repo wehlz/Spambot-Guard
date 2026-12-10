@@ -1,10 +1,10 @@
 # Privacy Policy
 
-_Last updated: 6 December 2026_
+_Last updated: 10 December 2026_
 
 Spambot Guard is a browser extension that shows trust badges next to
 commenters. **All analysis happens locally in your browser. Spambot Guard
-does not collect, transmit, sell or share any user data or page content.**
+does not transmit, sell or share any user data or page content.**
 
 ## What the extension reads
 
@@ -20,10 +20,11 @@ Steam), the extension reads what is **visible on the page you are viewing**:
 - the main post's text where the page has one (a Reddit post, a tweet, a
   TikTok description, a Steam post).
 
-This information is used **strictly to compute the trust badges on your
-screen**. It is processed in memory on your device. It is never stored,
-logged, uploaded or sent anywhere. The extension does not run on any other
-website.
+This information is used **strictly to provide protection on your screen**.
+It is processed in memory on your device and is never logged, uploaded or
+sent anywhere. Visible page content is not stored; only a username you
+explicitly trust or hide is saved locally as described below. The extension
+does not run on any other website.
 
 ## What is stored on your device
 
@@ -32,11 +33,21 @@ never synced to a server by the extension:
 
 - your settings: the switches in the popup, and the names of any of the five
   supported sites you turned it off for ("youtube", "reddit"…),
+- account choices you make with **Not a scam (trust account)** or **Hide this
+  account**. These store the selected username together with its supported
+  platform so the choice can be applied on later pages; the popup lets you
+  clear either list,
+- local totals for the current calendar month: comments checked, scams
+  flagged and comments hidden. The counters reset automatically when the
+  month changes and can also be reset from the popup,
 - a cached copy of the selector configuration (see below).
 
-No browsing history, usernames or comment content is stored. The optional
-"State media" / "Satire" source labels are matched against a list bundled
-inside the extension; nothing is looked up online.
+No browsing history is stored, and comment text is never stored. Usernames
+are stored only when you explicitly trust or hide an account, and monthly
+totals contain no usernames or page details. All of this data remains in
+`storage.local` on your device and is never transmitted by Spambot Guard. The optional "State media"
+/ "Satire" source labels are matched against a list bundled inside the
+extension; nothing is looked up online.
 
 ## The only network request
 
@@ -69,7 +80,8 @@ you.
 
 ## What the extension does not do
 
-- No analytics, telemetry, tracking or crash reporting.
+- No analytics, telemetry, tracking or crash reporting is sent anywhere.
+  The only usage totals are the local monthly counters described above.
 - No accounts or sign-in.
 - No advertising, and no sale or transfer of data to third parties.
 - No remote code: the downloaded configuration contains selectors only.
@@ -86,7 +98,7 @@ showing the trust badges described above, and never leaves your device.
 
 | Permission | Purpose |
 |---|---|
-| `storage` | Save settings and the cached selector configuration locally. |
+| `storage` | Save settings, user-chosen account lists, monthly counters and the cached selector configuration locally. |
 | Host access to the five supported sites | Read visible comments and draw badges on those sites only. |
 
 ## Changes and contact

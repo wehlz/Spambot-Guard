@@ -50,10 +50,15 @@ const painted = new WeakMap<HTMLElement, string>();
 
 let showSourceContext = true;
 let flaggedOnly = false;
+let accountAction: ((choice: 'trust' | 'hide', result: DetectionResult) => void) | undefined;
 
 export function setBadgeOptions(options: { showSourceContext: boolean; density: 'flagged' | 'all' }): void {
   showSourceContext = options.showSourceContext;
   flaggedOnly = options.density === 'flagged';
+}
+
+export function setAccountActionHandler(handler?: (choice: 'trust' | 'hide', result: DetectionResult) => void): void {
+  accountAction = handler;
 }
 
 const contextOf = (r: DetectionResult): ContextLabel[] => (showSourceContext ? (r.contextLabels ?? []) : []);
@@ -61,7 +66,24 @@ const contextOf = (r: DetectionResult): ContextLabel[] => (showSourceContext ? (
 const signature = (r: DetectionResult) =>
   `${r.trustScore}|${r.flags.join(',')}|${r.recommendation}|${contextOf(r).map((l) => `${l.kind}:${l.source}`).join(',')}`;
 
-const details = (badge: HTMLElement) => renderDetails(results.get(badge)!, { showSourceContext });
+const details = (badge: HTMLElement) => {
+  const result = results.get(badge)!;
+  return renderDetails(result, {
+    showSourceContext,
+    ...(accountAction && isFlagged(result) ? {
+      actions: {
+        trust: () => {
+          hideTooltip();
+          accountAction?.('trust', result);
+        },
+        hide: () => {
+          hideTooltip();
+          accountAction?.('hide', result);
+        },
+      },
+    } : {}),
+  });
+};
 
 function paint(badge: HTMLElement, result: DetectionResult): void {
   results.set(badge, result);
@@ -139,7 +161,8 @@ function listenForClicks(): void {
     (event) => {
       const badge = badgeFrom(event.target);
       if (!badge) {
-        if (isTooltipPinned()) hideTooltip();
+        const inTooltip = event.target instanceof Element && event.target.closest('#spambot-guard-tooltip');
+        if (isTooltipPinned() && !inTooltip) hideTooltip();
         return;
       }
       event.preventDefault();

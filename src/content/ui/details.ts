@@ -96,6 +96,11 @@ export const DETAILS_CSS = `
   .ctx { display: flex; gap: 6px; }
   .ctx svg { margin-top: 3px; color: var(--sg-muted); }
   .footer { margin-top: 8px; font-size: 11px; font-style: italic; }
+  .actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; padding-top: 8px; border-top: 1px solid var(--sg-border); }
+  .actions button { all: unset; box-sizing: border-box; padding: 4px 8px; border: 1px solid var(--sg-border); border-radius: 999px;
+    color: var(--sg-accent); font-size: 11px; font-weight: 600; cursor: pointer; }
+  .actions button:hover { background: var(--sg-subtle); }
+  .actions button:focus-visible { outline: 2px solid var(--sg-accent); outline-offset: 1px; }
 `;
 
 const MAX_FLAGS = 6;
@@ -118,6 +123,17 @@ export interface DetailsOptions {
   showSourceContext: boolean;
   /** Treat "Page: …" flags as page context, not as this author's (page summary). */
   pageContext?: boolean;
+  /** Local user agency, offered only on an account's pinned badge tooltip. */
+  actions?: {
+    trust(): void;
+    hide(): void;
+  };
+}
+
+/** Compact evidence text for folded bars and interaction warnings. */
+export function evidenceSummary(result: DetectionResult, max = 2): string {
+  const own = result.flags.filter((flag) => !isPageFlag(flag));
+  return own.slice(0, max).join(' · ') || result.reason;
 }
 
 /** Text-only DOM (never innerHTML): usernames and comments are untrusted. */
@@ -145,7 +161,7 @@ export function renderDetails(result: DetectionResult, options: DetailsOptions):
     head.append(el('span', 'headline', headline(result, own)), el('span', 'muted', `Trust ${result.trustScore}/100`));
     out.append(head);
     if (own.length > 0) {
-      out.append(el('div', 'heading', 'FLAGS'));
+      out.append(el('div', 'heading', 'MATCHED EVIDENCE (FLAGS)'));
       out.append(list('flags', own, MAX_FLAGS));
     }
     out.append(el('div', 'rec', result.recommendation));
@@ -165,6 +181,24 @@ export function renderDetails(result: DetectionResult, options: DetailsOptions):
       out.append(line);
     }
     out.append(el('div', 'note', SOURCE_CONTEXT_NOTE));
+  }
+
+  if (options.actions && isFlagged(result)) {
+    const actions = el('div', 'actions');
+    const trust = el('button', '', 'Not a scam (trust account)') as HTMLButtonElement;
+    trust.type = 'button';
+    trust.addEventListener('click', (event) => {
+      event.stopPropagation();
+      options.actions!.trust();
+    });
+    const hide = el('button', '', 'Hide this account') as HTMLButtonElement;
+    hide.type = 'button';
+    hide.addEventListener('click', (event) => {
+      event.stopPropagation();
+      options.actions!.hide();
+    });
+    actions.append(trust, hide);
+    out.append(actions);
   }
 
   out.append(el('div', 'footer', SIGNAL_DISCLAIMER));

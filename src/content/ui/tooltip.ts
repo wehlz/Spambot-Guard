@@ -21,8 +21,8 @@ const CSS = `
   ${DETAILS_CSS}
 `;
 
-const HOST_STYLE =
-  'position:fixed!important;z-index:2147483647!important;pointer-events:none!important;margin:0!important;display:block!important;';
+const hostStyle = (interactive: boolean) =>
+  `position:fixed!important;z-index:2147483647!important;pointer-events:${interactive ? 'auto' : 'none'}!important;margin:0!important;display:block!important;`;
 
 let host: HTMLElement | null = null;
 let anchor: HTMLElement | null = null;
@@ -45,7 +45,7 @@ export function showTooltip(target: HTMLElement, content: DocumentFragment, pin 
     host.setAttribute('role', 'tooltip');
   }
   cancelPendingTooltip();
-  host.style.cssText = HOST_STYLE;
+  host.style.cssText = hostStyle(pin);
   const tip = document.createElement('div');
   tip.className = 'tip';
   tip.append(content);

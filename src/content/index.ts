@@ -22,13 +22,26 @@ import { debounce, getPlatform, INJECTED_SELECTOR } from '../utils/dom-helpers';
 import { debug } from '../utils/logger';
 import { serialTask } from '../utils/serial-task';
 import { loadSettings, mergeSettings } from '../utils/settings';
+import {
+  ACCOUNT_CHOICES_KEY,
+  accountKey,
+  addMonthlyStats,
+  emptyAccountChoices,
+  loadAccountChoices,
+  mergeAccountChoices,
+  saveAccountChoice,
+  type AccountChoice,
+  type AccountChoices,
+} from '../utils/local-state';
 import { isMessage, MESSAGE, type PageStatsResponse } from '../utils/messages';
 import { watchCommentsArea } from './comments-area';
+import { applyTrustedAccounts, isHiddenAccount } from './account-choices';
 import { configManager } from './config-manager';
 import { extractSubject } from './subject';
-import { placeholderFor, restoreAll, syncCollapsed } from './ui/collapse';
-import { isFlagged } from './ui/details';
-import { clearInlineBadges, renderInlineBadges, setBadgeOptions } from './ui/inline-badge';
+import { placeholderFor, restoreAll, syncCollapsed, type CollapseInfo } from './ui/collapse';
+import { evidenceSummary, isFlagged } from './ui/details';
+import { clearInlineBadges, renderInlineBadges, setAccountActionHandler, setBadgeOptions } from './ui/inline-badge';
+import { clearProtection, syncProtection } from './ui/protection';
 import { disarmKeys, removeSummary, renderSummary } from './ui/summary';
 import { clearStaleInstance } from './ui/stale';
 import { refreshTheme, setThemePreference, watchTheme } from './ui/theme';
@@ -42,6 +55,7 @@ const EMPTY_STATS: PageStats = { safe: 0, caution: 0, bot: 0 };
 
 const platform = getPlatform(location.href);
 let settings: ExtensionSettings = mergeSettings();
+let accountChoices: AccountChoices = emptyAccountChoices();
 let url = location.href;
 let configVersion: string | undefined;
 
@@ -117,35 +131,63 @@ function reportFlagged(count: number, level: 'high' | 'medium' = 'medium'): void
   browser.runtime.sendMessage({ type: MESSAGE.flaggedCount, count, level }).catch(() => {});
 }
 
-/** The account's worst concrete scam family, including combined-monologue evidence. */
-function scamFamily(page: PageScanResult, entry: PageScanResult['entries'][number]): string | undefined {
-  const result = page.map.get(normalizeUsername(entry.data.username));
+/** The account's worst concrete red scam family, including combined-monologue evidence. */
+function scamFamily(result: DetectionResult | undefined): string | undefined {
   if (result?.suspicionLevel !== 'high') return undefined;
   return SCAM_FAMILY_FLAGS.find((family) => result.flags.some((flag) => flag.startsWith(family)));
 }
 
-function render(page: PageScanResult, subject: DetectionResult | null): void {
+/** User choices affect only what this browser displays, never core/eval scoring. */
+function applyAccountChoices(page: PageScanResult): PageScanResult {
+  const map = applyTrustedAccounts(page.map, accountChoices);
+  return map === page.map ? page : { ...page, map };
+}
+
+async function chooseAccount(choice: AccountChoice, result: DetectionResult): Promise<void> {
+  const key = accountKey(result.data.platform, result.data.username);
+  if (!key) return;
+  try {
+    accountChoices = await saveAccountChoice(key, choice);
+    void scan();
+  } catch (error) {
+    debug('Failed to save local account choice:', error);
+  }
+}
+
+function render(page: PageScanResult, subject: DetectionResult | null): Set<HTMLElement> {
   const flagged = [...page.map].filter(([, r]) => isFlagged(r));
   const flaggedUsers = new Set(flagged.map(([user]) => user));
   reportFlagged(flaggedUsers.size, flagged.some(([, r]) => r.suspicionLevel === 'high') ? 'high' : 'medium');
 
-  const folds = new Map<HTMLElement, string>();
-  if (settings.collapseScams) {
-    for (const entry of page.entries) {
-      const family = scamFamily(page, entry);
-      if (family) folds.set(entry.root, family);
-    }
+  const folds = new Map<HTMLElement, CollapseInfo>();
+  for (const entry of page.entries) {
+    const result = page.map.get(normalizeUsername(entry.data.username));
+    if (!result) continue;
+    const hiddenByUser = isHiddenAccount(entry.data, accountChoices);
+    const family = settings.collapseScams ? scamFamily(result) : undefined;
+    if (!hiddenByUser && !family) continue;
+    folds.set(entry.root, {
+      reason: hiddenByUser ? `Hidden by you${result.flags.length ? ` · ${evidenceSummary(result)}` : ''}` : evidenceSummary(result),
+      trust: () => void chooseAccount('trust', result),
+    });
   }
   syncCollapsed(folds);
+  syncProtection(page.entries.flatMap((entry) => {
+    const result = page.map.get(normalizeUsername(entry.data.username));
+    return result ? [{ root: entry.root, result }] : [];
+  }));
 
   if (!settings.showBadges) {
     removeSummary();
     clearInlineBadges();
-    return;
+    return new Set(folds.keys());
   }
   renderInlineBadges(page);
   // Nothing to summarize on pages without comments (home feeds, search).
-  if (page.map.size === 0) return removeSummary();
+  if (page.map.size === 0) {
+    removeSummary();
+    return new Set(folds.keys());
+  }
   const targets = page.entries
     .filter((e) => flaggedUsers.has(normalizeUsername(e.data.username)))
     .map((e) => placeholderFor(e.root) ?? e.root);
@@ -156,6 +198,7 @@ function render(page: PageScanResult, subject: DetectionResult | null): void {
     subject,
     showSourceContext: settings.showSourceContext,
   });
+  return new Set(folds.keys());
 }
 
 const scan = serialTask(async () => {
@@ -219,14 +262,23 @@ const scan = serialTask(async () => {
   if (page.comments.length === 0) commentsArea.bind();
 
   lastPage = page;
+  const displayPage = applyAccountChoices(page);
   stats = { safe: 0, caution: 0, bot: 0 };
-  for (const r of page.map.values()) {
+  for (const r of displayPage.map.values()) {
     if (r.suspicionLevel === 'high') stats.bot += 1;
     else if (r.suspicionLevel === 'medium') stats.caution += 1;
     else stats.safe += 1;
   }
 
-  render(page, display);
+  const hiddenRoots = render(displayPage, display);
+  if (fresh.length > 0) {
+    const freshSet = new Set(fresh);
+    const firstTime = displayPage.entries.filter((entry) => freshSet.has(entry.data));
+    const scamsFlagged = firstTime.filter((entry) => scamFamily(displayPage.map.get(normalizeUsername(entry.data.username)))).length;
+    const hidden = firstTime.filter((entry) => hiddenRoots.has(entry.root)).length;
+    void addMonthlyStats({ checked: firstTime.length, scamsFlagged, hidden }).catch((error) =>
+      debug('Failed to update local monthly stats:', error));
+  }
   debug(`scan: ${page.comments.length} comments, ${page.map.size} authors, ${(performance.now() - started).toFixed(1)} ms`);
 });
 
@@ -246,6 +298,7 @@ function takeDown(): void {
   removeSummary();
   clearInlineBadges();
   restoreAll();
+  clearProtection();
   reportFlagged(0);
 }
 
@@ -299,6 +352,9 @@ function listen(): void {
     if (area === 'local' && changes.settings) {
       setThemePreference((changes.settings.newValue as Partial<ExtensionSettings> | undefined)?.appearance);
       applySettings(mergeSettings(changes.settings.newValue as Partial<ExtensionSettings> | undefined));
+    } else if (area === 'local' && changes[ACCOUNT_CHOICES_KEY]) {
+      accountChoices = mergeAccountChoices(changes[ACCOUNT_CHOICES_KEY]?.newValue);
+      if (activeHere()) void scan();
     }
   });
 
@@ -332,8 +388,9 @@ async function init(): Promise<void> {
   // An earlier copy of this script (Firefox re-injects on update) may have
   // left badges, folded comments and comment ids behind: start clean.
   clearStaleInstance();
-  settings = await loadSettings();
+  [settings, accountChoices] = await Promise.all([loadSettings(), loadAccountChoices()]);
   setBadgeOptions({ showSourceContext: settings.showSourceContext, density: settings.badgeDensity });
+  setAccountActionHandler((choice, result) => void chooseAccount(choice, result));
   setThemePreference(settings.appearance);
   watchTheme();
   listen();

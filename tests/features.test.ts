@@ -1,10 +1,12 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { restoreAll, syncCollapsed } from '../src/content/ui/collapse';
+import { renderDetails } from '../src/content/ui/details';
 import { renderInlineBadges, setBadgeOptions } from '../src/content/ui/inline-badge';
 import { linkTarget } from '../src/content/ui/links';
 import { buildPageData, scanPage } from '../src/content/ui/scan';
 import { shadow } from '../src/content/ui/shadow';
+import { clearProtection, linkRisk, syncProtection } from '../src/content/ui/protection';
 import { runDetection } from '../src/core';
 import { disguisedLink } from '../src/core/links';
 import { BADGE } from './ui-helpers';
@@ -16,6 +18,7 @@ function setUrl(url: string): void {
 afterEach(() => {
   setBadgeOptions({ showSourceContext: true, density: 'all' });
   restoreAll();
+  clearProtection();
   document.body.innerHTML = '';
 });
 
@@ -88,7 +91,7 @@ describe('badge density', () => {
   });
 });
 
-describe('collapse likely scams (opt-in)', () => {
+describe('collapse likely scams', () => {
   it('folds the comment behind "Show anyway", which brings it back for good', () => {
     document.body.innerHTML = '<div id="c">scam</div>';
     const comment = document.getElementById('c')!;
@@ -112,5 +115,105 @@ describe('collapse likely scams (opt-in)', () => {
     syncCollapsed(new Map());
     expect(comment.style.getPropertyValue('display')).toBe('');
     expect(document.querySelector('sg-collapsed')).toBeNull();
+  });
+});
+
+describe('flagged-comment interaction protection', () => {
+  const disguised = () => runDetection({
+    username: '@helper',
+    content: 'Verify here paypal.com',
+    links: [{ text: 'paypal.com', href: 'https://evil.example/login' }],
+    platform: 'youtube',
+    url: 'https://youtube.com/watch?v=x',
+  });
+
+  it('intercepts a flagged link with destination-specific Open anyway / Cancel choices', () => {
+    document.body.innerHTML = '<article id="comment"><a href="https://evil.example/login">paypal.com</a></article>';
+    const root = document.getElementById('comment')!;
+    const link = root.querySelector('a')!;
+    const opened = vi.fn((event: Event) => event.preventDefault());
+    link.addEventListener('click', opened);
+    const result = disguised();
+    syncProtection([{ root, result }]);
+
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+    link.dispatchEvent(click);
+    expect(click.defaultPrevented).toBe(true);
+    const guard = document.querySelector('sg-protection')!;
+    expect(shadow(guard)!.textContent).toContain('Link text says paypal.com, but the real destination is evil.example.');
+    expect([...shadow(guard)!.querySelectorAll('button')].map((button) => button.textContent)).toEqual(['Open anyway', 'Cancel']);
+    expect(opened).not.toHaveBeenCalled();
+    shadow(guard)!.querySelectorAll('button')[0]!.click();
+    expect(document.querySelector('sg-protection')).toBeNull();
+    expect(opened).toHaveBeenCalledOnce();
+  });
+
+  it('subtly highlights link evidence without changing comment text or DOM structure', () => {
+    document.body.innerHTML = '<article id="comment">Verify <a href="https://evil.example/login">paypal.com</a></article>';
+    const root = document.getElementById('comment')!;
+    const link = root.querySelector('a')!;
+    const before = root.textContent;
+    syncProtection([{ root, result: disguised() }]);
+    expect(link.hasAttribute('data-spambot-guard-evidence')).toBe(true);
+    expect(link.style.getPropertyValue('outline')).toContain('245');
+    expect(root.textContent).toBe(before);
+    expect(root.children).toHaveLength(1);
+    clearProtection();
+    expect(link.hasAttribute('data-spambot-guard-evidence')).toBe(false);
+  });
+
+  it('never blocks or changes copy, and shows a short notice for copied handles or links', () => {
+    document.body.innerHTML = '<article id="comment">Message @helper at evil.example</article>';
+    const root = document.getElementById('comment')!;
+    syncProtection([{ root, result: disguised() }]);
+    const range = document.createRange();
+    range.selectNodeContents(root);
+    getSelection()!.removeAllRanges();
+    getSelection()!.addRange(range);
+    const copy = new Event('copy', { bubbles: true, cancelable: true });
+    root.dispatchEvent(copy);
+    expect(copy.defaultPrevented).toBe(false);
+    const notice = document.querySelector('sg-copy-notice')!;
+    expect(shadow(notice)!.textContent).toContain('verify handles and links first');
+  });
+
+  it('does nothing to links in comments the engine did not flag', () => {
+    document.body.innerHTML = '<article id="comment"><a href="https://example.org/">source</a></article>';
+    const root = document.getElementById('comment')!;
+    const result = runDetection({ username: '@reader', content: 'Useful source', platform: 'youtube', url: 'x' });
+    syncProtection([{ root, result }]);
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+    root.querySelector('a')!.dispatchEvent(click);
+    expect(click.defaultPrevented).toBe(false);
+    expect(document.querySelector('sg-protection')).toBeNull();
+  });
+
+  it('plainly names lookalike risk and the actual destination', () => {
+    const result = runDetection({ username: '@trader', content: 'steamcomrnunity.com/trade', platform: 'steam', url: 'x' });
+    expect(linkRisk(result, 'https://steamcomrnunity.com/trade')).toBe(
+      'Possible lookalike domain: steamcomrnunity.com. Real destination: steamcomrnunity.com.',
+    );
+  });
+});
+
+describe('one-click account actions', () => {
+  it('offers both local actions on flagged evidence and invokes the selected action', () => {
+    const trust = vi.fn();
+    const hide = vi.fn();
+    const container = document.createElement('div');
+    container.append(renderDetails(runDetection({
+      username: '@helper',
+      content: 'Verify here paypal.com',
+      links: [{ text: 'paypal.com', href: 'https://evil.example/login' }],
+      platform: 'youtube',
+      url: 'x',
+    }), { showSourceContext: true, actions: { trust, hide } }));
+    const buttons = [...container.querySelectorAll('button')];
+    expect(buttons.map((button) => button.textContent)).toEqual(['Not a scam (trust account)', 'Hide this account']);
+    buttons[0]!.click();
+    buttons[1]!.click();
+    expect(trust).toHaveBeenCalledOnce();
+    expect(hide).toHaveBeenCalledOnce();
+    expect(container.textContent).toContain('MATCHED EVIDENCE (FLAGS)');
   });
 });

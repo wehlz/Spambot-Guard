@@ -60,7 +60,7 @@ export function isStaleNode(el: Element, platform: string, path = location.pathn
 
 /** Everything Spambot Guard injects into host pages. */
 export const INJECTED_SELECTOR =
-  '[data-spambot-guard-inline], sg-badge, sg-collapsed, #spambot-guard-badge, #spambot-guard-tooltip';
+  '[data-spambot-guard-inline], sg-badge, sg-collapsed, sg-protection, sg-copy-notice, #spambot-guard-badge, #spambot-guard-tooltip';
 
 /**
  * Trimmed text of `element` without anything we injected, so a rescan never

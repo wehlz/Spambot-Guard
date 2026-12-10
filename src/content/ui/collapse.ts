@@ -1,5 +1,5 @@
 /**
- * Opt-in: comments with a high-confidence scam signal are folded behind a
+ * Comments with a high-confidence scam signal are folded behind a
  * one-line placeholder with a "Show anyway" button. Nothing is removed:
  * the comment is only hidden, and comes back if the setting is turned off.
  */
@@ -37,7 +37,15 @@ function restore(comment: HTMLElement): void {
   collapsed.delete(comment);
 }
 
-function fold(comment: HTMLElement, reason: string): void {
+export interface CollapseInfo {
+  reason: string;
+  /** Undo a false positive without first revealing the comment. */
+  trust?: () => void;
+}
+
+const collapseInfo = (value: string | CollapseInfo): CollapseInfo => typeof value === 'string' ? { reason: value } : value;
+
+function fold(comment: HTMLElement, info: CollapseInfo): void {
   const { host, root } = createHost(COLLAPSED_TAG, CSS);
   const row = document.createElement('div');
   row.className = 'row';
@@ -48,8 +56,8 @@ function fold(comment: HTMLElement, reason: string): void {
   label.textContent = 'Likely scam hidden';
   const why = document.createElement('span');
   why.className = 'why';
-  why.textContent = reason;
-  why.title = reason;
+  why.textContent = info.reason;
+  why.title = `Matched evidence: ${info.reason}`;
   const show = document.createElement('button');
   show.type = 'button';
   show.textContent = 'Show anyway';
@@ -59,6 +67,17 @@ function fold(comment: HTMLElement, reason: string): void {
     restore(comment);
   });
   row.append(mark, label, why, show);
+  if (info.trust) {
+    const trust = document.createElement('button');
+    trust.type = 'button';
+    trust.textContent = 'Not a scam';
+    trust.title = 'Trust this account locally';
+    trust.addEventListener('click', (event) => {
+      event.stopPropagation();
+      info.trust?.();
+    });
+    row.append(trust);
+  }
   root.append(row);
   comment.before(host);
   comment.style.setProperty('display', 'none', 'important');
@@ -70,12 +89,12 @@ function fold(comment: HTMLElement, reason: string): void {
  * Fold exactly `targets` (comment → reason); unfold everything else. Called
  * after every scan, so recycled or edited comments come back on their own.
  */
-export function syncCollapsed(targets: Map<HTMLElement, string>): void {
+export function syncCollapsed(targets: Map<HTMLElement, string | CollapseInfo>): void {
   for (const comment of [...collapsed.keys()]) {
     if (!targets.has(comment) || !comment.isConnected) restore(comment);
   }
-  for (const [comment, reason] of targets) {
-    if (!collapsed.has(comment) && !revealed.has(comment)) fold(comment, reason);
+  for (const [comment, info] of targets) {
+    if (!collapsed.has(comment) && !revealed.has(comment)) fold(comment, collapseInfo(info));
   }
 }
 

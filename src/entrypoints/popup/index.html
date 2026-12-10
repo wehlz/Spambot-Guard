@@ -60,6 +60,9 @@
     .breakdown .danger { color: var(--danger); }
     .breakdown .sep { color: var(--muted); }
     .metrics .hint { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border); }
+    .monthly { display: flex; align-items: center; gap: 4px; margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--border); font-size: 11px; color: var(--muted); }
+    .monthly button { margin-left: auto; padding: 1px 5px; border: 0; background: transparent; color: var(--muted); }
+    .monthly button:hover { color: var(--text); }
     .idle { font-size: 12px; color: var(--muted); }
 
     .note { display: flex; gap: 8px; margin: 8px 2px 10px; font-size: 12px; color: var(--muted); }
@@ -103,6 +106,7 @@
     button:disabled { opacity: 0.45; cursor: not-allowed; }
     .buttons { display: flex; gap: 6px; margin-top: 8px; }
     .buttons button:first-child { flex: 1; }
+    .buttons.compact button { flex: 1; padding-inline: 6px; }
     #snapshot-status { margin-top: 6px; min-height: 1em; font-size: 12px; color: var(--muted); }
 
     footer { display: flex; justify-content: center; gap: 8px; font-size: 12px; color: var(--muted); }
@@ -131,6 +135,10 @@
     </div>
     <p class="breakdown" id="stat-breakdown" hidden></p>
     <p class="hint" id="stat-reassure">Most pages show 0 flagged — that's normal. We only flag strong signals.</p>
+    <p class="monthly" id="monthly-stats" aria-label="This month's local protection totals">
+      <span><b id="month-checked">0</b> comments checked · <b id="month-flagged">0</b> scams flagged · <b id="month-hidden">0</b> hidden</span>
+      <button id="monthly-reset" type="button" title="Reset this month's local counters">Reset</button>
+    </p>
     <p class="idle" id="stat-idle" hidden></p>
   </section>
 
@@ -205,6 +213,14 @@
           <p class="desc" id="config-status">Built-in</p>
         </div>
         <button id="refresh-btn">Check for fixes</button>
+      </div>
+      <div class="item stack">
+        <span class="label">Local account choices</span>
+        <p class="desc" id="account-choice-status">0 trusted · 0 hidden</p>
+        <div class="buttons compact">
+          <button id="clear-trusted" type="button" disabled>Clear trusted</button>
+          <button id="clear-hidden" type="button" disabled>Clear hidden</button>
+        </div>
       </div>
       <div class="item">
         <span class="label">Version</span>

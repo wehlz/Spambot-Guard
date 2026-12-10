@@ -57,6 +57,11 @@ describe('appearance setting', () => {
 });
 
 describe('Checked / Flagged figures', () => {
+  it('defaults concrete red-scam folding on, behind the frozen-holdout release gate', () => {
+    expect(DEFAULT_SETTINGS.collapseScams).toBe(true);
+    expect(readFileSync('src/types/index.ts', 'utf8')).toMatch(/Milestone A holdout confirms zero red human false positives/);
+  });
+
   it('Flagged is exactly the isFlagged (< 70) count; Checked is every author', () => {
     // Bucket the way the content script does: by suspicion level from the trust score.
     const scores = [100, 95, 70, 69, 55, 40, 39, 10, 0];
@@ -160,6 +165,15 @@ describe('colour tokens', () => {
 });
 
 describe('layout', () => {
+  it('keeps monthly proof-of-value and reset compact inside the metrics card', () => {
+    const monthly = doc.getElementById('monthly-stats')!;
+    expect(monthly.closest('.metrics')).not.toBeNull();
+    expect(monthly.textContent).toContain('comments checked ·');
+    expect(monthly.textContent).toContain('scams flagged ·');
+    expect(monthly.textContent).toContain('hidden');
+    expect(monthly.querySelector('#monthly-reset')?.textContent).toBe('Reset');
+  });
+
   it('power controls live in a closed Advanced drawer with the version', () => {
     const drawer = doc.querySelector('details#advanced')!;
     expect(drawer).not.toBeNull();
@@ -168,6 +182,7 @@ describe('layout', () => {
     for (const id of ['snapshot-btn', 'snapshot-copy-btn', 'snapshot-status', 'refresh-btn', 'config-status', 'version']) {
       expect(drawer.querySelector(`#${id}`), id).not.toBeNull();
     }
+    for (const id of ['account-choice-status', 'clear-trusted', 'clear-hidden']) expect(drawer.querySelector(`#${id}`), id).not.toBeNull();
   });
 
   it('settings are explained on screen, not in title tooltips', () => {

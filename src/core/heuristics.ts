@@ -70,7 +70,7 @@ export const HEURISTIC_POINTS = {
 } as const;
 
 /**
- * Signals specific enough to hide a comment for (opt-in): each names a
+ * Signals specific enough to hide a red comment for: each names a
  * concrete scam mechanism, never a shape heuristic like digits or emoji.
  */
 export const SCAM_FAMILY_FLAGS = [

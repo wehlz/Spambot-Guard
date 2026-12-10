@@ -5,9 +5,10 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildPageData } from '../src/content/ui/scan';
-import { renderInlineBadges } from '../src/content/ui/inline-badge';
+import { renderInlineBadges, setAccountActionHandler } from '../src/content/ui/inline-badge';
 import { CLEAR_TOOLTIP_TEXT } from '../src/content/ui/details';
 import { BADGE, hover, isClearMark, text, tooltipEl, tooltipText } from './ui-helpers';
+import { shadow } from '../src/content/ui/shadow';
 import { HOVER_DELAY_MS, TOOLTIP_ID } from '../src/content/ui/tooltip';
 
 
@@ -46,6 +47,7 @@ const click = (el: Element) => el.dispatchEvent(new MouseEvent('click', { bubble
 const escape = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 
 afterEach(() => {
+  setAccountActionHandler();
   escape(); // reset any pinned tooltip
   document.body.innerHTML = '';
 });
@@ -94,6 +96,18 @@ describe('click a badge', () => {
     click(badge);
     badge.dispatchEvent(new Event('mouseleave'));
     expect(tooltip()).not.toBeNull();
+  });
+
+  it('pinned flagged tooltip actions stay clickable and do not reach the host page', () => {
+    const action = vi.fn();
+    setAccountActionHandler(action);
+    const { badge, articleClick } = setup('trade_helper', 'Accept here: steamcomrnunity.com/trade');
+    click(badge);
+    const buttons = [...shadow(tooltip()!)!.querySelectorAll('button')];
+    expect(buttons.map((button) => button.textContent)).toEqual(['Not a scam (trust account)', 'Hide this account']);
+    buttons[1]!.click();
+    expect(action).toHaveBeenCalledWith('hide', expect.objectContaining({ suspicionLevel: 'high' }));
+    expect(articleClick).not.toHaveBeenCalled();
   });
 });
 
