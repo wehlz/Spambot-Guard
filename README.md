@@ -3,6 +3,8 @@
 <h1 align="center">Spambot Guard</h1>
 
 <p align="center">
+<a href="https://chromewebstore.google.com/detail/spambot-guard/jfnnooglobhfkaoglmagoklebmlmhhbi"><img src="https://img.shields.io/chrome-web-store/v/jfnnooglobhfkaoglmagoklebmlmhhbi?label=Chrome%20Web%20Store&logo=googlechrome" alt="Chrome Web Store"></a>
+<a href="https://addons.mozilla.org/firefox/addon/spambot-guard/"><img src="https://img.shields.io/amo/v/spambot-guard?label=Firefox%20Add-ons&logo=firefoxbrowser" alt="Firefox Add-ons"></a>
 <a href="https://github.com/wehlz/Spambot-Guard/actions/workflows/ci.yml"><img src="https://github.com/wehlz/Spambot-Guard/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
 <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-22c55e.svg" alt="License: MIT"></a>
 </p>
@@ -12,14 +14,12 @@ impersonators and coordinated reply swarms on YouTube, Reddit, X, TikTok and
 Steam.** All of the checking happens inside your browser, and nothing you read
 is sent anywhere.
 
-**Install:** version 1.1.5 is submitted to the Chrome Web Store and Firefox
-Add-ons and is waiting on their review; store links will appear here once it's
-approved. Until then, [load a release zip](#install) (about a minute). Seeing a
-badge on a real person? [Report it](https://github.com/wehlz/Spambot-Guard/issues/new/choose).
+**Install:** **[Chrome Web Store](https://chromewebstore.google.com/detail/spambot-guard/jfnnooglobhfkaoglmagoklebmlmhhbi)**
+(Chrome, Edge, Brave) or **[Firefox Add-ons](https://addons.mozilla.org/firefox/addon/spambot-guard/)**.
+Seeing a badge on a real person?
+[Report it](https://github.com/wehlz/Spambot-Guard/issues/new/choose).
 
-<!-- Store badges: uncomment once the listings are live.
-[![Chrome Web Store](https://img.shields.io/chrome-web-store/v/EXTENSION_ID?label=Chrome%20Web%20Store)](https://chromewebstore.google.com/detail/EXTENSION_ID)
-[![Firefox Add-ons](https://img.shields.io/amo/v/spambot-guard?label=Firefox%20Add-ons)](https://addons.mozilla.org/firefox/addon/spambot-guard/)
+<!-- Store badge: add to the badge row at the top once this listing is live.
 [![Edge Add-ons](https://img.shields.io/badge/Edge%20Add--ons-available-0078d7)](https://microsoftedge.microsoft.com/addons/detail/EXTENSION_ID)
 -->
 
@@ -101,13 +101,22 @@ from a single account with no shared script or link can get through.
 
 ### Install
 
-**Stores:** version 1.1.5 is under review at the Chrome Web Store and Firefox
-Add-ons, and links will appear here once it's approved. Edge and Brave can
-install from the Chrome Web Store listing.
+**Chrome, Edge, Brave:** install from the
+**[Chrome Web Store](https://chromewebstore.google.com/detail/spambot-guard/jfnnooglobhfkaoglmagoklebmlmhhbi)**.
+It updates itself.
 
-**From a release (about 1 minute):** download
-`spambot-guard-<version>-chrome.zip` (Chrome, Edge, Brave) or
-`spambot-guard-<version>-firefox.zip` from the
+**Firefox:** install from
+**[Firefox Add-ons](https://addons.mozilla.org/firefox/addon/spambot-guard/)**.
+It updates itself.
+
+**After installing, reload any tab that was already open** on a supported
+site. The browser only adds the extension to pages loaded after installation.
+
+<details>
+<summary>Manual installation from a GitHub release zip</summary>
+
+Download `spambot-guard-<version>-chrome.zip` (Chrome, Edge, Brave) or
+`spambot-guard-<version>-firefox.zip` (Firefox) from the
 [latest release](https://github.com/wehlz/Spambot-Guard/releases/latest) and
 unzip it, then:
 
@@ -116,10 +125,10 @@ unzip it, then:
    **Developer mode**, click **Load unpacked** and pick the unzipped folder.
 2. **Firefox:** open `about:debugging#/runtime/this-firefox`, click
    **Load Temporary Add-on** and pick `manifest.json` from the unzipped
-   folder. Temporary add-ons are removed when Firefox restarts; the Firefox
-   Add-ons listing installs permanently.
-3. **Reload any tab that was already open** on a supported site. The browser
-   only adds the extension to pages loaded after installation.
+   folder. Temporary add-ons are removed when Firefox restarts.
+3. Reload any supported-site tab that was already open.
+
+</details>
 
 **From source:** see [Build from source](#build-from-source--reproducibility).
 
