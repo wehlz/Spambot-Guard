@@ -36,6 +36,7 @@ import {
   type HumanLabel,
   type LabeledRecord,
   type LabelSource,
+  type PoolRecord,
   type PrivatePaths,
   type QueueRecord,
 } from './private-data';
@@ -54,8 +55,12 @@ export interface Session {
   queue: Array<QueueRecord | AuditRecord>;
   /** ckey → label, from labeled-2026.jsonl (last decision wins; humans beat llm_agreed). */
   labeled: Map<string, LabeledRecord>;
+  /** Same-thread replies grouped by author, used only as blind labeling context. */
+  repliesByAuthorThread: Map<string, PoolRecord[]>;
   peek: boolean;
 }
+
+const authorThreadKey = (r: Pick<PoolRecord, 'threadId' | 'authorHash'>) => `${r.threadId}\0${r.authorHash}`;
 
 /** Round-robin across platforms, so stopping early leaves every site covered. */
 function interleave<T extends { platform: string }>(items: T[]): T[] {
@@ -69,6 +74,12 @@ function interleave<T extends { platform: string }>(items: T[]): T[] {
 
 export function loadSession(paths: PrivatePaths, mode: LabelMode = 'default', goldPerPlatform = DEFAULT_GOLD_PER_PLATFORM): Session {
   const labeled = labelsByCkey(paths.labeled);
+  const repliesByAuthorThread = new Map<string, PoolRecord[]>();
+  for (const r of readJsonl<PoolRecord>(paths.pool)) {
+    if (!r.isReply) continue;
+    const key = authorThreadKey(r);
+    repliesByAuthorThread.set(key, [...(repliesByAuthorThread.get(key) ?? []), r]);
+  }
   let queue: Array<QueueRecord | AuditRecord>;
   if (mode === 'audit') {
     queue = readJsonl<AuditRecord>(paths.auditQueue);
@@ -87,7 +98,12 @@ export function loadSession(paths: PrivatePaths, mode: LabelMode = 'default', go
     const gold = goldKeys(paths);
     queue = readJsonl<QueueRecord>(paths.queue).filter((q) => !gold.has(q.ckey));
   }
-  return { paths, mode, queue, labeled, peek: false };
+  return { paths, mode, queue, labeled, repliesByAuthorThread, peek: false };
+}
+
+/** Other replies made by this comment's author in the same thread. */
+export function otherAuthorReplies(s: Session, item: QueueRecord | AuditRecord): PoolRecord[] {
+  return (s.repliesByAuthorThread.get(authorThreadKey(item)) ?? []).filter((r) => r.ckey !== item.ckey);
 }
 
 /** Still needs a decision in this mode (audit: an llm_agreed label is not a review). */
@@ -215,6 +231,7 @@ export function render(s: Session, color = true): string {
     return lines.join('\n');
   }
   const visibleHints = item.stratumHint.filter((h) => !MODEL_HINTS.has(h));
+  const authorReplies = otherAuthorReplies(s, item);
   lines.push(
     `${c(BOLD, PLATFORM_NAMES[item.platform] ?? item.platform)} · stratum: ${item.stratum} · thread ${item.threadId.slice(0, 10)}${item.isReply ? ' · reply' : ''}`,
     ...(item.threadTitle ? [`${c(DIM, 'Thread:')}      ${item.threadTitle}`] : []),
@@ -222,6 +239,13 @@ export function render(s: Session, color = true): string {
     `${c(DIM, 'Handle:')}      ${describeHandle(item.handle)}`,
     ...(visibleHints.length ? [`${c(DIM, 'Traits:')}      ${visibleHints.join(', ')}`] : []),
     '',
+    ...(authorReplies.length
+      ? [
+          c(DIM, 'Other replies by this author in this thread:'),
+          ...authorReplies.flatMap((r) => r.text.split('\n').map((line, i) => `${i === 0 ? '  - ' : '    '}${line}`)),
+          '',
+        ]
+      : []),
     c(BOLD, 'Comment:'),
     ...item.text.split('\n').map((l) => `  ${l}`),
     '',

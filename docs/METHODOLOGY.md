@@ -88,24 +88,27 @@ number rather than an audited one.
 | A (Reddit, tech-layoffs thread) | 10 | 45 | username ends in digits + repetitive characters + **burst activity** | **Human** (false positive). Ten long replies in one thread, two similar enough to count as a self-template |
 | B (Reddit, crypto thread) | 2 | 65 | username ends in digits + 4 links | **Human** (false positive). A joke reply with links |
 | C (YouTube, investing video) | 1 | 65 | investment testimonial pattern | **Human** (false positive). Ordinary "take profits if you're up 40%" advice read as a profit claim plus a vouch |
-| D (YouTube, day-trading video) | 5 | 65 | investment testimonial pattern | **Scam**. The "Leon David" Telegram mentor ring (below) |
+| D (YouTube, day-trading video) | 5 | 65 | investment testimonial pattern | **Scam**. One same-author mentor-script monologue (below) |
 
 All three human false positives are **yellow, never red**: each was produced
 by weak cues stacking, which is exactly the case the yellow cap exists for.
 Burst activity on long-winded human posters (account A) is the most
 actionable source.
 
-### The "Leon David" Telegram mentor ring
+### The same-author mentor-script ring
 
-On one day-trading video, a scripted ring ran the same playbook from four
-accounts: a top-level rags-to-riches story ("started with $6,000…"), replies
-praising a named mentor ("I would recommend Leon David…", "he is a great
-mentor…"), then the handoff: "HE'S MOSTLY ON TELEGRAMS" and a handle.
+On one day-trading video, four accounts independently ran the same scripted
+monologue: a top-level rags-to-riches story, then a sequence of replies that
+praises a named mentor and supplies a messaging-app handoff. The raw `yt-dlp`
+cache shows that **every reply in each of the four threads has the same
+`author_id` as its top-level comment**. These are solo self-reply scripts, not
+separate accomplice accounts talking to one another.
 
-- **Caught (yellow, trust 65):** the account whose comments combine a profit
-  claim with a named mentor and a recommendation (investment testimonial).
-- **Missed (trust 90, unflagged): three accomplice accounts** running the
-  same script. They slipped through every page-level minimum:
+- **Caught (yellow, trust 65):** one account's five-comment monologue combines
+  a profit claim with a named mentor and a recommendation (investment
+  testimonial).
+- **Missed (trust 90, unflagged): three other accounts** running the same
+  self-reply structure. They slipped through every page-level minimum:
   - each praises a **different** mentor name, with no honorific ("Mr", "Mrs"),
     so no shared advisor target forms a ring;
   - the shared handoff line has 4 words, under the 8-token near-duplicate
@@ -114,11 +117,18 @@ mentor…"), then the handoff: "HE'S MOSTLY ON TELEGRAMS" and a handle.
     3-account duplicate minimum;
   - "TELEGRAMS" (plural) does not match the messaging-app vocabulary.
 
+A fifth account on a separate investing video uses the same solo pattern. Its
+four scripted comments share one `author_id`: a dollar-denominated return
+story, the handoff phrase "mostly on instagrams", and a bare full name. Two
+unrelated authors also replied to that top-level comment, but they are not part
+of the script. The scripted account is currently green at trust 75. Names and
+handles are deliberately omitted here.
+
 Lowering those minimums would catch this ring and also start flagging
 humans who agree with each other. The planned fix is cross-signal, not
-looser thresholds: a page-level "same script, different mentor" pattern
-(story → praise → handoff) is a v1.2 candidate, and it will ship only if it
-clears the human-FPR bar on the holdout.
+looser thresholds: a same-author self-reply monologue pattern (story → praise
+→ handoff) is a v1.2 candidate, and it will ship only if it clears the
+human-FPR bar on the holdout.
 
 ## 3. Train / serving skew controls
 

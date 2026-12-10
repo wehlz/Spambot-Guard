@@ -93,13 +93,17 @@ fails if either changes or a non-synthetic record is ever committed).
   `--seed`, `--max-per-thread`, `--active-per-thread`.
 - **Label** keys: `h` human, `s` scam / bot, `u` uncertain, `b` undo,
   `v` peek at the engine (hidden by default, re-hidden on every comment),
-  `q` save & quit. Each key is saved immediately; rerun to resume.
+  `q` save & quit. Each key is saved immediately; rerun to resume. When the
+  same author posted other replies in that thread, their text is shown as
+  context without revealing any engine score, flag or hint.
 - **Split** puts whole threads in one split (60 / 20 / 20, stratified by
   site × label as far as threads allow). The holdout is **frozen** once
   written: later runs keep it and re-split train / val only, holding back new
   labels from holdout threads. It refuses to create a holdout from fewer than
   1,000 human / bot labels (`--allow-small` for a throwaway split, `--force`
-  to rebuild everything).
+  to rebuild everything). `--train-threads id,id` pins inspected source-video
+  ids or exact pool thread ids to train. The two videos used to design the
+  v1.2 self-reply rule are pinned by default.
 - **Evaluate** rescores the split's pages from `raw/` with the current engine
   (real usernames in memory only), reports per-site precision, recall and
   human FPR with Wilson 95% intervals, and separates `real-random` from
@@ -115,7 +119,7 @@ Everything below also stays in `eval/datasets/private/`.
 | Fetch YouTube | `npm run eval:fetch:youtube -- <id or URL> …` | Default `--via yt-dlp`: runs a local `yt-dlp` (not a package dependency) with no account, or converts `*.info.json` files you pass in. `--via api` uses `YOUTUBE_API_KEY` from the environment or `.env` (git-ignored). Videos come from the arguments or from `youtube-urls.txt`. |
 | Fetch Reddit | `npm run eval:fetch:reddit -- <post id or URL> …` | One thread at a time from the Arctic Shift archive, no key needed. Posts come from the arguments or from `reddit-posts.txt`. |
 | Fetch Steam | `npm run eval:fetch:steam -- <AppID> …` | Public store reviews, no key needed, tagged **off-surface**. AppIDs come from the arguments or from `steam-apps.txt`. |
-| Gold (blind) | `npm run eval:label -- --gold` | About 55 `random`-stratum comments per site, labeled with no engine output and no LLM label (`v` is disabled). Saved as `human_gold`. |
+| Gold (blind) | `npm run eval:label -- --gold` | About 55 on-surface `random`-stratum comments per site, labeled with no engine output and no LLM label (`v` is disabled). Off-surface Steam store reviews are excluded. Saved as `human_gold`. |
 | Pre-label out | `npm run eval:prelabel:export` | Writes `prelabel-batches/batch-NNNN.prompt.md` (rubric plus items) and `.input.jsonl`. |
 | Pre-label in | `npm run eval:prelabel:import` | Reads each `batch-NNNN.output.jsonl` and routes it (see below). |
 | Audit | `npm run eval:label -- --audit` | Walks the audit queue. `v` shows the LLM's label and reason and the engine's flags. Saved as `human_audit`. |

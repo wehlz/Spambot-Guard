@@ -389,6 +389,11 @@ describe('LLM pre-labeling', () => {
   });
 
   it('export reserves blind gold first and sends only what a blind labeler may see', () => {
+    const queue = readJsonl<QueueRecord>(paths.queue);
+    const storeReview = queue.find((q) => q.platform === 'steam' && q.stratum === 'random')!;
+    storeReview.surface = 'off-surface';
+    writeFileSync(paths.queue, `${queue.map((q) => JSON.stringify(q)).join('\n')}\n`);
+
     const result = exportBatches(paths, { batchSize: 10, seed: 1, limit: 0, goldPerPlatform: 3 });
     const reserve = readGoldReserve(paths)!;
     for (const site of SITES) {
@@ -399,6 +404,7 @@ describe('LLM pre-labeling', () => {
     expect(result.goldForKappa).toBe(0);
 
     const gold = goldKeys(paths);
+    expect(gold.has(storeReview.ckey)).toBe(false);
     const batches = batchInputs(paths);
     expect(batches.length).toBe(result.batches.length);
     const items = batches.flatMap((b) => b.items);

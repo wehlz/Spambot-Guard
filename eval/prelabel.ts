@@ -84,30 +84,33 @@ export interface GoldResult {
  */
 export function ensureGoldReserve(paths: PrivatePaths, perPlatform = DEFAULT_GOLD_PER_PLATFORM, now = new Date()): GoldResult {
   const queue = readJsonl<QueueRecord>(paths.queue);
+  const queueByKey = new Map(queue.map((q) => [q.ckey, q]));
   const labels = labelsByCkey(paths.labeled);
   const seenByLlm = new Set([...readPrelabels(paths).keys(), ...exportedKeys(paths)]);
-  const queued = new Set(queue.map((q) => q.ckey));
   const prev = readGoldReserve(paths);
   const reserve: GoldReserve = { perPlatform: Math.max(perPlatform, prev?.perPlatform ?? 0), updatedAt: now.toISOString(), ckeys: {} };
   const shortfall: Record<string, number> = {};
   const taken = new Set<string>();
+  const goldEligible = (r: Pick<QueueRecord, 'stratum' | 'surface'> | undefined) =>
+    !!r && r.stratum === 'random' && (r.surface ?? 'on-surface') === 'on-surface';
 
   const platforms = [...new Set([...PLATFORMS, ...queue.map((q) => q.platform), ...Object.keys(prev?.ckeys ?? {})])];
   for (const platform of platforms) {
     const kept = (prev?.ckeys[platform] ?? []).filter((k) => {
       const l = labels.get(k);
-      return l ? l.labelSource === 'human_gold' : queued.has(k);
+      const record = l ?? queueByKey.get(k);
+      return goldEligible(record) && (l ? l.labelSource === 'human_gold' : true);
     });
     kept.forEach((k) => taken.add(k));
     for (const q of queue) {
       if (kept.length >= reserve.perPlatform) break;
-      if (q.platform !== platform || q.stratum !== 'random') continue;
+      if (q.platform !== platform || !goldEligible(q)) continue;
       if (taken.has(q.ckey) || labels.has(q.ckey) || seenByLlm.has(q.ckey)) continue;
       kept.push(q.ckey);
       taken.add(q.ckey);
     }
     if (kept.length > 0) reserve.ckeys[platform] = kept;
-    if (kept.length < reserve.perPlatform && queue.some((q) => q.platform === platform)) {
+    if (kept.length < reserve.perPlatform && queue.some((q) => q.platform === platform && goldEligible(q))) {
       shortfall[platform] = reserve.perPlatform - kept.length;
     }
   }

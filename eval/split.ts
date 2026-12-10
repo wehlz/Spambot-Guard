@@ -24,14 +24,18 @@
  *   moderation, never enter it; they train like llm_agreed rows do.
  * - val.jsonl is human-verified only: llm_agreed rows train, or are held
  *   back when their thread is in val or the holdout.
+ * - --train-threads accepts comma-separated pool thread ids or source video
+ *   ids. Matching threads are pinned to train and can never enter holdout.
  */
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import {
   isHumanVerified,
   isMain,
   labelsByCkey,
+  loadRawPages,
+  loadSalt,
   parseFlags,
   PLATFORM_NAMES,
   privatePaths,
@@ -55,9 +59,13 @@ export interface SplitOptions {
   allowSmall: boolean;
   /** Arctic Shift comments captured sooner than this after posting stay out of the holdout. */
   minCaptureLagSec?: number;
+  /** Resolved pool thread ids that must stay in train. */
+  trainThreads?: string[];
 }
 
 export const DEFAULT_MIN_CAPTURE_LAG_SEC = 3600;
+/** Threads inspected while designing the v1.2 self-reply rule are training data, never holdout. */
+export const DEFAULT_TRAIN_THREAD_SELECTORS = ['795tKU5Zxu8', 'Ooiv2-tHNaU'] as const;
 
 export const DEFAULT_SPLIT: SplitOptions = {
   seed: 2026,
@@ -97,6 +105,8 @@ export interface SplitManifest {
   minCaptureLagSec: number;
   /** split → labelSource → count */
   labelSources: Record<SplitName, Record<string, number>>;
+  /** Resolved pool thread ids pinned to train. */
+  trainThreads: string[];
 }
 
 export interface SplitResult {
@@ -107,6 +117,31 @@ export interface SplitResult {
 
 const cellOf = (r: LabeledRecord) => `${r.platform}/${r.label}`;
 const sha256 = (file: string) => createHash('sha256').update(readFileSync(file)).digest('hex');
+
+/** Resolve pool thread ids directly, or public source ids found in raw snapshot filenames. */
+export function resolveTrainThreadSelectors(paths: PrivatePaths, selectors: string[]): string[] {
+  const wanted = [...new Set(selectors.map((s) => s.trim()).filter(Boolean))];
+  if (wanted.length === 0) return [];
+  const poolThreads = new Set(readJsonl<PoolRecord>(paths.pool).map((r) => r.threadId));
+  const pages = loadRawPages(paths, loadSalt(paths, false)).pages;
+  const resolved = new Set<string>();
+  for (const selector of wanted) {
+    if (poolThreads.has(selector)) {
+      resolved.add(selector);
+      continue;
+    }
+    const matches = new Set(
+      pages
+        .filter((p) => p.files.some((file) => basename(file, '.json').includes(selector)))
+        .map((p) => p.threadId)
+        .filter((threadId) => poolThreads.has(threadId)),
+    );
+    if (matches.size === 0) throw new Error(`--train-threads selector ${selector} did not match a pool thread or raw snapshot filename`);
+    if (matches.size > 1) throw new Error(`--train-threads selector ${selector} matched more than one pool thread; use an exact thread id`);
+    resolved.add([...matches][0]!);
+  }
+  return [...resolved].sort();
+}
 
 /** Assign whole groups to splits, largest first, where their cell mix is most needed. */
 export function assignGroups(
@@ -158,6 +193,10 @@ export function buildSplits(paths: PrivatePaths, options: SplitOptions, now = ne
   const minLag = options.minCaptureLagSec ?? DEFAULT_MIN_CAPTURE_LAG_SEC;
   // Latest label per comment (humans beat llm_agreed); thread ids and provenance refreshed from the pool.
   const pool = new Map(readJsonl<PoolRecord>(paths.pool).map((r) => [r.ckey, r]));
+  const poolThreads = new Set([...pool.values()].map((r) => r.threadId));
+  const trainThreads = new Set(options.trainThreads ?? []);
+  const missingTrainThreads = [...trainThreads].filter((threadId) => !poolThreads.has(threadId));
+  if (missingTrainThreads.length > 0) throw new Error(`pinned train thread(s) are absent from the pool: ${missingTrainThreads.join(', ')}`);
   const refresh = <T extends LabeledRecord>(r: T): T => {
     const p = pool.get(r.ckey);
     if (!p) return r;
@@ -188,6 +227,10 @@ export function buildSplits(paths: PrivatePaths, options: SplitOptions, now = ne
   let holdoutFrozenAt = now.toISOString();
   if (frozen) {
     holdout = readJsonl<SplitRecord>(holdoutFile).map(refresh);
+    const contaminated = [...new Set(holdout.filter((r) => trainThreads.has(r.threadId)).map((r) => r.threadId))];
+    if (contaminated.length > 0) {
+      throw new Error(`frozen holdout contains ${contaminated.length} thread(s) pinned to train: rebuild it with --force`);
+    }
     const unreviewed = holdout.filter((r) => !isHumanVerified(r)).length;
     if (unreviewed > 0) {
       throw new Error(`${holdoutFile} holds ${unreviewed} unreviewed llm_agreed row(s): rebuild it with --force`);
@@ -214,13 +257,17 @@ export function buildSplits(paths: PrivatePaths, options: SplitOptions, now = ne
     for (const r of rows) m.set(r.threadId, [...(m.get(r.threadId) ?? []), r]);
     return [...m.values()];
   };
-  const humanGroups = groupBy(rest.filter(eligible));
+  const allHumanGroups = groupBy(rest.filter(eligible));
+  const pinnedHumanGroups = allHumanGroups.filter((g) => trainThreads.has(g[0]!.threadId));
+  const humanGroups = allHumanGroups.filter((g) => !trainThreads.has(g[0]!.threadId));
   const targets: Partial<Record<SplitName, number>> = frozen ? { train: 0.75, val: 0.25 } : { train: 0.6, val: 0.2, holdout: 0.2 };
   const assignment = assignGroups(humanGroups, targets, options.seed);
 
   const splits: Record<SplitName, SplitRecord[]> = { train: [], val: [], holdout: frozen ? holdout : [] };
   const threadSplit = new Map<string, SplitName>();
   for (const r of holdout) threadSplit.set(r.threadId, 'holdout');
+  for (const threadId of trainThreads) threadSplit.set(threadId, 'train');
+  for (const g of pinnedHumanGroups) for (const r of g) splits.train.push({ ...r, split: 'train' });
   for (const g of humanGroups) {
     const split = assignment.get(g)!;
     for (const r of g) {
@@ -301,6 +348,7 @@ export function buildSplits(paths: PrivatePaths, options: SplitOptions, now = ne
     ineligibleHeldBack,
     minCaptureLagSec: minLag,
     labelSources,
+    trainThreads: [...trainThreads].sort(),
   };
   writeFileSync(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`);
   return { splits, manifest, holdoutWritten: !frozen };
@@ -335,6 +383,7 @@ export function formatSplit(result: SplitResult, paths: PrivatePaths): string {
   if (manifest.heldBack > 0) {
     lines.push('', `${manifest.heldBack} new label(s) belong to frozen holdout threads and were held back from train / val.`);
   }
+  if (manifest.trainThreads.length > 0) lines.push('', `${manifest.trainThreads.length} inspected thread(s) pinned to train.`);
   return lines.join('\n');
 }
 
@@ -342,14 +391,20 @@ if (isMain(import.meta.url)) {
   try {
     const f = parseFlags(process.argv.slice(2), {
       dir: 'string', seed: 'number', force: 'boolean', 'min-labels': 'number', 'allow-small': 'boolean', 'min-capture-lag': 'number',
+      'train-threads': 'string',
     });
     const paths = privatePaths(typeof f.dir === 'string' ? f.dir : undefined);
+    const selectors = typeof f['train-threads'] === 'string'
+      ? f['train-threads'].split(',')
+      : [...DEFAULT_TRAIN_THREAD_SELECTORS];
+    const trainThreads = resolveTrainThreadSelectors(paths, selectors);
     const result = buildSplits(paths, {
       seed: (f.seed as number | undefined) ?? DEFAULT_SPLIT.seed,
       force: f.force === true,
       minLabels: (f['min-labels'] as number | undefined) ?? DEFAULT_SPLIT.minLabels,
       allowSmall: f['allow-small'] === true,
       minCaptureLagSec: (f['min-capture-lag'] as number | undefined) ?? DEFAULT_MIN_CAPTURE_LAG_SEC,
+      trainThreads,
     });
     process.stdout.write(`${formatSplit(result, paths)}\n`);
   } catch (error) {

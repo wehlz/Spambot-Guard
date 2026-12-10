@@ -26,7 +26,7 @@ import {
 import { evaluatePrivateDataset } from '../eval/private-score';
 import { listJsonl, resolveDataset } from '../eval/run';
 import { activePriority, buildQueue } from '../eval/sample';
-import { buildSplits } from '../eval/split';
+import { buildSplits, resolveTrainThreadSelectors } from '../eval/split';
 
 const HUMAN_LINES = [
   'Great breakdown, the second half really cleared it up for me',
@@ -178,6 +178,50 @@ describe('sample', () => {
 });
 
 describe('label', () => {
+  it('shows same-author replies as blind context, including in gold mode', () => {
+    const contextDir = mkdtempSync(join(tmpdir(), 'sg-label-context-'));
+    try {
+      const contextPaths = privatePaths(contextDir);
+      const base = readJsonl<PoolRecord>(paths.pool)[0]!;
+      const top: QueueRecord = {
+        ...base,
+        id: 'context-top',
+        ckey: 'context-top',
+        threadId: 'context-thread',
+        authorHash: 'same-author',
+        text: 'A plausible top-level investment story',
+        isReply: false,
+        stratum: 'random',
+      };
+      const sameAuthorReplies: PoolRecord[] = [
+        { ...top, id: 'context-reply-1', ckey: 'context-reply-1', text: 'The first self-reply supplies social proof', isReply: true },
+        { ...top, id: 'context-reply-2', ckey: 'context-reply-2', text: 'The second self-reply supplies a contact handoff', isReply: true },
+      ];
+      const unrelated: PoolRecord = {
+        ...top,
+        id: 'context-other-author',
+        ckey: 'context-other-author',
+        authorHash: 'different-author',
+        text: 'An unrelated person replies in the same thread',
+        isReply: true,
+      };
+      writeFileSync(contextPaths.pool, `${[top, ...sameAuthorReplies, unrelated].map((r) => JSON.stringify(r)).join('\n')}\n`);
+      writeFileSync(contextPaths.queue, `${JSON.stringify(top)}\n`);
+
+      const s = loadSession(contextPaths, 'gold', 1);
+      const screen = render(s, false);
+      expect(screen).toContain('Other replies by this author in this thread:');
+      expect(screen).toContain(sameAuthorReplies[0]!.text);
+      expect(screen).toContain(sameAuthorReplies[1]!.text);
+      expect(screen).not.toContain(unrelated.text);
+      expect(screen).toContain('Engine & LLM: hidden (gold labels are blind)');
+      expect(screen).not.toContain(`trust ${top.score}`);
+      expect(applyKey(s, 'v')).toBe('ignored');
+    } finally {
+      rmSync(contextDir, { recursive: true, force: true });
+    }
+  });
+
   it('labels with single keys, hides the engine until peek, undoes, and resumes', () => {
     const s = loadSession(paths);
     const first = current(s)!;
@@ -222,13 +266,21 @@ describe('label', () => {
 
 describe('split', () => {
   const read = (name: string) => readJsonl<SplitRecord>(join(paths.splits, name));
+  let pinnedTrainThreads: string[] = [];
 
   it('refuses to freeze a holdout from too few labels', () => {
     expect(() => buildSplits(paths, { seed: 3, force: false, minLabels: 1000, allowSmall: false })).toThrow(/frozen once written/);
   });
 
   it('60/20/20 by thread: no thread crosses splits, uncertain left out', () => {
-    const { manifest } = buildSplits(paths, { seed: 3, force: false, minLabels: 1000, allowSmall: true });
+    pinnedTrainThreads = resolveTrainThreadSelectors(paths, ['youtube-0']);
+    const { manifest } = buildSplits(paths, {
+      seed: 3,
+      force: false,
+      minLabels: 1000,
+      allowSmall: true,
+      trainThreads: pinnedTrainThreads,
+    });
     const train = read('train.jsonl');
     const val = read('val.jsonl');
     const holdout = read('holdout.jsonl');
@@ -243,6 +295,8 @@ describe('split', () => {
     expect(holdout.length / all.length).toBeLessThan(0.3);
     expect(train.length).toBeGreaterThan(holdout.length);
     expect(manifest.holdoutSha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(manifest.trainThreads).toEqual(pinnedTrainThreads);
+    expect(pinnedTrainThreads.every((threadId) => train.some((r) => r.threadId === threadId))).toBe(true);
   });
 
   it('keeps the holdout frozen: later runs re-split train/val only, --force rebuilds', () => {
@@ -256,7 +310,13 @@ describe('split', () => {
     const s = loadSession(paths);
     for (let item = current(s); item; item = current(s)) applyKey(s, 'h');
 
-    const result = buildSplits(paths, { seed: 5, force: false, minLabels: 1000, allowSmall: false });
+    const result = buildSplits(paths, {
+      seed: 5,
+      force: false,
+      minLabels: 1000,
+      allowSmall: false,
+      trainThreads: pinnedTrainThreads,
+    });
     expect(result.holdoutWritten).toBe(false);
     expect(readFileSync(join(paths.splits, 'holdout.jsonl'), 'utf8')).toBe(before);
     const trainVal = [...read('train.jsonl'), ...read('val.jsonl')];
@@ -264,7 +324,13 @@ describe('split', () => {
     const holdoutThreads = new Set(read('holdout.jsonl').map((r) => r.threadId));
     expect(trainVal.some((r) => holdoutThreads.has(r.threadId))).toBe(false);
 
-    const forced = buildSplits(paths, { seed: 6, force: true, minLabels: 1, allowSmall: false });
+    const forced = buildSplits(paths, {
+      seed: 6,
+      force: true,
+      minLabels: 1,
+      allowSmall: false,
+      trainThreads: pinnedTrainThreads,
+    });
     expect(forced.holdoutWritten).toBe(true);
   });
 });
