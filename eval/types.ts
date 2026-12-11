@@ -36,6 +36,8 @@ export type Label = 'bot' | 'human';
 
 export interface Prediction {
   id: string;
+  /** Stable grouping key for one account on one page/thread. */
+  accountKey?: string;
   label: Label;
   platform: string;
   source: string;

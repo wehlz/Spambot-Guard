@@ -27,7 +27,13 @@ import {
   type DetectionResult,
   type ExtractedData,
 } from '../src/core';
-import { computeMetrics, type BinaryMetrics, type Interval, type MetricsReport } from './metrics';
+import {
+  collapseAccountPredictions,
+  computeMetrics,
+  type BinaryMetrics,
+  type Interval,
+  type MetricsReport,
+} from './metrics';
 import { DEFAULT_PRIVATE_DIR, TOOLKIT_ENTRIES } from './private-data';
 import type { EvalRecord, Prediction } from './types';
 
@@ -191,6 +197,7 @@ export function predict(records: LoadedRecord[]): Prediction[] {
     if (r.label === null) continue;
     preds.push({
       id: r.id,
+      accountKey: `${r.file}::${r.pageId ?? r.id}::${normalizeUsername(r.username) || `record:${r.id}`}`,
       label: r.label,
       platform: r.platform,
       source: r.source,
@@ -220,6 +227,7 @@ const METRICS_HEADER =
 
 export function toMarkdown(report: EvalReport): string {
   const { dataset, metrics } = report;
+  const commentMetrics = report.commentMetrics ?? metrics;
   const lines: string[] = ['# Spambot Guard — eval results', ''];
 
   const syntheticOnly =
@@ -234,28 +242,42 @@ export function toMarkdown(report: EvalReport): string {
 
   lines.push(
     `Generated ${report.generatedAt} · ${dataset.files.length} file(s) · ` +
-      `${dataset.records} records (${dataset.labeled} labeled: ${metrics.bots} bot / ${metrics.humans} human, ` +
-      `${dataset.unlabeled} unlabeled) · ROC-AUC ${metrics.rocAuc === null ? '—' : metrics.rocAuc.toFixed(3)}`,
+      `${dataset.records} records (${dataset.labeled} labeled comments, ${dataset.labeledAccounts ?? metrics.labeled} labeled accounts, ` +
+      `${dataset.unlabeled} unlabeled comments)`,
+    '',
+    'Account-in-thread is the primary unit because the extension keeps each account’s worst comment on the page.',
+    'Comment-level metrics are reported separately and show the account verdict repeated on each labeled fragment.',
     '',
     '95% confidence intervals are Wilson score intervals. "Rule of 3" is the 95% upper bound on the human',
     'false-positive rate when no human was flagged (3 ÷ humans): the most a zero can honestly claim.',
     '',
   );
 
-  for (const t of metrics.thresholds) {
-    lines.push(`## Threshold: \`${t.threshold}\``, '', t.description, '', METRICS_HEADER);
-    lines.push(metricsRow('**Overall**', t.overall));
-    for (const [k, m] of Object.entries(t.byPlatform)) lines.push(metricsRow(k, m));
-    if (Object.keys(t.bySource).length > 1) {
-      for (const [k, m] of Object.entries(t.bySource)) lines.push(metricsRow(`source: ${k}`, m));
+  const appendMetricView = (title: string, view: MetricsReport): void => {
+    lines.push(
+      `## ${title}`,
+      '',
+      `${view.labeled} labeled ${title === 'Account-in-thread metrics' ? 'accounts' : 'comments'}: ` +
+        `${view.bots} bot / ${view.humans} human · ROC-AUC ${view.rocAuc === null ? '—' : view.rocAuc.toFixed(3)}`,
+      '',
+    );
+    for (const t of view.thresholds) {
+      lines.push(`### Threshold: \`${t.threshold}\``, '', t.description, '', METRICS_HEADER);
+      lines.push(metricsRow('**Overall**', t.overall));
+      for (const [k, m] of Object.entries(t.byPlatform)) lines.push(metricsRow(k, m));
+      if (Object.keys(t.bySource).length > 1) {
+        for (const [k, m] of Object.entries(t.bySource)) lines.push(metricsRow(`source: ${k}`, m));
+      }
+      for (const [k, m] of Object.entries(t.byDataSource ?? {})) lines.push(metricsRow(`collected via: ${k}`, m));
+      for (const [k, m] of Object.entries(t.byPageKind ?? {})) lines.push(metricsRow(`page kind: ${k}`, m));
+      lines.push('');
     }
-    for (const [k, m] of Object.entries(t.byDataSource ?? {})) lines.push(metricsRow(`collected via: ${k}`, m));
-    for (const [k, m] of Object.entries(t.byPageKind ?? {})) lines.push(metricsRow(`page kind: ${k}`, m));
-    lines.push('');
-  }
+  };
+  appendMetricView('Account-in-thread metrics', metrics);
+  appendMetricView('Comment-level metrics', commentMetrics);
 
   lines.push(
-    '## Per-flag precision',
+    '## Per-flag precision (account-in-thread)',
     '',
     'Sorted by how many humans each flag fired on — the top rows are the false-positive sources.',
     '',
@@ -268,6 +290,19 @@ export function toMarkdown(report: EvalReport): string {
     );
   }
   if (metrics.flags.length === 0) lines.push('| _(no flags fired)_ | | | | | | |');
+  lines.push(
+    '',
+    '## Per-flag precision (comment level)',
+    '',
+    '| Flag | Fires | On bots | On humans | Precision | Fires on % of humans | Fires on % of bots |',
+    '|---|---:|---:|---:|---:|---:|---:|',
+  );
+  for (const f of commentMetrics.flags) {
+    lines.push(
+      `| ${f.flag} | ${f.fires} | ${f.onBots} | ${f.onHumans} | ${pct(f.precision)} | ${pct(f.humanFireRate)} | ${pct(f.botFireRate)} |`,
+    );
+  }
+  if (commentMetrics.flags.length === 0) lines.push('| _(no flags fired)_ | | | | | | |');
   lines.push('');
   return lines.join('\n');
 }
@@ -278,10 +313,15 @@ export interface EvalReport {
     files: string[];
     records: number;
     labeled: number;
+    /** Distinct labeled accounts within pages/threads. */
+    labeledAccounts?: number;
     unlabeled: number;
     bySource: Record<string, number>;
   };
   metrics: MetricsReport;
+  /** Same account verdicts evaluated once per labeled comment fragment. */
+  commentMetrics?: MetricsReport;
+  /** Account-in-thread predictions (primary reporting unit). */
   predictions: Prediction[];
 }
 
@@ -322,7 +362,8 @@ async function main(): Promise<void> {
   if (files.length === 0) throw new Error(`No .jsonl datasets found in ${args.data}`);
 
   const records = loadRecords(files);
-  const preds = predict(records);
+  const commentPreds = predict(records);
+  const preds = collapseAccountPredictions(commentPreds);
   const bySource: Record<string, number> = {};
   for (const r of records) if (r.label !== null) bySource[r.source] = (bySource[r.source] ?? 0) + 1;
 
@@ -331,11 +372,13 @@ async function main(): Promise<void> {
     dataset: {
       files: files.map((f) => relative(ROOT, f).replace(/\\/g, '/')),
       records: records.length,
-      labeled: preds.length,
-      unlabeled: records.length - preds.length,
+      labeled: commentPreds.length,
+      labeledAccounts: preds.length,
+      unlabeled: records.length - commentPreds.length,
       bySource,
     },
     metrics: computeMetrics(preds),
+    commentMetrics: computeMetrics(commentPreds),
     predictions: preds,
   };
 

@@ -12,9 +12,17 @@
 
 import { scanSlice } from './limits';
 import { memo } from './memo';
-import { registrableDomain, splitDomain } from './urls';
+import {
+  decodePunycodeHost,
+  extractUrls,
+  isDelegatedTld,
+  registrableDomain,
+  splitDomain,
+} from './urls';
 
 const ZERO_WIDTH = /[​-‍⁠﻿­]/g;
+/** Quote-like characters used to evade contractions, but only between letters. */
+const INNER_LETTER_QUOTE = /(?<=\p{L})[`´ʹʻʼ‘’‛′＇](?=\p{L})/gu;
 
 /** Cyrillic/Greek/IPA letters that render like Latin ones. */
 const HOMOGLYPHS: Record<string, string> = {
@@ -53,7 +61,9 @@ function foldDisguisedLatin(lower: string): string {
  * zero-width characters, lowercase, map disguised homoglyphs, collapse whitespace.
  */
 export function normalizeText(text: string): string {
-  return foldDisguisedLatin(text.normalize('NFKC').replace(ZERO_WIDTH, '').replace(/’/g, "'").toLowerCase())
+  return foldDisguisedLatin(
+    text.normalize('NFKC').replace(ZERO_WIDTH, '').replace(INNER_LETTER_QUOTE, "'").toLowerCase(),
+  )
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -128,7 +138,7 @@ const APP_AS_VERB = /\b(?:telegram|whatsapp|whats app|wechat|viber)\s+(?:me|us|h
  * money context (a profit claim or finance vocabulary), checked by the caller.
  */
 const APP_PRESENCE = new RegExp(
-  `\\b(?:she|he|they)(?:'s| is| are)\\s+(?:(?:also|mostly|only)\\s+)?(?:on|available on|active on|reachable on|reachable via)\\s+${MESSAGING_APP}\\b`,
+  `\\b(?:(?:she|he|they)(?:'s| is| are)|shes|hes)\\s+(?:(?:also|mostly|only)\\s+)?(?:on|available on|active on|reachable on|reachable via)\\s+${MESSAGING_APP}\\b`,
 );
 
 /**
@@ -304,6 +314,10 @@ export interface Testimonial {
   targets: string[];
   /** Honorific-named advisors only ("advisor:evelyn hart"), for ring detection. */
   ringTargets: string[];
+  /** Explicit financial result bait, even when another account supplies the advisor. */
+  profitBait: boolean;
+  /** Mentor/expert recommendation or vouch, even when finance is split elsewhere. */
+  mentorVouch: boolean;
 }
 
 export function detectTestimonial(norm: string, raw = ''): Testimonial {
@@ -336,7 +350,19 @@ export function detectTestimonial(norm: string, raw = ''): Testimonial {
   const payoutShill =
     PAYOUT_SHILL.test(norm) && (advisor || named.length > 0 || vouch || SHILL_VOUCH.test(norm));
   const praise = vouch || profit || HELPED_ME.test(norm) || SHILL_VOUCH.test(norm) || PAYOUT_SHILL.test(norm);
-  return { found, payoutShill, praise, targets: [...targets], ringTargets: [...ringTargets] };
+  const mentorVouch =
+    vouch ||
+    (advisor && (credential || HELPED_ME.test(norm) || SHILL_VOUCH.test(norm))) ||
+    /\b(?:recommend|vouch for)\s+(?:this\s+)?(?:mentor|expert|coach|broker|trader|advisor|adviser)\b/.test(norm);
+  return {
+    found,
+    payoutShill,
+    praise,
+    targets: [...targets],
+    ringTargets: [...ringTargets],
+    profitBait: profit || PAYOUT_SHILL.test(norm),
+    mentorVouch,
+  };
 }
 
 /** True when the text warns about a scam / bots rather than promoting one. */
@@ -522,6 +548,9 @@ export function detectHomoglyphDomain(text: string): string | null {
     const host = m[0];
     if (!CONFUSABLE_RE.test(host)) continue;
     const labels = host.split('.');
+    const prefix = raw.slice(Math.max(0, (m.index ?? 0) - 8), m.index ?? 0);
+    const explicit = /https?:\/\/$/.test(prefix) || /^www\d?\./.test(host);
+    if (!explicit && !isDelegatedTld(labels[labels.length - 1]!)) continue;
     const latin = (l: string) => /[a-z]/.test(l);
     const mixedLabel = labels.some((l) => latin(l) && CONFUSABLE_RE.test(l));
     const mixedHost =
@@ -639,6 +668,12 @@ export interface ScamAnalysis extends ScamFamilies {
   warning: boolean;
   /** Honorific advisors and contact handles, for repeated-advisor rings. */
   ringTargets: string[];
+  /** Explicit profit / payout result cue for split-role reply-chain detection. */
+  profitBait: boolean;
+  /** Mentor/expert recommendation or vouch cue for split-role reply-chain detection. */
+  mentorVouch: boolean;
+  /** Off-platform app plus a concrete handle, phone number or messaging link. */
+  targetedHandoff: boolean;
 }
 
 /** Scam analysis of a comment's first MAX_SCAN_CHARS characters (see ./limits). */
@@ -652,6 +687,12 @@ function computeScam(text: string): ScamAnalysis {
   const testimonial = detectTestimonial(norm, text.normalize('NFKC'));
   const lure = lureIn(deob, runs);
   const spamPhrase = spamPhraseIn(deob, runs);
+  const decodedHosts = /xn--/i.test(text)
+    ? extractUrls(text).map((url) => decodePunycodeHost(url.host)).join(' ')
+    : '';
+  const offPlatformApp =
+    MESSAGING_WORD.test(deob) ||
+    /\b(?:t|telegram)\.me\/|\bwa\.me\/|\bchat\.whatsapp\.com\/|\bsignal\.me\/|\btg\s*[:-]|\b(?:instagram|insta|facebook|discord)\b/.test(deob);
 
   // Evasion: the same detectors on plain lower-cased text find nothing.
   let evasion = false;
@@ -672,10 +713,16 @@ function computeScam(text: string): ScamAnalysis {
     spamPhrase,
     evasion,
     // Raw-text homoglyph check first: normalization would erase it.
-    lookalikeDomain: detectHomoglyphDomain(text) ?? detectLookalikeDomain(deob),
+    lookalikeDomain:
+      detectHomoglyphDomain(text) ??
+      detectHomoglyphDomain(decodedHosts) ??
+      detectLookalikeDomain(deob),
     targets: [...contact.targets, ...testimonial.targets],
     praise: testimonial.praise,
     warning: isWarning(norm),
     ringTargets: [...contact.targets.filter((t) => t.startsWith('contact:')), ...testimonial.ringTargets],
+    profitBait: testimonial.profitBait,
+    mentorVouch: testimonial.mentorVouch,
+    targetedHandoff: offPlatformApp && contact.targets.length > 0,
   };
 }

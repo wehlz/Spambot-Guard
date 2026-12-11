@@ -21,6 +21,64 @@ const FILE_EXTENSIONS = new Set([
   'html', 'htm', 'php', 'java', 'cpp', 'h', 'sh', 'bat', 'iso', 'dmg', 'apk', 'yml', 'yaml', 'log',
 ]);
 
+/**
+ * Compact offline allow-list for bare dotted text. It contains every
+ * delegated ASCII country-code suffix plus the broadly registrable generic
+ * suffixes that occur in public links. Restricted brand TLDs are deliberately
+ * omitted: unlike an explicit URL, `word.brand` in prose is not useful link
+ * evidence. Source: IANA root-zone list, snapshot 2026-12-11.
+ *
+ * Explicit http(s), www. and extracted anchor destinations do not depend on
+ * this list; their URL context is already unambiguous.
+ */
+const DELEGATED_TLDS = new Set((
+  'ac ad ae af ag ai al am ao aq ar as at au aw ax az ba bb bd be bf bg bh bi bj bm bn bo br bs bt bv bw by bz ' +
+  'ca cc cd cf cg ch ci ck cl cm cn co cr cu cv cw cx cy cz de dj dk dm do dz ee eg er es et eu fi fj fk fm fo fr ' +
+  'ga gb gd ge gf gg gh gi gl gm gn gp gq gr gs gt gu gw gy hk hm hn hr ht hu id ie il im in io iq ir is it je ' +
+  'jm jo jp ke kg kh ki km kn kp kr kw ky kz la lb lc li lk lr ls lt lu lv ly ma mc md me mg mh mk ml mm mn mo ' +
+  'mp mq mr ms mt mu mv mw mx my mz na nc ne nf ng ni nl no np nr nu nz om pa pe pf pg ph pk pl pm pn pr ps pt ' +
+  'pw py qa re ro rs ru rw sa sb sc sd se sg sh si sj sk sl sm sn so sr ss st su sv sx sy sz tc td tf tg th tj ' +
+  'tk tl tm tn to tr tt tv tw tz ua ug uk us uy uz va vc ve vg vi vn vu wf ws ye yt za zm zw ' +
+  'academy agency app art asia biz blog bot buzz cafe camera camp capital cards care careers cash casino center chat ' +
+  'city claims click cloud club codes college com community company contact cool courses credit date dev digital ' +
+  'directory dog domains download earth edu email energy engineer engineering exchange expert exposed fail family ' +
+  'fan finance financial fit flowers foo food forex forum foundation free fun fund fyi gallery game games gift gifts ' +
+  'global gold golf gov graphics group guide guru health help host hosting house how icu info ink institute int ' +
+  'international investments jobs life link live loan loans lol ltd market marketing markets me media mobi money ' +
+  'monster name net network news online org page party pay pet photo photography photos pics pictures place pro promo ' +
+  'properties pub racing realty repair report rest review reviews rip rocks run sale school science search services ' +
+  'shop shopping site social software solutions space store stream studio study style support systems team tech ' +
+  'technology tel tips today tools top trade trading training travel trust university uno vacations ventures vet ' +
+  'video vip vote watch webcam website wiki win wine work works world wtf xxx xyz yoga zone ' +
+  'xn--11b4c3d xn--1ck2e1b xn--1qqw23a xn--2scrj9c xn--30rr7y xn--3bst00m xn--3ds443g xn--3e0b707e ' +
+  'xn--3hcrj9c xn--3pxu8k xn--42c2d9a xn--45br5cyl xn--45brj9c xn--45q11c xn--4dbrk0ce xn--4gbrim ' +
+  'xn--54b7fta0cc xn--55qw42g xn--55qx5d xn--5su34j936bgsg xn--5tzm5g xn--6frz82g xn--6qq986b3xl ' +
+  'xn--80adxhks xn--80ao21a xn--80aqecdr1a xn--80asehdb xn--80aswg xn--8y0a063a xn--90a3ac xn--90ae ' +
+  'xn--90ais xn--9dbq2a xn--9et52u xn--9krt00a xn--b4w605ferd xn--bck1b9a5dre4c xn--c1avg xn--c2br7g ' +
+  'xn--cck2b3b xn--cckwcxetd xn--cg4bki xn--clchc0ea0b2g2a9gcd xn--czr694b xn--czrs0t xn--czru2d ' +
+  'xn--d1acj3b xn--d1alf xn--e1a4c xn--eckvdtc9d xn--efvy88h xn--fct429k xn--fhbei xn--fiq228c5hs ' +
+  'xn--fiq64b xn--fiqs8s xn--fiqz9s xn--fjq720a xn--flw351e xn--fpcrj9c3d xn--fzc2c9e2c ' +
+  'xn--fzys8d69uvgm xn--g2xx48c xn--gckr3f0f xn--gecrj9c xn--gk3at1e xn--h2breg3eve xn--h2brj9c ' +
+  'xn--h2brj9c8c xn--hxt814e xn--i1b6b1a6a2e xn--imr513n xn--io0a7i xn--j1aef xn--j1amh xn--j6w193g ' +
+  'xn--jlq480n2rg xn--jvr189m xn--kcrx77d1x4a xn--kprw13d xn--kpry57d xn--kput3i xn--l1acc ' +
+  'xn--lgbbat1ad8j xn--mgb9awbf xn--mgba3a3ejt xn--mgba3a4f16a xn--mgba7c0bbn0a xn--mgbaam7a8h ' +
+  'xn--mgbab2bd xn--mgbah1a3hjkrd xn--mgbai9azgqp6j xn--mgbayh7gpa xn--mgbbh1a xn--mgbbh1a71e ' +
+  'xn--mgbc0a9azcg xn--mgbca7dzdo xn--mgbcpq6gpa1a xn--mgberp4a5d4ar xn--mgbgu82a xn--mgbi4ecexp ' +
+  'xn--mgbpl2fh xn--mgbt3dhd xn--mgbtx2b xn--mgbx4cd0ab xn--mix891f xn--mk1bu44c xn--mxtq1m ' +
+  'xn--ngbc5azd xn--ngbe9e0a xn--ngbrx xn--node xn--nqv7f xn--nqv7fs00ema xn--nyqy26a xn--o3cw4h ' +
+  'xn--ogbpf8fl xn--otu796d xn--p1acf xn--p1ai xn--pgbs0dh xn--pssy2u xn--q7ce6a xn--q9jyb4c ' +
+  'xn--qcka1pmc xn--qxa6a xn--qxam xn--rhqv96g xn--rovu88b xn--rvc1e0am3e xn--s9brj9c xn--ses554g ' +
+  'xn--t60b56a xn--tckwe xn--tiq49xqyj xn--unup4y xn--vermgensberater-ctb xn--vermgensberatung-pwb ' +
+  'xn--vhquv xn--vuq861b xn--w4r85el8fhu5dnra xn--w4rs40l xn--wgbh1c xn--wgbl6a xn--xhq521b ' +
+  'xn--xkc2al3hye2a xn--xkc2dl3a5ee0h xn--y9a3aq xn--yfro4i67o xn--ygbi2ammx xn--zfr164b'
+).split(' '));
+
+export function isDelegatedTld(tld: string): boolean {
+  const normalized = tld.toLowerCase();
+  // The root-zone list represents IDN suffixes in their ASCII A-label form.
+  return DELEGATED_TLDS.has(normalized);
+}
+
 /** Tracking / position parameters that never change what a link points to. */
 const TRACKING_PARAM = /^(?:utm_[a-z_]*|fbclid|gclid|si|feature|ref|s|t)$/i;
 
@@ -60,6 +118,8 @@ function computeUrls(text: string): ExtractedUrl[] {
     const labels = host.split('.');
     const tld = labels[labels.length - 1]!;
     if (labels.length < 2 || FILE_EXTENSIONS.has(tld)) continue;
+    const explicit = /^https?:\/\//i.test(m[0]) || /^www\d?\./i.test(host);
+    if (!explicit && !isDelegatedTld(tld)) continue;
     if (labels.slice(0, -1).every((l) => l.length < 2)) continue; // "e.g", "u.s"
     const cleanHost = host.replace(/^(?:www\d?|m|mobile)\./, '');
     const { path, bare } = normalizePath(m[2] ?? '');

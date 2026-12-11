@@ -105,9 +105,11 @@ fails if either changes or a non-synthetic record is ever committed).
   ids or exact pool thread ids to train. The two videos used to design the
   v1.2 self-reply rule are pinned by default.
 - **Evaluate** rescores the split's pages from `raw/` with the current engine
-  (real usernames in memory only), reports per-site precision, recall and
-  human FPR with Wilson 95% intervals, and separates `real-random` from
-  `real-active`. Keep `raw/`: without it, a record falls back to its
+  (real usernames in memory only), reports precision, recall and human FPR
+  with Wilson 95% intervals at both account-in-thread and comment level, and
+  separates `real-random` from `real-active`. Account-level labels collapse
+  a mixed account to bot/scam when any labeled fragment is bot/scam, matching
+  the extension's worst-comment account badge. Keep `raw/`: without it, a record falls back to its
   ingest-time score and the run says how many did.
 
 ## Faster labeling: fetchers, LLM pre-labels, gold and audit

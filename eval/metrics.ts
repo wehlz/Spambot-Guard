@@ -234,3 +234,37 @@ export function computeMetrics(preds: Prediction[]): MetricsReport {
     flags: perFlag(preds),
   };
 }
+
+/**
+ * Collapse comment labels to the unit the extension actually scores: one
+ * account in one page/thread. If any labeled fragment is bot/scam, the
+ * account label is bot; otherwise it is human. This prevents a benign
+ * fragment from the same red-flagged scam account being counted as a human
+ * false positive while retaining comment-level metrics as a separate view.
+ */
+export function collapseAccountPredictions(preds: Prediction[]): Prediction[] {
+  const groups = new Map<string, Prediction[]>();
+  for (const prediction of preds) {
+    const key = prediction.accountKey ?? prediction.id;
+    groups.set(key, [...(groups.get(key) ?? []), prediction]);
+  }
+
+  const accounts: Prediction[] = [];
+  for (const [accountKey, group] of groups) {
+    const labeledBot = group.find((prediction) => prediction.label === 'bot');
+    const representative = labeledBot ?? group[0]!;
+    const worst = group.reduce((current, prediction) =>
+      prediction.trustScore < current.trustScore ? prediction : current,
+    );
+    accounts.push({
+      ...representative,
+      id: accountKey,
+      accountKey,
+      label: labeledBot ? 'bot' : 'human',
+      trustScore: worst.trustScore,
+      suspicionLevel: worst.suspicionLevel,
+      flags: [...new Set(group.flatMap((prediction) => prediction.flags))],
+    });
+  }
+  return accounts;
+}

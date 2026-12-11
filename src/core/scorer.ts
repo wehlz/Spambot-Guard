@@ -71,7 +71,7 @@ export const RED_ELIGIBLE_FLAGS = [
   'Near-identical comments detected',
   'Reply swarm detected',
   'Burst activity detected',
-  'Vouching reply chain',
+  'Cross-account vouching handoff chain',
   'Repeated-advisor testimonial ring',
   'Coordinated link sharing',
   'Coordinated domain push',

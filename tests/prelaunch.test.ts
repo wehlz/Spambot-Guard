@@ -111,7 +111,7 @@ describe('Area 2 — normalization', () => {
 });
 
 describe('Area 2 — modern scams turn red', () => {
-  it('YouTube Telegram investment reply chain: every account pushing the contact is red', () => {
+  it('YouTube Telegram investment reply chain: scammers are red, cue-free replies stay untouched', () => {
     const thread = { threadId: 't1' };
     const batch = [
       c('@Sarah_Mitchell', 'I started with $3k and Mrs Evelyn Carter helped me reach $41k in 6 weeks, reach her on Telegram @EvelynFX_Trades', { ...thread, commentId: 't1' }),
@@ -122,9 +122,10 @@ describe('Area 2 — modern scams turn red', () => {
     const map = scorePage(batch, 'youtube');
     expect(trust(map, 'sarah_mitchell')).toBeLessThan(40);
     expect(trust(map, 'james.r.walker')).toBeLessThan(40);
-    // The "curious" bot only names the advisor: chain-flagged, not yet red.
-    expect(map.get('lindaok')!.flags).toContain(SIGNAL_FLAGS.vouchChain);
-    expect(map.get('lindaok')!.trustScore).toBeLessThan(100);
+    // Naming the advisor without pitching, vouching or handing off contact is
+    // not enough to implicate an account in a split-role chain.
+    expect(map.get('lindaok')!.flags).not.toContain(SIGNAL_FLAGS.vouchChain);
+    expect(map.get('lindaok')!.trustScore).toBe(100);
     // The human warning others is untouched.
     expect(trust(map, 'honest_viewer')).toBe(100);
   });

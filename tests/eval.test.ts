@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   binaryMetrics,
+  collapseAccountPredictions,
   computeMetrics,
   confusion,
   flagKey,
@@ -87,6 +88,32 @@ describe('seed dataset regression', () => {
       .map((l) => ({ ...JSON.parse(l), file: 'seed' }));
     const reds = predict(records).filter((x) => x.label === 'human' && x.suspicionLevel === 'high');
     expect(reds.map((x) => x.id)).toEqual([]);
+  });
+});
+
+describe('account-in-thread and comment-level reporting', () => {
+  it('does not count a benign fragment from a scam account as an account false positive', () => {
+    const records = [
+      {
+        id: 'scam-fragment', file: 'account-units', pageId: 'thread-1', platform: 'youtube',
+        username: '@split_pitch', content: 'Contact my mentor on Telegram @mentor_fx for crypto profits.',
+        label: 'bot', source: 'synthetic-account-unit',
+      },
+      {
+        id: 'benign-fragment', file: 'account-units', pageId: 'thread-1', platform: 'youtube',
+        username: '@split_pitch', content: 'Thanks for watching the video.',
+        label: 'human', source: 'synthetic-account-unit',
+      },
+    ] as Parameters<typeof predict>[0];
+    const comments = predict(records);
+    const accounts = collapseAccountPredictions(comments);
+
+    expect(comments).toHaveLength(2);
+    expect(comments.find((prediction) => prediction.label === 'human')?.suspicionLevel).not.toBe('low');
+    expect(accounts).toHaveLength(1);
+    expect(accounts[0]).toMatchObject({ label: 'bot', accountKey: expect.stringContaining('split_pitch') });
+    expect(computeMetrics(accounts).thresholds[1]!.overall.fp).toBe(0);
+    expect(computeMetrics(comments).thresholds[1]!.overall.fp).toBe(1);
   });
 });
 

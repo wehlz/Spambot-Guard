@@ -8,7 +8,8 @@ import { disguisedLink, linkHosts } from './links';
 import { memo } from './memo';
 import { detectSpoofedNewsDomain } from './news-domains';
 import { isPlatformDefaultHandle } from './normalize';
-import { analyzeScam, containsPhrase, detectLookalikeDomain, normalizeText } from './scam';
+import { analyzeScam, containsPhrase, detectHomoglyphDomain, detectLookalikeDomain, normalizeText } from './scam';
+import { decodePunycodeHost } from './urls';
 
 export interface HeuristicResult {
   /** 0–100, higher = more suspicious */
@@ -141,7 +142,15 @@ export function analyzeHeuristics(data: ExtractedData): HeuristicResult {
   const disguise = disguisedLink(data.links);
   if (disguise) fire(P.disguisedLink, `Disguised link (shows ${disguise.shown}, opens ${disguise.opens})`);
   if (!flags.some((f) => f.startsWith('Lookalike domain'))) {
-    const hidden = detectLookalikeDomain(linkHosts(data.links).join(' '));
+    // Anchor destinations are explicit URL contexts. Check their real hrefs
+    // separately so the bare-prose TLD guard cannot hide an IDN phishing link.
+    const destinations = (data.links ?? []).map((link) => link.href).join(' ');
+    const hosts = linkHosts(data.links);
+    const decodedHosts = hosts.map(decodePunycodeHost).join(' ');
+    const hidden =
+      detectHomoglyphDomain(destinations) ??
+      detectHomoglyphDomain(decodedHosts) ??
+      detectLookalikeDomain(hosts.join(' '));
     if (hidden) fire(P.lookalikeDomain, `Lookalike domain (${hidden})`);
   }
 

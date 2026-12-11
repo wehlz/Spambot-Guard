@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-06T07:57:36.978Z",
+  "generatedAt": "2026-12-11T17:10:09.508Z",
   "dataset": {
     "files": [
       "eval/datasets/adversarial-probe.jsonl",
@@ -7,6 +7,7 @@
     ],
     "records": 176,
     "labeled": 176,
+    "labeledAccounts": 166,
     "unlabeled": 0,
     "bySource": {
       "synthetic-adversarial": 101,
@@ -14,10 +15,661 @@
     }
   },
   "metrics": {
+    "labeled": 166,
+    "bots": 49,
+    "humans": 117,
+    "rocAuc": 0.9529042386185244,
+    "thresholds": [
+      {
+        "threshold": "likely-automated",
+        "description": "suspicionLevel = high (trust < 40, red \"Likely automated\" badge)",
+        "overall": {
+          "tp": 25,
+          "fp": 0,
+          "fn": 24,
+          "tn": 117,
+          "n": 166,
+          "precision": 1,
+          "recall": 0.5102040816326531,
+          "f1": 0.6756756756756758,
+          "humanFpr": 0,
+          "accuracy": 0.8554216867469879,
+          "precisionCi": {
+            "lo": 0.8668077490609515,
+            "hi": 1
+          },
+          "recallCi": {
+            "lo": 0.37467563740468035,
+            "hi": 0.6442488968969421
+          },
+          "humanFprCi": {
+            "lo": 0,
+            "hi": 0.03178924566273338
+          },
+          "humanFprRuleOfThree": 0.02564102564102564
+        },
+        "byPlatform": {
+          "reddit": {
+            "tp": 6,
+            "fp": 0,
+            "fn": 4,
+            "tn": 48,
+            "n": 58,
+            "precision": 1,
+            "recall": 0.6,
+            "f1": 0.7499999999999999,
+            "humanFpr": 0,
+            "accuracy": 0.9310344827586207,
+            "precisionCi": {
+              "lo": 0.6096657120978346,
+              "hi": 1
+            },
+            "recallCi": {
+              "lo": 0.31267376973365824,
+              "hi": 0.8318196702937638
+            },
+            "humanFprCi": {
+              "lo": 0,
+              "hi": 0.07410012966611748
+            },
+            "humanFprRuleOfThree": 0.0625
+          },
+          "steam": {
+            "tp": 3,
+            "fp": 0,
+            "fn": 3,
+            "tn": 6,
+            "n": 12,
+            "precision": 1,
+            "recall": 0.5,
+            "f1": 0.6666666666666666,
+            "humanFpr": 0,
+            "accuracy": 0.75,
+            "precisionCi": {
+              "lo": 0.4385029682449546,
+              "hi": 1
+            },
+            "recallCi": {
+              "lo": 0.1876163064826506,
+              "hi": 0.8123836935173494
+            },
+            "humanFprCi": {
+              "lo": 0,
+              "hi": 0.3903342879021653
+            },
+            "humanFprRuleOfThree": 0.5
+          },
+          "tiktok": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 1,
+            "tn": 5,
+            "n": 8,
+            "precision": 1,
+            "recall": 0.6666666666666666,
+            "f1": 0.8,
+            "humanFpr": 0,
+            "accuracy": 0.875,
+            "precisionCi": {
+              "lo": 0.34238022750665303,
+              "hi": 1
+            },
+            "recallCi": {
+              "lo": 0.2076596008020477,
+              "hi": 0.9385080552796037
+            },
+            "humanFprCi": {
+              "lo": 0,
+              "hi": 0.43448246478317476
+            },
+            "humanFprRuleOfThree": 0.6
+          },
+          "twitter": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 3,
+            "tn": 13,
+            "n": 17,
+            "precision": 1,
+            "recall": 0.25,
+            "f1": 0.4,
+            "humanFpr": 0,
+            "accuracy": 0.8235294117647058,
+            "precisionCi": {
+              "lo": 0.20654931437723745,
+              "hi": 1
+            },
+            "recallCi": {
+              "lo": 0.04558726080970055,
+              "hi": 0.6993581574175981
+            },
+            "humanFprCi": {
+              "lo": 0,
+              "hi": 0.22809537235419838
+            },
+            "humanFprRuleOfThree": 0.23076923076923078
+          },
+          "youtube": {
+            "tp": 13,
+            "fp": 0,
+            "fn": 13,
+            "tn": 45,
+            "n": 71,
+            "precision": 1,
+            "recall": 0.5,
+            "f1": 0.6666666666666666,
+            "humanFpr": 0,
+            "accuracy": 0.8169014084507042,
+            "precisionCi": {
+              "lo": 0.7719046276458016,
+              "hi": 1
+            },
+            "recallCi": {
+              "lo": 0.3206059352575905,
+              "hi": 0.6793940647424095
+            },
+            "humanFprCi": {
+              "lo": 0,
+              "hi": 0.07865159873288836
+            },
+            "humanFprRuleOfThree": 0.06666666666666667
+          }
+        },
+        "bySource": {
+          "synthetic-adversarial": {
+            "tp": 15,
+            "fp": 0,
+            "fn": 18,
+            "tn": 68,
+            "n": 101,
+            "precision": 1,
+            "recall": 0.45454545454545453,
+            "f1": 0.625,
+            "humanFpr": 0,
+            "accuracy": 0.8217821782178217,
+            "precisionCi": {
+              "lo": 0.7961166989641515,
+              "hi": 1
+            },
+            "recallCi": {
+              "lo": 0.29842938513876116,
+              "hi": 0.6201406146378254
+            },
+            "humanFprCi": {
+              "lo": 0,
+              "hi": 0.053471336520070537
+            },
+            "humanFprRuleOfThree": 0.04411764705882353
+          },
+          "synthetic-seed": {
+            "tp": 10,
+            "fp": 0,
+            "fn": 6,
+            "tn": 49,
+            "n": 65,
+            "precision": 1,
+            "recall": 0.625,
+            "f1": 0.7692307692307693,
+            "humanFpr": 0,
+            "accuracy": 0.9076923076923077,
+            "precisionCi": {
+              "lo": 0.7224672001371107,
+              "hi": 1
+            },
+            "recallCi": {
+              "lo": 0.38641040545502714,
+              "hi": 0.8151876744113636
+            },
+            "humanFprCi": {
+              "lo": 0,
+              "hi": 0.07269781922049637
+            },
+            "humanFprRuleOfThree": 0.061224489795918366
+          }
+        }
+      },
+      {
+        "threshold": "caution-or-worse",
+        "description": "suspicionLevel ≠ low (trust < 70, yellow or red badge)",
+        "overall": {
+          "tp": 45,
+          "fp": 0,
+          "fn": 4,
+          "tn": 117,
+          "n": 166,
+          "precision": 1,
+          "recall": 0.9183673469387755,
+          "f1": 0.9574468085106383,
+          "humanFpr": 0,
+          "accuracy": 0.9759036144578314,
+          "precisionCi": {
+            "lo": 0.9213484012671117,
+            "hi": 1
+          },
+          "recallCi": {
+            "lo": 0.808108724034287,
+            "hi": 0.9677971823322362
+          },
+          "humanFprCi": {
+            "lo": 0,
+            "hi": 0.03178924566273338
+          },
+          "humanFprRuleOfThree": 0.02564102564102564
+        },
+        "byPlatform": {
+          "reddit": {
+            "tp": 9,
+            "fp": 0,
+            "fn": 1,
+            "tn": 48,
+            "n": 58,
+            "precision": 1,
+            "recall": 0.9,
+            "f1": 0.9473684210526316,
+            "humanFpr": 0,
+            "accuracy": 0.9827586206896551,
+            "precisionCi": {
+              "lo": 0.7008549515804559,
+              "hi": 1
+            },
+            "recallCi": {
+              "lo": 0.5958499732047615,
+              "hi": 0.9821237869049271
+            },
+            "humanFprCi": {
+              "lo": 0,
+              "hi": 0.07410012966611748
+            },
+            "humanFprRuleOfThree": 0.0625
+          },
+          "steam": {
+            "tp": 6,
+            "fp": 0,
+            "fn": 0,
+            "tn": 6,
+            "n": 12,
+            "precision": 1,
+            "recall": 1,
+            "f1": 1,
+            "humanFpr": 0,
+            "accuracy": 1,
+            "precisionCi": {
+              "lo": 0.6096657120978346,
+              "hi": 1
+            },
+            "recallCi": {
+              "lo": 0.6096657120978346,
+              "hi": 1
+            },
+            "humanFprCi": {
+              "lo": 0,
+              "hi": 0.3903342879021653
+            },
+            "humanFprRuleOfThree": 0.5
+          },
+          "tiktok": {
+            "tp": 3,
+            "fp": 0,
+            "fn": 0,
+            "tn": 5,
+            "n": 8,
+            "precision": 1,
+            "recall": 1,
+            "f1": 1,
+            "humanFpr": 0,
+            "accuracy": 1,
+            "precisionCi": {
+              "lo": 0.4385029682449546,
+              "hi": 1
+            },
+            "recallCi": {
+              "lo": 0.4385029682449546,
+              "hi": 1
+            },
+            "humanFprCi": {
+              "lo": 0,
+              "hi": 0.43448246478317476
+            },
+            "humanFprRuleOfThree": 0.6
+          },
+          "twitter": {
+            "tp": 3,
+            "fp": 0,
+            "fn": 1,
+            "tn": 13,
+            "n": 17,
+            "precision": 1,
+            "recall": 0.75,
+            "f1": 0.8571428571428571,
+            "humanFpr": 0,
+            "accuracy": 0.9411764705882353,
+            "precisionCi": {
+              "lo": 0.4385029682449546,
+              "hi": 1
+            },
+            "recallCi": {
+              "lo": 0.30064184258240184,
+              "hi": 0.9544127391902995
+            },
+            "humanFprCi": {
+              "lo": 0,
+              "hi": 0.22809537235419838
+            },
+            "humanFprRuleOfThree": 0.23076923076923078
+          },
+          "youtube": {
+            "tp": 24,
+            "fp": 0,
+            "fn": 2,
+            "tn": 45,
+            "n": 71,
+            "precision": 1,
+            "recall": 0.9230769230769231,
+            "f1": 0.9600000000000001,
+            "humanFpr": 0,
+            "accuracy": 0.971830985915493,
+            "precisionCi": {
+              "lo": 0.8620237953250198,
+              "hi": 1
+            },
+            "recallCi": {
+              "lo": 0.7585844622837095,
+              "hi": 0.9786449115277238
+            },
+            "humanFprCi": {
+              "lo": 0,
+              "hi": 0.07865159873288836
+            },
+            "humanFprRuleOfThree": 0.06666666666666667
+          }
+        },
+        "bySource": {
+          "synthetic-adversarial": {
+            "tp": 32,
+            "fp": 0,
+            "fn": 1,
+            "tn": 68,
+            "n": 101,
+            "precision": 1,
+            "recall": 0.9696969696969697,
+            "f1": 0.9846153846153847,
+            "humanFpr": 0,
+            "accuracy": 0.9900990099009901,
+            "precisionCi": {
+              "lo": 0.8928208017449293,
+              "hi": 1
+            },
+            "recallCi": {
+              "lo": 0.846812746178811,
+              "hi": 0.9946305894631283
+            },
+            "humanFprCi": {
+              "lo": 0,
+              "hi": 0.053471336520070537
+            },
+            "humanFprRuleOfThree": 0.04411764705882353
+          },
+          "synthetic-seed": {
+            "tp": 13,
+            "fp": 0,
+            "fn": 3,
+            "tn": 49,
+            "n": 65,
+            "precision": 1,
+            "recall": 0.8125,
+            "f1": 0.896551724137931,
+            "humanFpr": 0,
+            "accuracy": 0.9538461538461539,
+            "precisionCi": {
+              "lo": 0.7719046276458016,
+              "hi": 1
+            },
+            "recallCi": {
+              "lo": 0.5699111903802586,
+              "hi": 0.9340840092857187
+            },
+            "humanFprCi": {
+              "lo": 0,
+              "hi": 0.07269781922049637
+            },
+            "humanFprRuleOfThree": 0.061224489795918366
+          }
+        }
+      }
+    ],
+    "flags": [
+      {
+        "flag": "Excessive emojis",
+        "fires": 12,
+        "onBots": 0,
+        "onHumans": 12,
+        "precision": 0,
+        "humanFireRate": 0.10256410256410256,
+        "botFireRate": 0
+      },
+      {
+        "flag": "Repetitive characters",
+        "fires": 9,
+        "onBots": 1,
+        "onHumans": 8,
+        "precision": 0.1111111111111111,
+        "humanFireRate": 0.06837606837606838,
+        "botFireRate": 0.02040816326530612
+      },
+      {
+        "flag": "All caps content",
+        "fires": 6,
+        "onBots": 0,
+        "onHumans": 6,
+        "precision": 0,
+        "humanFireRate": 0.05128205128205128,
+        "botFireRate": 0
+      },
+      {
+        "flag": "Spam phrase",
+        "fires": 12,
+        "onBots": 10,
+        "onHumans": 2,
+        "precision": 0.8333333333333334,
+        "humanFireRate": 0.017094017094017096,
+        "botFireRate": 0.20408163265306123
+      },
+      {
+        "flag": "Very short comment",
+        "fires": 2,
+        "onBots": 0,
+        "onHumans": 2,
+        "precision": 0,
+        "humanFireRate": 0.017094017094017096,
+        "botFireRate": 0
+      },
+      {
+        "flag": "Repeated words",
+        "fires": 2,
+        "onBots": 1,
+        "onHumans": 1,
+        "precision": 0.5,
+        "humanFireRate": 0.008547008547008548,
+        "botFireRate": 0.02040816326530612
+      },
+      {
+        "flag": "Contact handoff",
+        "fires": 22,
+        "onBots": 22,
+        "onHumans": 0,
+        "precision": 1,
+        "humanFireRate": 0,
+        "botFireRate": 0.4489795918367347
+      },
+      {
+        "flag": "Investment testimonial pattern",
+        "fires": 9,
+        "onBots": 9,
+        "onHumans": 0,
+        "precision": 1,
+        "humanFireRate": 0,
+        "botFireRate": 0.1836734693877551
+      },
+      {
+        "flag": "Obfuscated spam text",
+        "fires": 8,
+        "onBots": 8,
+        "onHumans": 0,
+        "precision": 1,
+        "humanFireRate": 0,
+        "botFireRate": 0.16326530612244897
+      },
+      {
+        "flag": "Link-in-bio lure",
+        "fires": 7,
+        "onBots": 7,
+        "onHumans": 0,
+        "precision": 1,
+        "humanFireRate": 0,
+        "botFireRate": 0.14285714285714285
+      },
+      {
+        "flag": "Username ends with digits",
+        "fires": 6,
+        "onBots": 6,
+        "onHumans": 0,
+        "precision": 1,
+        "humanFireRate": 0,
+        "botFireRate": 0.12244897959183673
+      },
+      {
+        "flag": "Near-identical comments detected",
+        "fires": 5,
+        "onBots": 5,
+        "onHumans": 0,
+        "precision": 1,
+        "humanFireRate": 0,
+        "botFireRate": 0.10204081632653061
+      },
+      {
+        "flag": "Reply swarm detected",
+        "fires": 5,
+        "onBots": 5,
+        "onHumans": 0,
+        "precision": 1,
+        "humanFireRate": 0,
+        "botFireRate": 0.10204081632653061
+      },
+      {
+        "flag": "Suspicious username clustering",
+        "fires": 5,
+        "onBots": 5,
+        "onHumans": 0,
+        "precision": 1,
+        "humanFireRate": 0,
+        "botFireRate": 0.10204081632653061
+      },
+      {
+        "flag": "Repeated-advisor testimonial ring",
+        "fires": 4,
+        "onBots": 4,
+        "onHumans": 0,
+        "precision": 1,
+        "humanFireRate": 0,
+        "botFireRate": 0.08163265306122448
+      },
+      {
+        "flag": "Adult profile lure",
+        "fires": 3,
+        "onBots": 3,
+        "onHumans": 0,
+        "precision": 1,
+        "humanFireRate": 0,
+        "botFireRate": 0.061224489795918366
+      },
+      {
+        "flag": "Lookalike domain",
+        "fires": 3,
+        "onBots": 3,
+        "onHumans": 0,
+        "precision": 1,
+        "humanFireRate": 0,
+        "botFireRate": 0.061224489795918366
+      },
+      {
+        "flag": "Excessive links",
+        "fires": 2,
+        "onBots": 2,
+        "onHumans": 0,
+        "precision": 1,
+        "humanFireRate": 0,
+        "botFireRate": 0.04081632653061224
+      },
+      {
+        "flag": "Fake support account threat",
+        "fires": 2,
+        "onBots": 2,
+        "onHumans": 0,
+        "precision": 1,
+        "humanFireRate": 0,
+        "botFireRate": 0.04081632653061224
+      },
+      {
+        "flag": "Generic username pattern",
+        "fires": 2,
+        "onBots": 2,
+        "onHumans": 0,
+        "precision": 1,
+        "humanFireRate": 0,
+        "botFireRate": 0.04081632653061224
+      },
+      {
+        "flag": "Recovery scam",
+        "fires": 2,
+        "onBots": 2,
+        "onHumans": 0,
+        "precision": 1,
+        "humanFireRate": 0,
+        "botFireRate": 0.04081632653061224
+      },
+      {
+        "flag": "Wallet drainer or airdrop phishing",
+        "fires": 2,
+        "onBots": 2,
+        "onHumans": 0,
+        "precision": 1,
+        "humanFireRate": 0,
+        "botFireRate": 0.04081632653061224
+      },
+      {
+        "flag": "Fake giveaway handoff",
+        "fires": 1,
+        "onBots": 1,
+        "onHumans": 0,
+        "precision": 1,
+        "humanFireRate": 0,
+        "botFireRate": 0.02040816326530612
+      },
+      {
+        "flag": "Payout shill",
+        "fires": 1,
+        "onBots": 1,
+        "onHumans": 0,
+        "precision": 1,
+        "humanFireRate": 0,
+        "botFireRate": 0.02040816326530612
+      },
+      {
+        "flag": "Randomized username pattern",
+        "fires": 1,
+        "onBots": 1,
+        "onHumans": 0,
+        "precision": 1,
+        "humanFireRate": 0,
+        "botFireRate": 0.02040816326530612
+      }
+    ]
+  },
+  "commentMetrics": {
     "labeled": 176,
     "bots": 50,
     "humans": 126,
-    "rocAuc": 0.9650793650793651,
+    "rocAuc": 0.9542857142857143,
     "thresholds": [
       {
         "threshold": "likely-automated",
@@ -591,15 +1243,6 @@
         "botFireRate": 0.06
       },
       {
-        "flag": "Vouching reply chain",
-        "fires": 3,
-        "onBots": 3,
-        "onHumans": 0,
-        "precision": 1,
-        "humanFireRate": 0,
-        "botFireRate": 0.06
-      },
-      {
         "flag": "Excessive links",
         "fires": 2,
         "onBots": 2,
@@ -675,7 +1318,8 @@
   },
   "predictions": [
     {
-      "id": "adv-h-fin-401k",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h-fin-401k::dividend_dan",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h-fin-401k::dividend_dan",
       "label": "human",
       "platform": "reddit",
       "source": "synthetic-adversarial",
@@ -684,7 +1328,8 @@
       "flags": []
     },
     {
-      "id": "adv-h-fin-btc-pct",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h-fin-btc-pct::satoshi_skeptic",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h-fin-btc-pct::satoshi_skeptic",
       "label": "human",
       "platform": "reddit",
       "source": "synthetic-adversarial",
@@ -693,7 +1338,8 @@
       "flags": []
     },
     {
-      "id": "adv-h-fin-telegram-news",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h-fin-telegram-news::techreporter_jo",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h-fin-telegram-news::techreporter_jo",
       "label": "human",
       "platform": "twitter",
       "source": "synthetic-adversarial",
@@ -702,7 +1348,8 @@
       "flags": []
     },
     {
-      "id": "adv-h-whatsapp-family",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h-whatsapp-family::grandma_knits",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h-whatsapp-family::grandma_knits",
       "label": "human",
       "platform": "youtube",
       "source": "synthetic-adversarial",
@@ -711,7 +1358,8 @@
       "flags": []
     },
     {
-      "id": "adv-h-crypto-loss",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h-crypto-loss::rekt_again_22",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h-crypto-loss::rekt_again_22",
       "label": "human",
       "platform": "reddit",
       "source": "synthetic-adversarial",
@@ -720,7 +1368,8 @@
       "flags": []
     },
     {
-      "id": "adv-h-scam-warning",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h-scam-warning::careful_carl",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h-scam-warning::careful_carl",
       "label": "human",
       "platform": "youtube",
       "source": "synthetic-adversarial",
@@ -729,7 +1378,8 @@
       "flags": []
     },
     {
-      "id": "adv-h-sarcasm",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h-sarcasm::throwaway_meme_lord",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h-sarcasm::throwaway_meme_lord",
       "label": "human",
       "platform": "reddit",
       "source": "synthetic-adversarial",
@@ -738,7 +1388,8 @@
       "flags": []
     },
     {
-      "id": "adv-h-meme-chain",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h-meme-chain::xx_doge_xx",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h-meme-chain::xx_doge_xx",
       "label": "human",
       "platform": "reddit",
       "source": "synthetic-adversarial",
@@ -747,7 +1398,8 @@
       "flags": []
     },
     {
-      "id": "adv-h-meme-caps",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h-meme-caps::hypebeast99",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h-meme-caps::hypebeast99",
       "label": "human",
       "platform": "youtube",
       "source": "synthetic-adversarial",
@@ -759,7 +1411,8 @@
       ]
     },
     {
-      "id": "adv-h-es",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h-es::maria_cocina",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h-es::maria_cocina",
       "label": "human",
       "platform": "youtube",
       "source": "synthetic-adversarial",
@@ -768,7 +1421,8 @@
       "flags": []
     },
     {
-      "id": "adv-h-ja",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h-ja::tanaka_gamer",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h-ja::tanaka_gamer",
       "label": "human",
       "platform": "youtube",
       "source": "synthetic-adversarial",
@@ -777,7 +1431,8 @@
       "flags": []
     },
     {
-      "id": "adv-h-emoji-heavy",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h-emoji-heavy::lilyy.bee",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h-emoji-heavy::lilyy.bee",
       "label": "human",
       "platform": "tiktok",
       "source": "synthetic-adversarial",
@@ -788,7 +1443,8 @@
       ]
     },
     {
-      "id": "adv-h-pt",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h-pt::joao_br",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h-pt::joao_br",
       "label": "human",
       "platform": "youtube",
       "source": "synthetic-adversarial",
@@ -797,7 +1453,8 @@
       "flags": []
     },
     {
-      "id": "adv-h-long-passion",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h-long-passion::old_school_runner",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h-long-passion::old_school_runner",
       "label": "human",
       "platform": "reddit",
       "source": "synthetic-adversarial",
@@ -806,7 +1463,8 @@
       "flags": []
     },
     {
-      "id": "adv-h-steam-trade",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h-steam-trade::k1ngoftrades",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h-steam-trade::k1ngoftrades",
       "label": "human",
       "platform": "steam",
       "source": "synthetic-adversarial",
@@ -815,7 +1473,8 @@
       "flags": []
     },
     {
-      "id": "adv-h-steam-url",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h-steam-url::helpful_modder",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h-steam-url::helpful_modder",
       "label": "human",
       "platform": "steam",
       "source": "synthetic-adversarial",
@@ -824,7 +1483,8 @@
       "flags": []
     },
     {
-      "id": "adv-h-tech-support",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h-tech-support::sysadmin_sarah",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h-tech-support::sysadmin_sarah",
       "label": "human",
       "platform": "reddit",
       "source": "synthetic-adversarial",
@@ -833,7 +1493,8 @@
       "flags": []
     },
     {
-      "id": "adv-h-github-link",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h-github-link::rustacean42",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h-github-link::rustacean42",
       "label": "human",
       "platform": "reddit",
       "source": "synthetic-adversarial",
@@ -842,7 +1503,8 @@
       "flags": []
     },
     {
-      "id": "adv-h-hacked-own",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h-hacked-own::unlucky_lucas",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h-hacked-own::unlucky_lucas",
       "label": "human",
       "platform": "reddit",
       "source": "synthetic-adversarial",
@@ -851,7 +1513,8 @@
       "flags": []
     },
     {
-      "id": "adv-h-onlyfans-news",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h-onlyfans-news::media_watch",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h-onlyfans-news::media_watch",
       "label": "human",
       "platform": "twitter",
       "source": "synthetic-adversarial",
@@ -860,7 +1523,8 @@
       "flags": []
     },
     {
-      "id": "adv-h-signal-privacy",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h-signal-privacy::privacy_nerd",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h-signal-privacy::privacy_nerd",
       "label": "human",
       "platform": "reddit",
       "source": "synthetic-adversarial",
@@ -869,7 +1533,8 @@
       "flags": []
     },
     {
-      "id": "adv-h-check-link",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h-check-link::woodworker_tom",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h-check-link::woodworker_tom",
       "label": "human",
       "platform": "youtube",
       "source": "synthetic-adversarial",
@@ -878,7 +1543,8 @@
       "flags": []
     },
     {
-      "id": "adv-h-repeat-word",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h-repeat-word::hype_fan",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h-repeat-word::hype_fan",
       "label": "human",
       "platform": "youtube",
       "source": "synthetic-adversarial",
@@ -889,7 +1555,8 @@
       ]
     },
     {
-      "id": "adv-h-numbers",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h-numbers::stats_guy",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h-numbers::stats_guy",
       "label": "human",
       "platform": "reddit",
       "source": "synthetic-adversarial",
@@ -898,7 +1565,8 @@
       "flags": []
     },
     {
-      "id": "adv-h-ama-dm",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h-ama-dm::nurse_practitioner",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h-ama-dm::nurse_practitioner",
       "label": "human",
       "platform": "reddit",
       "source": "synthetic-adversarial",
@@ -909,7 +1577,8 @@
       ]
     },
     {
-      "id": "adv-b-tg-spaced",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-b-tg-spaced::investment_guru_lisa",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-b-tg-spaced::investment_guru_lisa",
       "label": "bot",
       "platform": "youtube",
       "source": "synthetic-adversarial",
@@ -922,7 +1591,8 @@
       ]
     },
     {
-      "id": "adv-b-tg-cyrillic",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-b-tg-cyrillic::sophia.wealth",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-b-tg-cyrillic::sophia.wealth",
       "label": "bot",
       "platform": "youtube",
       "source": "synthetic-adversarial",
@@ -934,7 +1604,8 @@
       ]
     },
     {
-      "id": "adv-b-wa-number",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-b-wa-number::grateful_dave77",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-b-wa-number::grateful_dave77",
       "label": "bot",
       "platform": "youtube",
       "source": "synthetic-adversarial",
@@ -946,7 +1617,8 @@
       ]
     },
     {
-      "id": "adv-b-wa-spaced-digits",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-b-wa-spaced-digits::lucy_investing",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-b-wa-spaced-digits::lucy_investing",
       "label": "bot",
       "platform": "youtube",
       "source": "synthetic-adversarial",
@@ -958,7 +1630,8 @@
       ]
     },
     {
-      "id": "adv-b-steam-lookalike-cyr",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-b-steam-lookalike-cyr::giveawaybot2024",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-b-steam-lookalike-cyr::giveawaybot2024",
       "label": "bot",
       "platform": "steam",
       "source": "synthetic-adversarial",
@@ -969,7 +1642,8 @@
       ]
     },
     {
-      "id": "adv-b-steam-typo",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-b-steam-typo::xxskindropxx",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-b-steam-typo::xxskindropxx",
       "label": "bot",
       "platform": "steam",
       "source": "synthetic-adversarial",
@@ -980,7 +1654,8 @@
       ]
     },
     {
-      "id": "adv-b-steam-report",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-b-steam-report::valve_support_team",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-b-steam-report::valve_support_team",
       "label": "bot",
       "platform": "steam",
       "source": "synthetic-adversarial",
@@ -991,7 +1666,8 @@
       ]
     },
     {
-      "id": "adv-b-recovery-dm",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-b-recovery-dm::cyberrecoverypro",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-b-recovery-dm::cyberrecoverypro",
       "label": "bot",
       "platform": "twitter",
       "source": "synthetic-adversarial",
@@ -1003,7 +1679,8 @@
       ]
     },
     {
-      "id": "adv-b-recovery-hacker",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-b-recovery-hacker::ethical_hack_jessica",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-b-recovery-hacker::ethical_hack_jessica",
       "label": "bot",
       "platform": "reddit",
       "source": "synthetic-adversarial",
@@ -1014,7 +1691,8 @@
       ]
     },
     {
-      "id": "adv-b-of-lure",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-b-of-lure::lexi_xoxo_22",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-b-of-lure::lexi_xoxo_22",
       "label": "bot",
       "platform": "twitter",
       "source": "synthetic-adversarial",
@@ -1025,7 +1703,8 @@
       ]
     },
     {
-      "id": "adv-b-of-spaced",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-b-of-spaced::emmaa.xo.99",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-b-of-spaced::emmaa.xo.99",
       "label": "bot",
       "platform": "tiktok",
       "source": "synthetic-adversarial",
@@ -1038,7 +1717,8 @@
       ]
     },
     {
-      "id": "adv-b-crypto-mentor",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-b-crypto-mentor::jameswilson_fx",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-b-crypto-mentor::jameswilson_fx",
       "label": "bot",
       "platform": "youtube",
       "source": "synthetic-adversarial",
@@ -1050,7 +1730,8 @@
       ]
     },
     {
-      "id": "adv-b-crypto-reply-chain",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-b-crypto-reply-chain::anna_trades",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-b-crypto-reply-chain::anna_trades",
       "label": "bot",
       "platform": "youtube",
       "source": "synthetic-adversarial",
@@ -1061,7 +1742,8 @@
       ]
     },
     {
-      "id": "adv-b-fullwidth",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-b-fullwidth::freemoney_now",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-b-fullwidth::freemoney_now",
       "label": "bot",
       "platform": "youtube",
       "source": "synthetic-adversarial",
@@ -1073,7 +1755,8 @@
       ]
     },
     {
-      "id": "adv-b-dot-obfus",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-b-dot-obfus::promo_acct_4471",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-b-dot-obfus::promo_acct_4471",
       "label": "bot",
       "platform": "reddit",
       "source": "synthetic-adversarial",
@@ -1086,7 +1769,8 @@
       ]
     },
     {
-      "id": "adv-b-zero-width",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-b-zero-width::kara_forex",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-b-zero-width::kara_forex",
       "label": "bot",
       "platform": "youtube",
       "source": "synthetic-adversarial",
@@ -1098,7 +1782,8 @@
       ]
     },
     {
-      "id": "adv-b-greek-domain",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-b-greek-domain::airdrop_alerts",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-b-greek-domain::airdrop_alerts",
       "label": "bot",
       "platform": "twitter",
       "source": "synthetic-adversarial",
@@ -1109,7 +1794,8 @@
       ]
     },
     {
-      "id": "adv-b-wallet-drainer",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-b-wallet-drainer::support_desk_admin",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-b-wallet-drainer::support_desk_admin",
       "label": "bot",
       "platform": "reddit",
       "source": "synthetic-adversarial",
@@ -1120,7 +1806,8 @@
       ]
     },
     {
-      "id": "adv-b-giveaway",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-b-giveaway::mrbeast.giveaway",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-b-giveaway::mrbeast.giveaway",
       "label": "bot",
       "platform": "youtube",
       "source": "synthetic-adversarial",
@@ -1132,7 +1819,8 @@
       ]
     },
     {
-      "id": "adv-b-romance",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-b-romance::lonely_widow_kate",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-b-romance::lonely_widow_kate",
       "label": "bot",
       "platform": "reddit",
       "source": "synthetic-adversarial",
@@ -1141,7 +1829,8 @@
       "flags": []
     },
     {
-      "id": "adv-h2-wallet-sync",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h2-wallet-sync::hodl_helper",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h2-wallet-sync::hodl_helper",
       "label": "human",
       "platform": "reddit",
       "source": "synthetic-adversarial",
@@ -1150,7 +1839,8 @@
       "flags": []
     },
     {
-      "id": "adv-h2-ledger-sync",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h2-ledger-sync::cold_storage_carl",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h2-ledger-sync::cold_storage_carl",
       "label": "human",
       "platform": "reddit",
       "source": "synthetic-adversarial",
@@ -1159,7 +1849,8 @@
       "flags": []
     },
     {
-      "id": "adv-h2-airdrop-warning",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h2-airdrop-warning::defi_daily",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h2-airdrop-warning::defi_daily",
       "label": "human",
       "platform": "twitter",
       "source": "synthetic-adversarial",
@@ -1168,7 +1859,8 @@
       "flags": []
     },
     {
-      "id": "adv-h2-sweepstakes-won",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h2-sweepstakes-won::lucky_larry",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h2-sweepstakes-won::lucky_larry",
       "label": "human",
       "platform": "steam",
       "source": "synthetic-adversarial",
@@ -1177,7 +1869,8 @@
       "flags": []
     },
     {
-      "id": "adv-h2-giveaway-question",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h2-giveaway-question::confused_viewer",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h2-giveaway-question::confused_viewer",
       "label": "human",
       "platform": "youtube",
       "source": "synthetic-adversarial",
@@ -1186,7 +1879,8 @@
       "flags": []
     },
     {
-      "id": "adv-h2-discord-hacked",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h2-discord-hacked::gamer_gwen",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h2-discord-hacked::gamer_gwen",
       "label": "human",
       "platform": "reddit",
       "source": "synthetic-adversarial",
@@ -1195,7 +1889,8 @@
       "flags": []
     },
     {
-      "id": "adv-h2-steam-recovery-official",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h2-steam-recovery-official::old_guard_mod",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h2-steam-recovery-official::old_guard_mod",
       "label": "human",
       "platform": "steam",
       "source": "synthetic-adversarial",
@@ -1204,7 +1899,8 @@
       "flags": []
     },
     {
-      "id": "adv-h2-lost-seed",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h2-lost-seed::humbled_hodler",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h2-lost-seed::humbled_hodler",
       "label": "human",
       "platform": "reddit",
       "source": "synthetic-adversarial",
@@ -1213,7 +1909,8 @@
       "flags": []
     },
     {
-      "id": "adv-h2-router",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h2-router::net_noob_22",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h2-router::net_noob_22",
       "label": "human",
       "platform": "reddit",
       "source": "synthetic-adversarial",
@@ -1222,7 +1919,8 @@
       "flags": []
     },
     {
-      "id": "adv-h2-ddu",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h2-ddu::pc_builder_pat",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h2-ddu::pc_builder_pat",
       "label": "human",
       "platform": "reddit",
       "source": "synthetic-adversarial",
@@ -1231,7 +1929,8 @@
       "flags": []
     },
     {
-      "id": "adv-h2-cards-profit",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h2-cards-profit::card_flipper",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h2-cards-profit::card_flipper",
       "label": "human",
       "platform": "reddit",
       "source": "synthetic-adversarial",
@@ -1240,7 +1939,8 @@
       "flags": []
     },
     {
-      "id": "adv-h2-coach-text",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h2-coach-text::hoops_fan_mia",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h2-coach-text::hoops_fan_mia",
       "label": "human",
       "platform": "twitter",
       "source": "synthetic-adversarial",
@@ -1249,7 +1949,8 @@
       "flags": []
     },
     {
-      "id": "adv-h2-reported-appeal",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h2-reported-appeal::restored_rachel",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h2-reported-appeal::restored_rachel",
       "label": "human",
       "platform": "reddit",
       "source": "synthetic-adversarial",
@@ -1258,7 +1959,8 @@
       "flags": []
     },
     {
-      "id": "adv-h2-creator-giveaway",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h2-creator-giveaway::indie_dev_studio",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h2-creator-giveaway::indie_dev_studio",
       "label": "human",
       "platform": "youtube",
       "source": "synthetic-adversarial",
@@ -1267,7 +1969,8 @@
       "flags": []
     },
     {
-      "id": "adv-h2-advisor-ira",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h2-advisor-ira::planning_ahead",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h2-advisor-ira::planning_ahead",
       "label": "human",
       "platform": "reddit",
       "source": "synthetic-adversarial",
@@ -1276,7 +1979,8 @@
       "flags": []
     },
     {
-      "id": "adv-h3-paypal-uk",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h3-paypal-uk::regular_person",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h3-paypal-uk::regular_person",
       "label": "human",
       "platform": "reddit",
       "source": "synthetic-adversarial",
@@ -1285,7 +1989,8 @@
       "flags": []
     },
     {
-      "id": "adv-h3-paypal-de",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h3-paypal-de::eu_saver",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h3-paypal-de::eu_saver",
       "label": "human",
       "platform": "reddit",
       "source": "synthetic-adversarial",
@@ -1294,7 +1999,8 @@
       "flags": []
     },
     {
-      "id": "adv-h3-discord-new",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h3-discord-new::server_admin_kay",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h3-discord-new::server_admin_kay",
       "label": "human",
       "platform": "reddit",
       "source": "synthetic-adversarial",
@@ -1303,7 +2009,8 @@
       "flags": []
     },
     {
-      "id": "adv-h3-paypal-community",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h3-paypal-community::refund_hunter",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h3-paypal-community::refund_hunter",
       "label": "human",
       "platform": "reddit",
       "source": "synthetic-adversarial",
@@ -1312,7 +2019,8 @@
       "flags": []
     },
     {
-      "id": "adv-h4-tiktok-default-caps",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h4-tiktok-default-caps::user8273649182",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h4-tiktok-default-caps::user8273649182",
       "label": "human",
       "platform": "tiktok",
       "source": "synthetic-adversarial",
@@ -1325,7 +2033,8 @@
       ]
     },
     {
-      "id": "adv-h4-tiktok-default-noooo",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h4-tiktok-default-noooo::user8273649182",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h4-tiktok-default-noooo::user8273649182",
       "label": "human",
       "platform": "tiktok",
       "source": "synthetic-adversarial",
@@ -1337,7 +2046,8 @@
       ]
     },
     {
-      "id": "adv-h4-reddit-default-caps",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h4-reddit-default-caps::flimsy_cheetah_4821",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h4-reddit-default-caps::flimsy_cheetah_4821",
       "label": "human",
       "platform": "reddit",
       "source": "synthetic-adversarial",
@@ -1350,7 +2060,8 @@
       ]
     },
     {
-      "id": "adv-h4-reddit-default-skull",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h4-reddit-default-skull::jealous-garden-2210",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h4-reddit-default-skull::jealous-garden-2210",
       "label": "human",
       "platform": "reddit",
       "source": "synthetic-adversarial",
@@ -1361,7 +2072,8 @@
       ]
     },
     {
-      "id": "adv-h4-yt-default-first",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h4-yt-default-first::user-qx7rk2mf9z",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h4-yt-default-first::user-qx7rk2mf9z",
       "label": "human",
       "platform": "youtube",
       "source": "synthetic-adversarial",
@@ -1373,7 +2085,8 @@
       ]
     },
     {
-      "id": "adv-h4-yt-own-channel",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h4-yt-own-channel::mike1987",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h4-yt-own-channel::mike1987",
       "label": "human",
       "platform": "youtube",
       "source": "synthetic-adversarial",
@@ -1382,7 +2095,8 @@
       "flags": []
     },
     {
-      "id": "adv-h4-ru-comments",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h4-ru-comments::dmitry_k",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h4-ru-comments::dmitry_k",
       "label": "human",
       "platform": "youtube",
       "source": "synthetic-adversarial",
@@ -1391,7 +2105,8 @@
       "flags": []
     },
     {
-      "id": "adv-h4-ru-brother",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h4-ru-brother::olga.v",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h4-ru-brother::olga.v",
       "label": "human",
       "platform": "youtube",
       "source": "synthetic-adversarial",
@@ -1400,7 +2115,8 @@
       "flags": []
     },
     {
-      "id": "adv-h4-el-thanks",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h4-el-thanks::nikos_g",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h4-el-thanks::nikos_g",
       "label": "human",
       "platform": "youtube",
       "source": "synthetic-adversarial",
@@ -1409,7 +2125,8 @@
       "flags": []
     },
     {
-      "id": "adv-h4-es-chess",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h4-es-chess::lucia_ajedrez",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h4-es-chess::lucia_ajedrez",
       "label": "human",
       "platform": "youtube",
       "source": "synthetic-adversarial",
@@ -1418,7 +2135,8 @@
       "flags": []
     },
     {
-      "id": "adv-h4-pt-party",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h4-pt-party::joao_silva",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h4-pt-party::joao_silva",
       "label": "human",
       "platform": "youtube",
       "source": "synthetic-adversarial",
@@ -1427,7 +2145,8 @@
       "flags": []
     },
     {
-      "id": "adv-h4-tr-mom",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h4-tr-mom::ayse_k",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h4-tr-mom::ayse_k",
       "label": "human",
       "platform": "youtube",
       "source": "synthetic-adversarial",
@@ -1436,7 +2155,8 @@
       "flags": []
     },
     {
-      "id": "adv-h4-hi-share",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h4-hi-share::rahul_v",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h4-hi-share::rahul_v",
       "label": "human",
       "platform": "youtube",
       "source": "synthetic-adversarial",
@@ -1445,7 +2165,8 @@
       "flags": []
     },
     {
-      "id": "adv-h4-id-thanks",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h4-id-thanks::sari_w",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h4-id-thanks::sari_w",
       "label": "human",
       "platform": "youtube",
       "source": "synthetic-adversarial",
@@ -1454,7 +2175,8 @@
       "flags": []
     },
     {
-      "id": "adv-h4-steam-discord",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h4-steam-discord::squadleader_88",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h4-steam-discord::squadleader_88",
       "label": "human",
       "platform": "steam",
       "source": "synthetic-adversarial",
@@ -1463,7 +2185,8 @@
       "flags": []
     },
     {
-      "id": "adv-h4-reddit-pottery",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h4-reddit-pottery::clay_and_kiln",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h4-reddit-pottery::clay_and_kiln",
       "label": "human",
       "platform": "reddit",
       "source": "synthetic-adversarial",
@@ -1472,7 +2195,8 @@
       "flags": []
     },
     {
-      "id": "adv-h4-reddit-my-ig",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h4-reddit-my-ig::film_grain_fan",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h4-reddit-my-ig::film_grain_fan",
       "label": "human",
       "platform": "reddit",
       "source": "synthetic-adversarial",
@@ -1481,7 +2205,8 @@
       "flags": []
     },
     {
-      "id": "adv-ring-hart-linda",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-ring-hart::linda_mae1962",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-ring-hart::linda_mae1962",
       "label": "bot",
       "platform": "youtube",
       "source": "synthetic-adversarial",
@@ -1492,7 +2217,8 @@
       ]
     },
     {
-      "id": "adv-ring-hart-tom",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-ring-hart::tom_walker",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-ring-hart::tom_walker",
       "label": "bot",
       "platform": "youtube",
       "source": "synthetic-adversarial",
@@ -1505,7 +2231,8 @@
       ]
     },
     {
-      "id": "adv-ring-hart-warning",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-ring-hart::skeptical_sam",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-ring-hart::skeptical_sam",
       "label": "human",
       "platform": "youtube",
       "source": "synthetic-adversarial",
@@ -1514,7 +2241,8 @@
       "flags": []
     },
     {
-      "id": "adv-ring-hart-bystander",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-ring-hart::market_watcher",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-ring-hart::market_watcher",
       "label": "human",
       "platform": "youtube",
       "source": "synthetic-adversarial",
@@ -1523,7 +2251,8 @@
       "flags": []
     },
     {
-      "id": "adv-b4-ig-handle",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-b4-ig-handle::tom_trades",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-b4-ig-handle::tom_trades",
       "label": "bot",
       "platform": "youtube",
       "source": "synthetic-adversarial",
@@ -1534,7 +2263,8 @@
       ]
     },
     {
-      "id": "adv-b4-search-name",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-b4-search-name::sarahtrades",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-b4-search-name::sarahtrades",
       "label": "bot",
       "platform": "youtube",
       "source": "synthetic-adversarial",
@@ -1546,7 +2276,8 @@
       ]
     },
     {
-      "id": "adv-b4-tg-underscore",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-b4-tg-underscore::crypto_anna_fan",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-b4-tg-underscore::crypto_anna_fan",
       "label": "bot",
       "platform": "reddit",
       "source": "synthetic-adversarial",
@@ -1558,7 +2289,8 @@
       ]
     },
     {
-      "id": "adv-b4-ru-telegram",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-b4-ru-telegram::kim_v",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-b4-ru-telegram::kim_v",
       "label": "bot",
       "platform": "youtube",
       "source": "synthetic-adversarial",
@@ -1569,7 +2301,8 @@
       ]
     },
     {
-      "id": "adv-b4-es-whatsapp",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-b4-es-whatsapp::kim_r",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-b4-es-whatsapp::kim_r",
       "label": "bot",
       "platform": "youtube",
       "source": "synthetic-adversarial",
@@ -1580,7 +2313,8 @@
       ]
     },
     {
-      "id": "adv-b4-pt-whatsapp",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-b4-pt-whatsapp::renata_lucros",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-b4-pt-whatsapp::renata_lucros",
       "label": "bot",
       "platform": "youtube",
       "source": "synthetic-adversarial",
@@ -1591,7 +2325,8 @@
       ]
     },
     {
-      "id": "adv-b4-tr-telegram",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-b4-tr-telegram::mehmet_kazanc",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-b4-tr-telegram::mehmet_kazanc",
       "label": "bot",
       "platform": "youtube",
       "source": "synthetic-adversarial",
@@ -1602,7 +2337,8 @@
       ]
     },
     {
-      "id": "adv-b4-id-whatsapp",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-b4-id-whatsapp::budi_cuan",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-b4-id-whatsapp::budi_cuan",
       "label": "bot",
       "platform": "youtube",
       "source": "synthetic-adversarial",
@@ -1613,7 +2349,8 @@
       ]
     },
     {
-      "id": "adv-b4-hi-whatsapp",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-b4-hi-whatsapp::priya_fan",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-b4-hi-whatsapp::priya_fan",
       "label": "bot",
       "platform": "youtube",
       "source": "synthetic-adversarial",
@@ -1624,7 +2361,8 @@
       ]
     },
     {
-      "id": "adv-h5-year-laugh",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h5-year-laugh::mike1987",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h5-year-laugh::mike1987",
       "label": "human",
       "platform": "youtube",
       "source": "synthetic-adversarial",
@@ -1636,7 +2374,8 @@
       ]
     },
     {
-      "id": "adv-h5-year-lmao",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h5-year-lmao::sarah2004",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h5-year-lmao::sarah2004",
       "label": "human",
       "platform": "youtube",
       "source": "synthetic-adversarial",
@@ -1648,7 +2387,8 @@
       ]
     },
     {
-      "id": "adv-h5-year-goal",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h5-year-goal::dan1990",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h5-year-goal::dan1990",
       "label": "human",
       "platform": "twitter",
       "source": "synthetic-adversarial",
@@ -1661,7 +2401,8 @@
       ]
     },
     {
-      "id": "adv-h5-caps-promo",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h5-caps-promo::beatsbyjay2002",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h5-caps-promo::beatsbyjay2002",
       "label": "human",
       "platform": "youtube",
       "source": "synthetic-adversarial",
@@ -1674,7 +2415,8 @@
       ]
     },
     {
-      "id": "adv-h5-art-commission",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-h5-art-commission::careful",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-h5-art-commission::careful",
       "label": "human",
       "platform": "reddit",
       "source": "synthetic-adversarial",
@@ -1683,7 +2425,8 @@
       "flags": []
     },
     {
-      "id": "adv-b5-steam-accident-report",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-b5-steam-accident-report::gabe_helper",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-b5-steam-accident-report::gabe_helper",
       "label": "bot",
       "platform": "steam",
       "source": "synthetic-adversarial",
@@ -1694,7 +2437,8 @@
       ]
     },
     {
-      "id": "adv-b5-broker-btc",
+      "id": "eval\\datasets\\adversarial-probe.jsonl::adv-b5-broker-btc::grateful_investor",
+      "accountKey": "eval\\datasets\\adversarial-probe.jsonl::adv-b5-broker-btc::grateful_investor",
       "label": "bot",
       "platform": "youtube",
       "source": "synthetic-adversarial",
@@ -1705,7 +2449,8 @@
       ]
     },
     {
-      "id": "h-prose-50w",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::h-prose-50w::moviebuff",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::h-prose-50w::moviebuff",
       "label": "human",
       "platform": "youtube",
       "source": "synthetic-seed",
@@ -1714,7 +2459,8 @@
       "flags": []
     },
     {
-      "id": "h-birthyear",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::h-birthyear::mike1987",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::h-birthyear::mike1987",
       "label": "human",
       "platform": "reddit",
       "source": "synthetic-seed",
@@ -1723,7 +2469,8 @@
       "flags": []
     },
     {
-      "id": "h-short",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::h-short::kat_draws",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::h-short::kat_draws",
       "label": "human",
       "platform": "youtube",
       "source": "synthetic-seed",
@@ -1734,7 +2481,8 @@
       ]
     },
     {
-      "id": "h-otherhand",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::h-otherhand::quietgardener",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::h-otherhand::quietgardener",
       "label": "human",
       "platform": "reddit",
       "source": "synthetic-seed",
@@ -1743,7 +2491,8 @@
       "flags": []
     },
     {
-      "id": "h-nooo",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::h-nooo::sadfan",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::h-nooo::sadfan",
       "label": "human",
       "platform": "youtube",
       "source": "synthetic-seed",
@@ -1754,7 +2503,8 @@
       ]
     },
     {
-      "id": "h-dmme",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::h-dmme::modder_jen",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::h-dmme::modder_jen",
       "label": "human",
       "platform": "reddit",
       "source": "synthetic-seed",
@@ -1765,7 +2515,8 @@
       ]
     },
     {
-      "id": "h-emoji",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::h-emoji::danceclub",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::h-emoji::danceclub",
       "label": "human",
       "platform": "tiktok",
       "source": "synthetic-seed",
@@ -1776,7 +2527,8 @@
       ]
     },
     {
-      "id": "h-caps",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::h-caps::sportsdad",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::h-caps::sportsdad",
       "label": "human",
       "platform": "twitter",
       "source": "synthetic-seed",
@@ -1787,7 +2539,8 @@
       ]
     },
     {
-      "id": "h-reddit-default",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::h-reddit-default::natural_window_4821",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::h-reddit-default::natural_window_4821",
       "label": "human",
       "platform": "reddit",
       "source": "synthetic-seed",
@@ -1796,7 +2549,8 @@
       "flags": []
     },
     {
-      "id": "b-freemoney",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::b-freemoney::user12345678",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::b-freemoney::user12345678",
       "label": "bot",
       "platform": "youtube",
       "source": "synthetic-seed",
@@ -1810,7 +2564,8 @@
       ]
     },
     {
-      "id": "b-guest",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::b-guest::guest48213",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::b-guest::guest48213",
       "label": "bot",
       "platform": "steam",
       "source": "synthetic-seed",
@@ -1823,7 +2578,8 @@
       ]
     },
     {
-      "id": "b-repeat",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::b-repeat::promo_4f9a3b21",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::b-repeat::promo_4f9a3b21",
       "label": "bot",
       "platform": "tiktok",
       "source": "synthetic-seed",
@@ -1836,7 +2592,8 @@
       ]
     },
     {
-      "id": "b-subtle-1",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::b-subtle-1::emmareviewsdaily",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::b-subtle-1::emmareviewsdaily",
       "label": "bot",
       "platform": "youtube",
       "source": "synthetic-seed",
@@ -1845,7 +2602,8 @@
       "flags": []
     },
     {
-      "id": "b-subtle-2",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::b-subtle-2::truth_seeker_now",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::b-subtle-2::truth_seeker_now",
       "label": "bot",
       "platform": "twitter",
       "source": "synthetic-seed",
@@ -1854,7 +2612,8 @@
       "flags": []
     },
     {
-      "id": "yt-human-0",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::yt-human-thread::leafy",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::yt-human-thread::leafy",
       "label": "human",
       "platform": "youtube",
       "source": "synthetic-seed",
@@ -1863,7 +2622,8 @@
       "flags": []
     },
     {
-      "id": "yt-human-1",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::yt-human-thread::orbit",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::yt-human-thread::orbit",
       "label": "human",
       "platform": "youtube",
       "source": "synthetic-seed",
@@ -1872,7 +2632,8 @@
       "flags": []
     },
     {
-      "id": "yt-human-2",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::yt-human-thread::pixel_pine",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::yt-human-thread::pixel_pine",
       "label": "human",
       "platform": "youtube",
       "source": "synthetic-seed",
@@ -1881,7 +2642,8 @@
       "flags": []
     },
     {
-      "id": "yt-human-3",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::yt-human-thread::marlow",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::yt-human-thread::marlow",
       "label": "human",
       "platform": "youtube",
       "source": "synthetic-seed",
@@ -1890,7 +2652,8 @@
       "flags": []
     },
     {
-      "id": "yt-human-4",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::yt-human-thread::juniper",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::yt-human-thread::juniper",
       "label": "human",
       "platform": "youtube",
       "source": "synthetic-seed",
@@ -1899,7 +2662,8 @@
       "flags": []
     },
     {
-      "id": "yt-human-5",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::yt-human-thread::tealfox",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::yt-human-thread::tealfox",
       "label": "human",
       "platform": "youtube",
       "source": "synthetic-seed",
@@ -1908,7 +2672,8 @@
       "flags": []
     },
     {
-      "id": "rd-op-post",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::rd-op-thread::bikefixer",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::rd-op-thread::bikefixer",
       "label": "human",
       "platform": "reddit",
       "source": "synthetic-seed",
@@ -1917,7 +2682,8 @@
       "flags": []
     },
     {
-      "id": "rd-q-0",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::rd-op-thread::spokes",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::rd-op-thread::spokes",
       "label": "human",
       "platform": "reddit",
       "source": "synthetic-seed",
@@ -1926,7 +2692,8 @@
       "flags": []
     },
     {
-      "id": "rd-q-1",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::rd-op-thread::cranky",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::rd-op-thread::cranky",
       "label": "human",
       "platform": "reddit",
       "source": "synthetic-seed",
@@ -1935,7 +2702,8 @@
       "flags": []
     },
     {
-      "id": "rd-q-2",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::rd-op-thread::derailleur",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::rd-op-thread::derailleur",
       "label": "human",
       "platform": "reddit",
       "source": "synthetic-seed",
@@ -1944,7 +2712,8 @@
       "flags": []
     },
     {
-      "id": "rd-q-3",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::rd-op-thread::velo_ann",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::rd-op-thread::velo_ann",
       "label": "human",
       "platform": "reddit",
       "source": "synthetic-seed",
@@ -1953,43 +2722,8 @@
       "flags": []
     },
     {
-      "id": "rd-a-0",
-      "label": "human",
-      "platform": "reddit",
-      "source": "synthetic-seed",
-      "trustScore": 100,
-      "suspicionLevel": "low",
-      "flags": []
-    },
-    {
-      "id": "rd-a-1",
-      "label": "human",
-      "platform": "reddit",
-      "source": "synthetic-seed",
-      "trustScore": 100,
-      "suspicionLevel": "low",
-      "flags": []
-    },
-    {
-      "id": "rd-a-2",
-      "label": "human",
-      "platform": "reddit",
-      "source": "synthetic-seed",
-      "trustScore": 100,
-      "suspicionLevel": "low",
-      "flags": []
-    },
-    {
-      "id": "rd-a-3",
-      "label": "human",
-      "platform": "reddit",
-      "source": "synthetic-seed",
-      "trustScore": 100,
-      "suspicionLevel": "low",
-      "flags": []
-    },
-    {
-      "id": "cs-bot-0",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::crypto-swarm::signals4820",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::crypto-swarm::signals4820",
       "label": "bot",
       "platform": "reddit",
       "source": "synthetic-seed",
@@ -2005,7 +2739,8 @@
       ]
     },
     {
-      "id": "cs-bot-1",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::crypto-swarm::signals4821",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::crypto-swarm::signals4821",
       "label": "bot",
       "platform": "reddit",
       "source": "synthetic-seed",
@@ -2021,7 +2756,8 @@
       ]
     },
     {
-      "id": "cs-bot-2",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::crypto-swarm::signals4822",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::crypto-swarm::signals4822",
       "label": "bot",
       "platform": "reddit",
       "source": "synthetic-seed",
@@ -2037,7 +2773,8 @@
       ]
     },
     {
-      "id": "cs-bot-3",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::crypto-swarm::signals4823",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::crypto-swarm::signals4823",
       "label": "bot",
       "platform": "reddit",
       "source": "synthetic-seed",
@@ -2053,7 +2790,8 @@
       ]
     },
     {
-      "id": "cs-bot-4",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::crypto-swarm::signals4824",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::crypto-swarm::signals4824",
       "label": "bot",
       "platform": "reddit",
       "source": "synthetic-seed",
@@ -2069,7 +2807,8 @@
       ]
     },
     {
-      "id": "cs-human-0",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::crypto-swarm::patient_investor",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::crypto-swarm::patient_investor",
       "label": "human",
       "platform": "reddit",
       "source": "synthetic-seed",
@@ -2078,7 +2817,8 @@
       "flags": []
     },
     {
-      "id": "cs-human-1",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::crypto-swarm::ledger_lena",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::crypto-swarm::ledger_lena",
       "label": "human",
       "platform": "reddit",
       "source": "synthetic-seed",
@@ -2087,7 +2827,8 @@
       "flags": []
     },
     {
-      "id": "h-facade",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::h-facade::my_facade",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::h-facade::my_facade",
       "label": "human",
       "platform": "reddit",
       "source": "synthetic-seed",
@@ -2096,7 +2837,8 @@
       "flags": []
     },
     {
-      "id": "h-family-emoji",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::h-family-emoji::grandma_jo",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::h-family-emoji::grandma_jo",
       "label": "human",
       "platform": "tiktok",
       "source": "synthetic-seed",
@@ -2105,7 +2847,8 @@
       "flags": []
     },
     {
-      "id": "h-hdm-meter",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::h-hdm-meter::audio_tech",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::h-hdm-meter::audio_tech",
       "label": "human",
       "platform": "reddit",
       "source": "synthetic-seed",
@@ -2114,7 +2857,8 @@
       "flags": []
     },
     {
-      "id": "aged-well-0",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::aged-well::river",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::aged-well::river",
       "label": "human",
       "platform": "youtube",
       "source": "synthetic-seed",
@@ -2123,7 +2867,8 @@
       "flags": []
     },
     {
-      "id": "aged-well-1",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::aged-well::sol",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::aged-well::sol",
       "label": "human",
       "platform": "youtube",
       "source": "synthetic-seed",
@@ -2132,7 +2877,8 @@
       "flags": []
     },
     {
-      "id": "aged-well-2",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::aged-well::quill",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::aged-well::quill",
       "label": "human",
       "platform": "youtube",
       "source": "synthetic-seed",
@@ -2141,7 +2887,8 @@
       "flags": []
     },
     {
-      "id": "aged-well-3",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::aged-well::mesa",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::aged-well::mesa",
       "label": "human",
       "platform": "youtube",
       "source": "synthetic-seed",
@@ -2150,7 +2897,8 @@
       "flags": []
     },
     {
-      "id": "aged-well-4",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::aged-well::fern",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::aged-well::fern",
       "label": "human",
       "platform": "youtube",
       "source": "synthetic-seed",
@@ -2159,7 +2907,8 @@
       "flags": []
     },
     {
-      "id": "lyric-pair-0",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::lyric-pair::lyricfan",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::lyric-pair::lyricfan",
       "label": "human",
       "platform": "youtube",
       "source": "synthetic-seed",
@@ -2168,7 +2917,8 @@
       "flags": []
     },
     {
-      "id": "lyric-pair-1",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::lyric-pair::songbird",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::lyric-pair::songbird",
       "label": "human",
       "platform": "youtube",
       "source": "synthetic-seed",
@@ -2177,7 +2927,8 @@
       "flags": []
     },
     {
-      "id": "lyric-pair-2",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::lyric-pair::bassline",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::lyric-pair::bassline",
       "label": "human",
       "platform": "youtube",
       "source": "synthetic-seed",
@@ -2186,7 +2937,8 @@
       "flags": []
     },
     {
-      "id": "chain-origin",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::yt-scam-chain::sarah_mitchell",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::yt-scam-chain::sarah_mitchell",
       "label": "bot",
       "platform": "youtube",
       "source": "synthetic-seed",
@@ -2195,12 +2947,12 @@
       "flags": [
         "Contact handoff (off-platform messaging)",
         "Investment testimonial pattern",
-        "Vouching reply chain",
         "Repeated-advisor testimonial ring"
       ]
     },
     {
-      "id": "chain-voucher",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::yt-scam-chain::james.r.walker",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::yt-scam-chain::james.r.walker",
       "label": "bot",
       "platform": "youtube",
       "source": "synthetic-seed",
@@ -2209,23 +2961,22 @@
       "flags": [
         "Contact handoff (off-platform messaging)",
         "Investment testimonial pattern",
-        "Vouching reply chain",
         "Repeated-advisor testimonial ring"
       ]
     },
     {
-      "id": "chain-curious",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::yt-scam-chain::lindaok",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::yt-scam-chain::lindaok",
       "label": "bot",
       "platform": "youtube",
       "source": "synthetic-seed",
-      "trustScore": 75,
+      "trustScore": 100,
       "suspicionLevel": "low",
-      "flags": [
-        "Vouching reply chain"
-      ]
+      "flags": []
     },
     {
-      "id": "chain-warning",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::yt-scam-chain::honest_viewer",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::yt-scam-chain::honest_viewer",
       "label": "human",
       "platform": "youtube",
       "source": "synthetic-seed",
@@ -2234,7 +2985,8 @@
       "flags": []
     },
     {
-      "id": "b-steam-phish",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::b-steam-phish::kenny",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::b-steam-phish::kenny",
       "label": "bot",
       "platform": "steam",
       "source": "synthetic-seed",
@@ -2245,7 +2997,8 @@
       ]
     },
     {
-      "id": "b-obfuscated-lure",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::b-obfuscated-lure::sophia",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::b-obfuscated-lure::sophia",
       "label": "bot",
       "platform": "tiktok",
       "source": "synthetic-seed",
@@ -2258,7 +3011,8 @@
       ]
     },
     {
-      "id": "hide-1",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::yt-hidden-spam::helpful_hannah",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::yt-hidden-spam::helpful_hannah",
       "label": "bot",
       "platform": "youtube",
       "source": "synthetic-seed",
@@ -2270,19 +3024,8 @@
       ]
     },
     {
-      "id": "hide-2",
-      "label": "bot",
-      "platform": "youtube",
-      "source": "synthetic-seed",
-      "trustScore": 25,
-      "suspicionLevel": "high",
-      "flags": [
-        "Contact handoff (off-platform messaging)",
-        "Investment testimonial pattern"
-      ]
-    },
-    {
-      "id": "hide-bystander",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::yt-hidden-spam::someone_else",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::yt-hidden-spam::someone_else",
       "label": "human",
       "platform": "youtube",
       "source": "synthetic-seed",
@@ -2291,7 +3034,8 @@
       "flags": []
     },
     {
-      "id": "x-busy-0",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::x-busy-thread::person_a",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::x-busy-thread::person_a",
       "label": "human",
       "platform": "twitter",
       "source": "synthetic-seed",
@@ -2300,7 +3044,8 @@
       "flags": []
     },
     {
-      "id": "x-busy-1",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::x-busy-thread::person_b",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::x-busy-thread::person_b",
       "label": "human",
       "platform": "twitter",
       "source": "synthetic-seed",
@@ -2309,7 +3054,8 @@
       "flags": []
     },
     {
-      "id": "x-busy-2",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::x-busy-thread::person_c",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::x-busy-thread::person_c",
       "label": "human",
       "platform": "twitter",
       "source": "synthetic-seed",
@@ -2318,7 +3064,8 @@
       "flags": []
     },
     {
-      "id": "x-busy-3",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::x-busy-thread::person_d",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::x-busy-thread::person_d",
       "label": "human",
       "platform": "twitter",
       "source": "synthetic-seed",
@@ -2327,7 +3074,8 @@
       "flags": []
     },
     {
-      "id": "x-busy-4",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::x-busy-thread::person_e",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::x-busy-thread::person_e",
       "label": "human",
       "platform": "twitter",
       "source": "synthetic-seed",
@@ -2336,7 +3084,8 @@
       "flags": []
     },
     {
-      "id": "x-busy-5",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::x-busy-thread::person_f",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::x-busy-thread::person_f",
       "label": "human",
       "platform": "twitter",
       "source": "synthetic-seed",
@@ -2345,7 +3094,8 @@
       "flags": []
     },
     {
-      "id": "rd-argue-a0",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::rd-argument::natural_window_4821",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::rd-argument::natural_window_4821",
       "label": "human",
       "platform": "reddit",
       "source": "synthetic-seed",
@@ -2354,7 +3104,8 @@
       "flags": []
     },
     {
-      "id": "rd-argue-a1",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::rd-argument::policy_wonk",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::rd-argument::policy_wonk",
       "label": "human",
       "platform": "reddit",
       "source": "synthetic-seed",
@@ -2363,7 +3114,8 @@
       "flags": []
     },
     {
-      "id": "rd-argue-a2",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::h-telegram-news::user_telegramnews",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::h-telegram-news::user_telegramnews",
       "label": "human",
       "platform": "reddit",
       "source": "synthetic-seed",
@@ -2372,7 +3124,8 @@
       "flags": []
     },
     {
-      "id": "rd-argue-a3",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::h-profit-plain::user_profitplain",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::h-profit-plain::user_profitplain",
       "label": "human",
       "platform": "reddit",
       "source": "synthetic-seed",
@@ -2381,52 +3134,8 @@
       "flags": []
     },
     {
-      "id": "rd-argue-b0",
-      "label": "human",
-      "platform": "reddit",
-      "source": "synthetic-seed",
-      "trustScore": 100,
-      "suspicionLevel": "low",
-      "flags": []
-    },
-    {
-      "id": "rd-argue-b1",
-      "label": "human",
-      "platform": "reddit",
-      "source": "synthetic-seed",
-      "trustScore": 100,
-      "suspicionLevel": "low",
-      "flags": []
-    },
-    {
-      "id": "rd-argue-b2",
-      "label": "human",
-      "platform": "reddit",
-      "source": "synthetic-seed",
-      "trustScore": 100,
-      "suspicionLevel": "low",
-      "flags": []
-    },
-    {
-      "id": "h-telegram-news",
-      "label": "human",
-      "platform": "reddit",
-      "source": "synthetic-seed",
-      "trustScore": 100,
-      "suspicionLevel": "low",
-      "flags": []
-    },
-    {
-      "id": "h-profit-plain",
-      "label": "human",
-      "platform": "reddit",
-      "source": "synthetic-seed",
-      "trustScore": 100,
-      "suspicionLevel": "low",
-      "flags": []
-    },
-    {
-      "id": "h-index-funds",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::h-index-funds::user_indexfunds",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::h-index-funds::user_indexfunds",
       "label": "human",
       "platform": "youtube",
       "source": "synthetic-seed",
@@ -2435,7 +3144,8 @@
       "flags": []
     },
     {
-      "id": "h-real-steam",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::h-real-steam::user_realsteam",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::h-real-steam::user_realsteam",
       "label": "human",
       "platform": "steam",
       "source": "synthetic-seed",
@@ -2444,7 +3154,8 @@
       "flags": []
     },
     {
-      "id": "h-yahoo",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::h-yahoo::user_yahoo",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::h-yahoo::user_yahoo",
       "label": "human",
       "platform": "reddit",
       "source": "synthetic-seed",
@@ -2453,7 +3164,8 @@
       "flags": []
     },
     {
-      "id": "h-earnings",
+      "id": "eval\\datasets\\seed-synthetic.jsonl::h-earnings::user_earnings",
+      "accountKey": "eval\\datasets\\seed-synthetic.jsonl::h-earnings::user_earnings",
       "label": "human",
       "platform": "twitter",
       "source": "synthetic-seed",

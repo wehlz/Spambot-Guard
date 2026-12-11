@@ -7,6 +7,8 @@ import {
   SIGNAL_FLAGS,
 } from '../src/core/coordinator';
 import { runDetection } from '../src/core/engine';
+import { coordinatePage, scoreComments } from '../src/core/page';
+import { normalizeUsername } from '../src/core/normalize';
 import type { DetectionResult, ExtractedData } from '../src/types';
 
 function c(
@@ -195,6 +197,54 @@ describe('burst requires evidence and exempts the OP', () => {
     ];
     const result = detectCoordinatedBehavior(batch, 'youtube');
     expect(result.userEvidence['promo_acct']?.signals).toContain('burst');
+  });
+});
+
+describe('strict cross-account reply-chain handoff', () => {
+  const inThread = (username: string, content: string, parentId?: string): ExtractedData => ({
+    ...c(username, content),
+    commentId: username,
+    threadId: 'root-comment',
+    ...(parentId ? { parentId } : {}),
+  });
+
+  it('boosts only the three semantic-role contributors, never innocent replies', () => {
+    const batch = [
+      inThread('profit_pitcher', 'My $500 investment grew to $9,000 in only three weeks.'),
+      inThread('mentor_voucher', 'I recommend this expert mentor, she is completely legit.', 'root-comment'),
+      inThread('contact_handoff', 'Contact her on Telegram @mentor_fx for the details.', 'root-comment'),
+      inThread('curious_viewer', 'How did you calculate those returns?', 'root-comment'),
+      inThread('reacting_viewer', 'Interesting discussion, but I would be cautious.', 'root-comment'),
+    ];
+
+    const map = scoreComments(batch);
+    coordinatePage(map, batch, 'youtube');
+    for (const user of ['profit_pitcher', 'mentor_voucher', 'contact_handoff']) {
+      const result = map.get(normalizeUsername(user))!;
+      expect(result.flags, user).toContain(SIGNAL_FLAGS.vouchChain);
+      expect(result.trustScore, user).toBeLessThanOrEqual(65);
+    }
+    for (const user of ['curious_viewer', 'reacting_viewer']) {
+      const result = map.get(normalizeUsername(user))!;
+      expect(result.flags, user).not.toContain(SIGNAL_FLAGS.vouchChain);
+      expect(result.coordinated, user).toBe(false);
+    }
+  });
+
+  it('requires all three roles on three distinct accounts in the same thread', () => {
+    const missingContact = [
+      inThread('profit_pitcher', 'My $500 investment grew to $9,000 in only three weeks.'),
+      inThread('mentor_voucher', 'I recommend this expert mentor, she is completely legit.', 'root-comment'),
+      inThread('ordinary_reply', 'I prefer index funds and a long time horizon.', 'root-comment'),
+    ];
+    expect(detectCoordinatedBehavior(missingContact).flags).not.toContain(SIGNAL_FLAGS.vouchChain);
+
+    const oneAccountSuppliesTwo = [
+      inThread('profit_and_vouch', 'Mrs Elena is legit and grew my $500 to $9,000 in three weeks.'),
+      inThread('contact_handoff', 'Contact her on Telegram @mentor_fx for the details.', 'root-comment'),
+      inThread('ordinary_reply', 'How did you calculate those returns?', 'root-comment'),
+    ];
+    expect(detectCoordinatedBehavior(oneAccountSuppliesTwo).flags).not.toContain(SIGNAL_FLAGS.vouchChain);
   });
 });
 

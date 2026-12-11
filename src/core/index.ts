@@ -46,6 +46,7 @@ export {
   decodePunycodeHost,
   decodePunycodeLabel,
   extractUrls,
+  isDelegatedTld,
   registrableDomain,
   type ExtractedUrl,
 } from './urls';
@@ -99,6 +100,7 @@ export {
   containsPhrase,
   deobfuscate,
   detectContactHandoff,
+  detectHomoglyphDomain,
   detectLookalikeDomain,
   detectTestimonial,
   normalizeText,

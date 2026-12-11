@@ -41,6 +41,11 @@ describe('adversarial probe dataset', () => {
 });
 
 describe('homoglyph domains are judged on the raw text', () => {
+  it('does not treat dotted Cyrillic prose as a bare domain', () => {
+    const text = 'Это пояснение beta.то есть обычный текст, а не ссылка.';
+    expect(analyzeScam(text).lookalikeDomain).toBeNull();
+  });
+
   it('Cyrillic "е" in stеamcommunity.com is a lookalike domain, red on its own', () => {
     const text = 'Free skins! claim here: stеamcommunity.com/gift/claim';
     expect(analyzeScam(text).lookalikeDomain).toBe('stеamcommunity.com');
@@ -49,6 +54,20 @@ describe('homoglyph domains are judged on the raw text', () => {
 
   it('Greek omicron inside a Latin label is caught for any brand', () => {
     expect(analyzeScam('login at discοrd-nitro.gift').lookalikeDomain).not.toBeNull();
+  });
+
+  it('keeps explicit and anchor-destination IDN phishing links detectable', () => {
+    expect(analyzeScam('open https://stеamcommunity.com/login').lookalikeDomain).toBe('stеamcommunity.com');
+    expect(analyzeScam('open https://xn--stamcommunity-x3k.com/login').lookalikeDomain).toBe('stеamcommunity.com');
+    const linked = runDetection({
+      username: 'helpful_user',
+      content: 'Use the support page here.',
+      links: [{ text: 'support page', href: 'https://xn--stamcommunity-x3k.com/login' }],
+      platform: 'steam',
+      url: 'https://steamcommunity.com/',
+    });
+    expect(linked.flags).toContain('Lookalike domain (stеamcommunity.com)');
+    expect(linked.suspicionLevel).toBe('high');
   });
 
   it('genuine domains and all-Cyrillic text are clean', () => {
@@ -68,6 +87,29 @@ describe('homoglyph domains are judged on the raw text', () => {
     expect(analyzeScam('go to help.steampowered.com. Never trust anyone').lookalikeDomain).toBeNull();
     // Obfuscated hosts are still joined.
     expect(analyzeScam('steamcommunlty . ru / trade').lookalikeDomain).toBe('steamcommunlty.ru');
+  });
+});
+
+describe('quote-like contraction normalization', () => {
+  it('catches the backtick contraction evasion in finance + off-platform context', () => {
+    const text = 'My forex mentor grew $500 to $9,000. HE`S MOSTLY ON TELEGRAMS.';
+    expect(normalizeText(text)).toContain("he's mostly on telegrams");
+    const scam = analyzeScam(text);
+    expect(scam.contactHandoff).toBe(true);
+    expect(scam.evasion).toBe(true);
+    expect(runDetection({ username: 'mentor_fan', content: text, platform: 'youtube', url: 'x' }).suspicionLevel).toBe('high');
+  });
+
+  it('accepts tightly bounded hes/shes variants but leaves normal prose clean', () => {
+    expect(analyzeScam('My forex profits doubled. HES MOSTLY ON TELEGRAMS.').contactHandoff).toBe(true);
+    for (const text of [
+      "He's mostly on Telegrams sharing vacation photos.",
+      'Shes mostly on WhatsApp for the family group chat.',
+      'The finance lecture discussed how Telegram channels spread rumors.',
+    ]) {
+      expect(analyzeScam(text).contactHandoff, text).toBe(false);
+      expect(runDetection({ username: 'normal_user', content: text, platform: 'youtube', url: 'x' }).suspicionLevel).toBe('low');
+    }
   });
 });
 

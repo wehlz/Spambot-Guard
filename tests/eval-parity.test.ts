@@ -466,6 +466,8 @@ describe('provenance', () => {
     writeFileSync(file, `${labeled.map((r) => JSON.stringify(r)).join('\n')}\n`);
     const { report } = evaluatePrivateDataset(file, paths);
     const t = report.metrics.thresholds[0]!;
+    expect(report.commentMetrics?.thresholds[0]).toBeDefined();
+    expect(report.dataset.labeledAccounts).toBe(report.predictions.length);
     expect(Object.keys(t.byDataSource ?? {}).sort()).toEqual(['arctic-shift', 'extension', 'steam-reviews']);
     expect(Object.keys(t.byPageKind ?? {}).sort()).toEqual(['post', 'review', 'watch']);
     expect(toMarkdown(report)).toMatch(/collected via: arctic-shift[\s\S]*page kind: review/);

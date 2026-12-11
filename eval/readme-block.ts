@@ -39,7 +39,8 @@ export function renderReadmeEvalBlock(report: EvalReport): string {
         'Real labeled snapshots will replace them.'
       : `> Labeled sources: ${sources.map((s) => `\`${s}\` (${dataset.bySource[s]})`).join(', ')}.`,
     '',
-    `**${dataset.labeled} labeled comments** (${metrics.bots} bot / ${metrics.humans} human) · ` +
+    `**${dataset.labeledAccounts ?? metrics.labeled} labeled accounts-in-thread** ` +
+      `(${metrics.bots} bot / ${metrics.humans} human), collapsed from **${dataset.labeled} labeled comments** · ` +
       `ROC-AUC **${metrics.rocAuc === null ? '—' : metrics.rocAuc.toFixed(3)}**`,
     '',
     '| Threshold | Precision | Recall | F1 | Human false-positive rate |',

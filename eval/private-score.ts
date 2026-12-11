@@ -9,7 +9,7 @@
  */
 import { basename, join } from 'node:path';
 import { normalizeUsername, type DetectionResult } from '../src/core';
-import { computeMetrics } from './metrics';
+import { collapseAccountPredictions, computeMetrics } from './metrics';
 import {
   authorHashOf,
   EXTENSION_SOURCE,
@@ -69,6 +69,8 @@ export function scoreRawPage(page: RawPage, salt: string): Map<string, Detection
 
 export interface PrivateEvalResult {
   report: EvalReport;
+  /** Per-labeled-fragment predictions used for the separate comment view. */
+  commentPredictions: Prediction[];
   /** Records scored from the stored ingest-time result (page missing from raw/). */
   fromStoredScore: number;
   /** Records labeled "uncertain" (not scored). */
@@ -87,11 +89,12 @@ export function evaluatePrivateDataset(file: string, paths: PrivatePaths = priva
   }
 
   let fromStoredScore = 0;
-  const predictions: Prediction[] = usable.map((r) => {
+  const commentPredictions: Prediction[] = usable.map((r) => {
     const live = scored.get(r.threadId)?.get(r.authorHash);
     if (!live) fromStoredScore++;
     return {
       id: r.id,
+      accountKey: `${r.threadId}::${r.authorHash}`,
       label: r.label as 'bot' | 'human',
       platform: r.platform,
       // Strata stay separate: only `real-random` estimates the everyday FPR.
@@ -103,22 +106,25 @@ export function evaluatePrivateDataset(file: string, paths: PrivatePaths = priva
       pageKind: r.pageKind ?? 'unknown',
     };
   });
+  const predictions = collapseAccountPredictions(commentPredictions);
 
   const bySource: Record<string, number> = {};
-  for (const p of predictions) bySource[p.source] = (bySource[p.source] ?? 0) + 1;
+  for (const p of commentPredictions) bySource[p.source] = (bySource[p.source] ?? 0) + 1;
   const report: EvalReport = {
     generatedAt: new Date().toISOString(),
     dataset: {
       files: [basename(file)],
       records: records.length,
-      labeled: predictions.length,
-      unlabeled: records.length - predictions.length,
+      labeled: commentPredictions.length,
+      labeledAccounts: predictions.length,
+      unlabeled: records.length - commentPredictions.length,
       bySource,
     },
     metrics: computeMetrics(predictions),
+    commentMetrics: computeMetrics(commentPredictions),
     predictions,
   };
-  return { report, fromStoredScore, uncertain: records.length - usable.length };
+  return { report, commentPredictions, fromStoredScore, uncertain: records.length - usable.length };
 }
 
 /** Default output folder for a private dataset run: never eval/results (committed). */

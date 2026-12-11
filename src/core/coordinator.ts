@@ -25,7 +25,7 @@ export const SIGNAL_FLAGS = {
   swarm: 'Reply swarm detected',
   burst: 'Burst activity detected',
   usernameCluster: 'Suspicious username clustering',
-  vouchChain: 'Vouching reply chain',
+  vouchChain: 'Cross-account vouching handoff chain',
   advisorRing: 'Repeated-advisor testimonial ring',
   coUrl: 'Coordinated link sharing (same URL across multiple accounts)',
   coDomain: 'Coordinated domain push (multiple accounts linking same site)',
@@ -69,7 +69,8 @@ export const SIGNAL_PENALTY: Record<SignalKind, number> = {
   swarm: CONFIDENCE_PENALTY.medium,
   burst: CONFIDENCE_PENALTY.high,
   usernameCluster: CONFIDENCE_PENALTY.low,
-  vouchChain: CONFIDENCE_PENALTY.high,
+  /** Three distinct accounts must supply profit, vouch and targeted handoff roles. */
+  vouchChain: 35,
   /**
    * The one signal that turns a clean account yellow on its own: it already
    * needs praise from every member AND a scam comment (testimonial or
@@ -665,44 +666,54 @@ function hasTimeBurst(comments: ExtractedData[]): boolean {
 }
 
 /**
- * Accounts vouching for the same contact or named advisor inside one reply
- * thread (≥2 accounts), or across the page when no thread structure is
- * available (≥3 accounts). The shared target must appear in at least one
- * comment with a contact handoff or investment testimonial, so a thread
- * where several people just mention "Mr Beast" never qualifies.
+ * Split vouching handoff inside one real reply chain. Three distinct accounts
+ * must independently cover all three semantic roles:
+ *   1. explicit financial profit / payout result bait,
+ *   2. mentor/expert recommendation or vouch, and
+ *   3. an off-platform app plus a concrete handle, phone or messaging link.
+ *
+ * Only accounts that contribute one of those roles are returned. Questions,
+ * reactions and warnings in the same thread are never implicated.
  */
 function detectVouchChains(dataBatch: ExtractedData[]): string[] {
   const groups = new Map<string, ExtractedData[]>();
   for (const d of dataBatch) {
-    const key = d.threadId ? `thread:${d.threadId}` : 'page';
-    groups.set(key, [...(groups.get(key) ?? []), d]);
+    if (!d.threadId) continue;
+    groups.set(d.threadId, [...(groups.get(d.threadId) ?? []), d]);
   }
 
   const members = new Set<string>();
-  for (const [key, items] of groups) {
-    const minAccounts = key === 'page' ? 3 : 2;
-    const usersByTarget = new Map<string, Set<string>>();
-    const evidenced = new Set<string>();
+  for (const items of groups.values()) {
+    const profit = new Set<string>();
+    const vouch = new Set<string>();
+    const contact = new Set<string>();
     for (const d of items) {
       const user = normalizeUsername(d.username);
       if (!user || !d.content) continue;
       const scam = analyzeScam(d.content);
-      // "Mrs X is a scam, report them" names the target but is not vouching.
       if (scam.warning) continue;
-      for (const target of scam.targets) {
-        const users = usersByTarget.get(target) ?? new Set<string>();
-        users.add(user);
-        usersByTarget.set(target, users);
-        if (scam.contactHandoff || scam.testimonial) evidenced.add(target);
-      }
+      if (scam.profitBait) profit.add(user);
+      if (scam.mentorVouch) vouch.add(user);
+      if (scam.targetedHandoff || hasMessagingDestination(d)) contact.add(user);
     }
-    for (const [target, users] of usersByTarget) {
-      if (evidenced.has(target) && users.size >= minAccounts) {
-        for (const u of users) members.add(u);
-      }
+
+    // A cue-rich comment cannot manufacture a ring by itself. Require a
+    // distinct account assignment for each role (small sets, bounded window).
+    const hasIndependentRoles = [...profit].some((p) =>
+      [...vouch].some((v) => v !== p && [...contact].some((c) => c !== p && c !== v)),
+    );
+    if (hasIndependentRoles) {
+      for (const user of [...profit, ...vouch, ...contact]) members.add(user);
     }
   }
   return [...members];
+}
+
+/** Concrete off-platform destination supplied through an actual anchor. */
+function hasMessagingDestination(data: ExtractedData): boolean {
+  return (data.links ?? []).some((link) =>
+    /^https?:\/\/(?:[^/]+\.)?(?:t\.me|telegram\.me|wa\.me|chat\.whatsapp\.com|signal\.me)\//i.test(link.href),
+  );
 }
 
 /** Accounts needed to call a repeated advisor or handle a ring (page-wide). */
