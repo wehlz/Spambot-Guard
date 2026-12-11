@@ -9,7 +9,20 @@ import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildSnapshot, type ExtractedData } from '../src/core';
 import { ingest, looksCapsOrEmoji, looksNonEnglish } from '../eval/ingest';
-import { applyKey, current, fastTrackQueue, loadSession, progress, render } from '../eval/label';
+import {
+  applyKey,
+  compactSnippet,
+  current,
+  fastTrackQueue,
+  loadSession,
+  parseBatchCommand,
+  progress,
+  render,
+  renderBatch,
+  saveLabels,
+  undoSaved,
+  upcoming,
+} from '../eval/label';
 import {
   authorHashOf,
   handleTraits,
@@ -294,6 +307,99 @@ describe('label', () => {
     const s = loadSession(paths);
     for (let item = current(s); item; item = current(s)) applyKey(s, item.text === SCAM ? 's' : 'h');
     expect(render(s, false)).toContain('Queue finished');
+  });
+
+  it('parses blind batch controls and validates indexes', () => {
+    expect(parseBatchCommand('', 10)).toEqual({ kind: 'all-human' });
+    expect(parseBatchCommand('2 7', 10)).toEqual({ kind: 'review', indexes: [2, 7] });
+    expect(parseBatchCommand('7 2 7', 10)).toEqual({ kind: 'review', indexes: [2, 7] });
+    expect(parseBatchCommand('s 2 7', 10)).toEqual({ kind: 'mark-scam', indexes: [2, 7] });
+    expect(parseBatchCommand('b', 10)).toEqual({ kind: 'undo' });
+    expect(parseBatchCommand('q', 10)).toEqual({ kind: 'quit' });
+    expect(parseBatchCommand('0 11', 10).kind).toBe('invalid');
+    expect(parseBatchCommand('s', 10).kind).toBe('invalid');
+  });
+
+  it('renders only blind compact batch context and marks authors with multiple replies', () => {
+    const batchDir = mkdtempSync(join(tmpdir(), 'sg-label-batch-render-'));
+    try {
+      const batchPaths = privatePaths(batchDir);
+      const base = readJsonl<PoolRecord>(paths.pool)[0]!;
+      const top: QueueRecord = {
+        ...base,
+        id: 'batch-top',
+        ckey: 'batch-top',
+        threadId: 'batch-thread',
+        authorHash: 'batch-author',
+        text: 'A long ordinary comment '.repeat(12),
+        isReply: false,
+        stratum: 'active',
+        score: 17,
+        level: 'high',
+        flags: ['SECRET ENGINE FLAG'],
+        stratumHint: ['flagged', 'scam-magnet-thread'],
+      };
+      const random: QueueRecord = { ...top, id: 'batch-random', ckey: 'batch-random', authorHash: 'other', text: 'Short human reply', stratum: 'random' };
+      const replies: PoolRecord[] = [
+        { ...top, id: 'batch-reply-1', ckey: 'batch-reply-1', text: 'First reply', isReply: true },
+        { ...top, id: 'batch-reply-2', ckey: 'batch-reply-2', text: 'Second reply', isReply: true },
+      ];
+      writeFileSync(batchPaths.pool, `${[top, random, ...replies].map((record) => JSON.stringify(record)).join('\n')}\n`);
+      writeFileSync(batchPaths.queue, `${[random, top].map((record) => JSON.stringify(record)).join('\n')}\n`);
+
+      const s = loadSession(batchPaths, 'default', 0, { activeFirst: true });
+      expect(upcoming(s, 1).map((item) => item.ckey)).toEqual([top.ckey]);
+      const screen = renderBatch(s, 2, false);
+      expect(screen).toMatch(/1\. [A-Za-z]+ · active · author has 2 replies/);
+      expect(screen).toMatch(/2\. [A-Za-z]+ · random/);
+      expect(screen).not.toContain('SECRET ENGINE FLAG');
+      expect(screen).not.toMatch(/trust 17|scam-magnet-thread|flagged/);
+      expect(compactSnippet(top.text)).toHaveLength(2);
+      expect(compactSnippet(top.text).every((line) => line.length <= 64)).toBe(true);
+    } finally {
+      rmSync(batchDir, { recursive: true, force: true });
+    }
+  });
+
+  it('saves bulk humans and reviewed items in the existing JSONL shape, then undoes each transaction', () => {
+    const batchDir = mkdtempSync(join(tmpdir(), 'sg-label-batch-save-'));
+    try {
+      const batchPaths = privatePaths(batchDir);
+      const base = readJsonl<PoolRecord>(paths.pool)[0]!;
+      const queue = Array.from({ length: 4 }, (_, index): QueueRecord => ({
+        ...base,
+        id: `batch-${index + 1}`,
+        ckey: `batch-${index + 1}`,
+        text: `Batch comment ${index + 1}`,
+        stratum: index < 2 ? 'active' : 'random',
+      }));
+      writeFileSync(batchPaths.pool, '');
+      writeFileSync(batchPaths.queue, `${queue.map((record) => JSON.stringify(record)).join('\n')}\n`);
+      const s = loadSession(batchPaths, 'default', 0, { eligibleOnly: true, activeFirst: true });
+      const shown = upcoming(s, 3);
+      const bulk = saveLabels(
+        s,
+        [shown[0]!, shown[2]!].map((item) => ({ item, label: 'human' as const })),
+        new Date('2026-12-11T12:00:00Z'),
+      );
+      expect(current(s)!.ckey).toBe(shown[1]!.ckey);
+      expect(applyKey(s, 's', new Date('2026-12-11T12:01:00Z'))).toBe('labeled');
+
+      const records = readJsonl<LabeledRecord>(batchPaths.labeled);
+      expect(records.map((record) => record.ckey)).toEqual([shown[0]!.ckey, shown[2]!.ckey, shown[1]!.ckey]);
+      expect(records.map((record) => record.label)).toEqual(['human', 'human', 'bot']);
+      expect(records.every((record) => record.labelSource === 'human')).toBe(true);
+      expect(records.every((record) => !('batch' in record))).toBe(true);
+      expect(current(loadSession(batchPaths, 'default', 0, { eligibleOnly: true, activeFirst: true }))!.ckey).toBe(queue[3]!.ckey);
+
+      expect(undoSaved(s)).toBe(true);
+      expect(current(s)!.ckey).toBe(shown[1]!.ckey);
+      expect(undoSaved(s, bulk.length)).toBe(true);
+      expect(current(s)!.ckey).toBe(shown[0]!.ckey);
+      expect(readJsonl<LabeledRecord>(batchPaths.labeled)).toEqual([]);
+    } finally {
+      rmSync(batchDir, { recursive: true, force: true });
+    }
   });
 
   it('never re-queues a labeled comment', () => {

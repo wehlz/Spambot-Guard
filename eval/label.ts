@@ -22,10 +22,12 @@
  * Fast-track filters leave queue.jsonl and saved label records unchanged:
  *   --eligible-only  skip rows that eval:split cannot place in holdout
  *   --active-first   label active rows before random rows
+ *   --batch N        triage N blind snippets at a time; escalate only selected rows
  *
  * `b` only undoes a label made in the same mode, never an imported llm_agreed line.
  */
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { createInterface } from 'node:readline';
 import { DEFAULT_GOLD_PER_PLATFORM, ensureGoldReserve, goldKeys, readGoldReserve, type AuditRecord } from './prelabel';
 import { holdoutExclusion } from './split';
 import {
@@ -148,6 +150,10 @@ function needsLabel(s: Session, ckey: string): boolean {
 
 export const current = (s: Session): QueueRecord | AuditRecord | undefined => s.queue.find((q) => needsLabel(s, q.ckey));
 
+/** The next unlabeled rows in queue order. */
+export const upcoming = (s: Session, limit: number): Array<QueueRecord | AuditRecord> =>
+  s.queue.filter((q) => needsLabel(s, q.ckey)).slice(0, limit);
+
 export interface PlatformProgress {
   platform: string;
   done: number;
@@ -172,6 +178,24 @@ export function progress(s: Session): PlatformProgress[] {
 
 export type KeyResult = 'labeled' | 'undone' | 'peek' | 'quit' | 'ignored' | 'finished';
 
+export interface LabelDecision {
+  item: QueueRecord | AuditRecord;
+  label: HumanLabel;
+}
+
+/** Append ordinary label records in queue format, whether one at a time or as a batch. */
+export function saveLabels(s: Session, decisions: LabelDecision[], now = new Date()): LabeledRecord[] {
+  const records = decisions.map(({ item, label }) => {
+    const { auditReason: _auditReason, ...rest } = item as AuditRecord;
+    return { ...rest, label, labeledAt: now.toISOString(), labelSource: MODE_SOURCE[s.mode] } as LabeledRecord;
+  });
+  if (records.length === 0) return records;
+  appendFileSync(s.paths.labeled, records.map((record) => JSON.stringify(record)).join('\n') + '\n');
+  for (const record of records) s.labeled.set(record.ckey, record);
+  s.peek = false;
+  return records;
+}
+
 /** Apply one keystroke. File writes happen here; rendering does not. */
 export function applyKey(s: Session, key: string, now = new Date()): KeyResult {
   if (key === 'q' || key === '\u0003') return 'quit';
@@ -186,11 +210,7 @@ export function applyKey(s: Session, key: string, now = new Date()): KeyResult {
   if (!label) return 'ignored';
   const item = current(s);
   if (!item) return 'finished';
-  const { auditReason: _a, ...rest } = item as AuditRecord;
-  const record: LabeledRecord = { ...rest, label, labeledAt: now.toISOString(), labelSource: MODE_SOURCE[s.mode] };
-  appendFileSync(s.paths.labeled, `${JSON.stringify(record)}\n`);
-  s.labeled.set(item.ckey, record);
-  s.peek = false;
+  saveLabels(s, [{ item, label }], now);
   return current(s) ? 'labeled' : 'finished';
 }
 
@@ -199,25 +219,28 @@ export function applyKey(s: Session, key: string, now = new Date()): KeyResult {
  * that comment becomes current again. Imported llm_agreed lines and labels
  * from another mode are never undone from here.
  */
-function undoLast(s: Session): boolean {
+function undoLast(s: Session, count = 1): boolean {
   if (!existsSync(s.paths.labeled)) return false;
   const lines = readFileSync(s.paths.labeled, 'utf8').split('\n').filter((l) => l.trim());
-  const last = lines[lines.length - 1];
-  if (!last) return false;
-  const removed = JSON.parse(last) as LabeledRecord;
-  if ((removed.labelSource ?? 'human') !== MODE_SOURCE[s.mode]) return false;
-  lines.pop();
+  if (count < 1 || lines.length < count) return false;
+  const removed = lines.slice(-count).map((line) => JSON.parse(line) as LabeledRecord);
+  if (removed.some((record) => (record.labelSource ?? 'human') !== MODE_SOURCE[s.mode])) return false;
+  lines.splice(-count);
   writeFileSync(s.paths.labeled, lines.length ? `${lines.join('\n')}\n` : '');
   // An earlier label of the same comment (relabel) applies again.
   s.labeled = labelsByCkey(s.paths.labeled);
   // Bring it back into the queue if it was labeled from an older queue.
-  if (!s.queue.some((q) => q.ckey === removed.ckey)) {
-    const { label: _l, labeledAt: _t, labelSource: _s, ...queued } = removed;
+  for (const record of [...removed].reverse()) {
+    if (s.queue.some((q) => q.ckey === record.ckey)) continue;
+    const { label: _label, labeledAt: _labeledAt, labelSource: _labelSource, ...queued } = record;
     s.queue.unshift(queued);
   }
   s.peek = false;
   return true;
 }
+
+/** Undo one saved item or an in-memory batch transaction. */
+export const undoSaved = (s: Session, count = 1): boolean => undoLast(s, count);
 
 const DIM = '\x1b[2m';
 const BOLD = '\x1b[1m';
@@ -291,6 +314,83 @@ export function render(s: Session, color = true): string {
   return lines.join('\n');
 }
 
+const SNIPPET_WIDTH = 64;
+const SNIPPET_LINES = 2;
+
+/** Compact whitespace and wrap a blind batch preview without spilling down the terminal. */
+export function compactSnippet(text: string, width = SNIPPET_WIDTH, maxLines = SNIPPET_LINES): string[] {
+  let remaining = text.replace(/\s+/gu, ' ').trim() || '(empty comment)';
+  const lines: string[] = [];
+  while (remaining && lines.length < maxLines) {
+    if (remaining.length <= width) {
+      lines.push(remaining);
+      remaining = '';
+      break;
+    }
+    const space = remaining.lastIndexOf(' ', width);
+    const cut = space > Math.floor(width / 2) ? space : width;
+    lines.push(remaining.slice(0, cut).trimEnd());
+    remaining = remaining.slice(cut).trimStart();
+  }
+  if (remaining && lines.length) lines[lines.length - 1] = `${lines[lines.length - 1]!.slice(0, Math.max(1, width - 1)).trimEnd()}…`;
+  return lines;
+}
+
+/** Blind multi-item screen: no score, level, flags, hints, or pre-label data. */
+export function renderBatch(s: Session, batchSize: number, color = true): string {
+  const c = (code: string, text: string) => (color ? `${code}${text}${RESET}` : text);
+  const prog = progress(s);
+  const doneAll = prog.reduce((n, p) => n + p.done, 0);
+  const totalAll = prog.reduce((n, p) => n + p.total, 0);
+  const items = upcoming(s, batchSize);
+  const lines = [
+    `${c(BOLD, `${MODE_TITLE[s.mode]} — batch ${batchSize}`)}   ${prog.map((p) => `${PLATFORM_NAMES[p.platform] ?? p.platform}: ${p.done}/${p.total}`).join(' | ')}   (${doneAll}/${totalAll})`,
+    '─'.repeat(72),
+  ];
+  if (items.length === 0) {
+    lines.push('', FINISHED[s.mode], '', c(DIM, 'b undo   q quit'));
+    return lines.join('\n');
+  }
+  for (const [index, item] of items.entries()) {
+    const replyCount = (s.repliesByAuthorThread.get(authorThreadKey(item)) ?? []).length;
+    const replyNote = replyCount >= 2 ? c(DIM, ` · author has ${replyCount} replies`) : '';
+    lines.push(
+      '',
+      `${c(BOLD, `${index + 1}.`)} ${PLATFORM_NAMES[item.platform] ?? item.platform} · ${item.stratum}${replyNote}`,
+      ...compactSnippet(item.text).map((line) => `   ${line}`),
+    );
+  }
+  lines.push('', c(DIM, 'Enter all human   <nums> review selected   s <nums> scam selected   b undo   q save & quit'));
+  return lines.join('\n');
+}
+
+export type BatchCommand =
+  | { kind: 'all-human' }
+  | { kind: 'review'; indexes: number[] }
+  | { kind: 'mark-scam'; indexes: number[] }
+  | { kind: 'undo' }
+  | { kind: 'quit' }
+  | { kind: 'invalid'; message: string };
+
+function batchIndexes(value: string, length: number): number[] | null {
+  const parts = value.trim().split(/\s+/u).filter(Boolean);
+  if (parts.length === 0 || parts.some((part) => !/^\d+$/u.test(part))) return null;
+  const indexes = [...new Set(parts.map(Number))];
+  return indexes.every((index) => index >= 1 && index <= length) ? indexes.sort((a, b) => a - b) : null;
+}
+
+/** Parse one line from the batch prompt. Exported so the terminal grammar stays unit-tested. */
+export function parseBatchCommand(input: string, length: number): BatchCommand {
+  const value = input.trim().toLowerCase();
+  if (!value) return { kind: 'all-human' };
+  if (value === 'b') return { kind: 'undo' };
+  if (value === 'q') return { kind: 'quit' };
+  const scam = /^s\s+(.+)$/u.exec(value);
+  const indexes = batchIndexes(scam?.[1] ?? value, length);
+  if (!indexes) return { kind: 'invalid', message: `Enter numbers from 1 to ${length}, s <numbers>, b, or q.` };
+  return { kind: scam ? 'mark-scam' : 'review', indexes };
+}
+
 function interactive(paths: PrivatePaths, mode: LabelMode, goldPerPlatform: number, options: LabelOptions): void {
   if (!process.stdin.isTTY) throw new Error('eval:label needs an interactive terminal (stdin is not a TTY)');
   const s = loadSession(paths, mode, goldPerPlatform, options);
@@ -326,6 +426,130 @@ function interactive(paths: PrivatePaths, mode: LabelMode, goldPerPlatform: numb
   });
 }
 
+interface BatchAction {
+  kind: 'batch' | 'item';
+  ckeys: string[];
+}
+
+function interactiveBatch(paths: PrivatePaths, mode: LabelMode, goldPerPlatform: number, options: LabelOptions, batchSize: number): void {
+  if (!process.stdin.isTTY) throw new Error('eval:label needs an interactive terminal (stdin is not a TTY)');
+  const s = loadSession(paths, mode, goldPerPlatform, options);
+  if (s.queue.length === 0) {
+    throw new Error(
+      mode === 'audit'
+        ? `${paths.auditQueue} is empty: run \`npm run eval:prelabel:import\` first`
+        : `${mode === 'gold' ? 'no gold comments could be reserved' : `${paths.queue} is empty`}: run \`npm run eval:sample\` first`,
+    );
+  }
+
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  const history: BatchAction[] = [];
+  let pending: string[] = [];
+  let stopped = false;
+
+  const finish = () => {
+    if (stopped) return;
+    stopped = true;
+    rl.close();
+    const done = [...s.labeled.values()].length;
+    const flags = [
+      ...(mode === 'default' ? [] : [`--${mode}`]),
+      ...(options.eligibleOnly ? ['--eligible-only'] : []),
+      ...(options.activeFirst ? ['--active-first'] : []),
+      `--batch ${batchSize}`,
+      `--dir "${paths.dir.replace(/"/gu, '\\"')}"`,
+    ];
+    process.stdout.write(`\nSaved. ${done} label(s) in ${paths.labeled}. Run \`npm run eval:label -- ${flags.join(' ')}\` to resume.\n`);
+  };
+
+  const undo = (): string => {
+    const action = history.pop();
+    const count = action?.ckeys.length ?? 1;
+    if (!undoSaved(s, count)) {
+      if (action) history.push(action);
+      return 'Nothing from this labeling mode can be undone.';
+    }
+    if (action?.kind === 'item') {
+      const ckey = action.ckeys[0]!;
+      pending = [ckey, ...pending.filter((key) => key !== ckey)];
+      return 'Undid the last item.';
+    }
+    pending = [];
+    return action ? `Undid ${count} labels from the last batch.` : 'Undid the last item.';
+  };
+
+  const clearAndWrite = (screen: string, message?: string) => {
+    process.stdout.write(`\x1b[2J\x1b[H${screen}${message ? `\n\n${message}` : ''}\n`);
+  };
+
+  const next = (message?: string): void => {
+    if (stopped) return;
+    while (pending.length && !needsLabel(s, pending[0]!)) pending.shift();
+    if (pending.length) {
+      const item = current(s);
+      if (!item || item.ckey !== pending[0]) {
+        pending = [];
+        next('The selected items changed; returning to the next batch.');
+        return;
+      }
+      clearAndWrite(render(s), message);
+      rl.question('label> ', (answer) => {
+        const key = answer.trim().toLowerCase();
+        if (key === 'q') return finish();
+        if (key === 'b') return next(undo());
+        if (key === 'v') {
+          const result = applyKey(s, key);
+          return next(result === 'ignored' ? 'Peek is disabled in gold mode.' : undefined);
+        }
+        const label = KEY_LABEL[key];
+        if (!label) return next('Use h, s, u, b, v, or q.');
+        const saved = saveLabels(s, [{ item, label }]);
+        history.push({ kind: 'item', ckeys: saved.map((record) => record.ckey) });
+        pending.shift();
+        next();
+      });
+      return;
+    }
+
+    const items = upcoming(s, batchSize);
+    clearAndWrite(renderBatch(s, batchSize), message);
+    rl.question('batch> ', (answer) => {
+      const command = parseBatchCommand(answer, items.length);
+      if (command.kind === 'quit') return finish();
+      if (command.kind === 'undo') return next(undo());
+      if (command.kind === 'invalid') return next(command.message);
+      if (items.length === 0) return next('Queue finished; use b to undo or q to quit.');
+
+      if (command.kind === 'all-human') {
+        const saved = saveLabels(s, items.map((item) => ({ item, label: 'human' })));
+        history.push({ kind: 'batch', ckeys: saved.map((record) => record.ckey) });
+        return next();
+      }
+
+      const selected = new Set(command.indexes.map((index) => index - 1));
+      if (command.kind === 'mark-scam') {
+        const saved = saveLabels(
+          s,
+          items.map((item, index) => ({ item, label: selected.has(index) ? 'bot' : 'human' })),
+        );
+        history.push({ kind: 'batch', ckeys: saved.map((record) => record.ckey) });
+        return next();
+      }
+
+      const saved = saveLabels(
+        s,
+        items.filter((_item, index) => !selected.has(index)).map((item) => ({ item, label: 'human' })),
+      );
+      if (saved.length) history.push({ kind: 'batch', ckeys: saved.map((record) => record.ckey) });
+      pending = command.indexes.map((index) => items[index - 1]!.ckey);
+      next();
+    });
+  };
+
+  rl.on('SIGINT', finish);
+  next();
+}
+
 if (isMain(import.meta.url)) {
   try {
     const f = parseFlags(process.argv.slice(2), {
@@ -335,15 +559,17 @@ if (isMain(import.meta.url)) {
       'gold-per-platform': 'number',
       'eligible-only': 'boolean',
       'active-first': 'boolean',
+      batch: 'number',
     });
     if (f.gold && f.audit) throw new Error('choose one of --gold or --audit');
     const mode: LabelMode = f.gold ? 'gold' : f.audit ? 'audit' : 'default';
-    interactive(
-      privatePaths(typeof f.dir === 'string' ? f.dir : undefined),
-      mode,
-      (f['gold-per-platform'] as number | undefined) ?? DEFAULT_GOLD_PER_PLATFORM,
-      { eligibleOnly: !!f['eligible-only'], activeFirst: !!f['active-first'] },
-    );
+    const paths = privatePaths(typeof f.dir === 'string' ? f.dir : undefined);
+    const goldPerPlatform = (f['gold-per-platform'] as number | undefined) ?? DEFAULT_GOLD_PER_PLATFORM;
+    const options = { eligibleOnly: !!f['eligible-only'], activeFirst: !!f['active-first'] };
+    const batchSize = f.batch as number | undefined;
+    if (batchSize !== undefined && (!Number.isInteger(batchSize) || batchSize < 1)) throw new Error('--batch must be a positive integer');
+    if (batchSize) interactiveBatch(paths, mode, goldPerPlatform, options, batchSize);
+    else interactive(paths, mode, goldPerPlatform, options);
   } catch (error) {
     process.stderr.write(`label failed: ${(error as Error).message}\n`);
     process.exit(1);
