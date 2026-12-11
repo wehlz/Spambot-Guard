@@ -9,6 +9,7 @@ import {
   analyzeScam,
   coordinatePage,
   detectCoordinatedBehavior,
+  FINANCE_DESTINATION_FLAG,
   normalizeText,
   normalizeUsername,
   runDetection,
@@ -77,6 +78,7 @@ describe('red needs a scam mechanism or coordination', () => {
       'Excessive emojis', 'All caps content', 'Repeated words', 'Excessive links', 'Repetitive characters',
       'LLM boilerplate text', 'Spam phrase', 'Account less than 7 days old', 'Account less than 30 days old',
       'Very high following/follower ratio', 'High following/follower ratio',
+      FINANCE_DESTINATION_FLAG,
       'Suspicious username clustering', 'Coordinated manipulative / shock framing',
     ]);
     for (const { flag } of SIGNAL_CATALOG) {

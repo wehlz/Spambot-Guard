@@ -6,10 +6,10 @@ import type { ExtractedData } from '../types';
 import { scanSlice } from './limits';
 import { disguisedLink, linkHosts } from './links';
 import { memo } from './memo';
-import { detectSpoofedNewsDomain } from './news-domains';
+import { detectSpoofedNewsDomain, PROTECTED_NEWS_DOMAINS } from './news-domains';
 import { isPlatformDefaultHandle } from './normalize';
 import { analyzeScam, containsPhrase, detectHomoglyphDomain, detectLookalikeDomain, normalizeText } from './scam';
-import { decodePunycodeHost } from './urls';
+import { decodePunycodeHost, destinationHost, extractUrls, pageHost, registrableDomain } from './urls';
 
 export interface HeuristicResult {
   /** 0–100, higher = more suspicious */
@@ -54,6 +54,12 @@ export const HEURISTIC_POINTS = {
   giveawayHandoff: 45,
   /** "got my second payout" + a named person or vouch */
   payoutShill: 40,
+  /**
+   * Off-platform destination + finance cue + account/support action or 2+
+   * destinations. Not added to the score: the scorer applies it last as a
+   * yellow floor (suspicion ≥ 60, trust ≤ 40) that can never create red.
+   */
+  financeDestination: 60,
   /** "where Twitter can't see", or a profile pointer + suggestive cue */
   adultLure: 45,
   /** handle contains the page author's name + giveaway/prize/… (or support/team/… + a lure cue); see ./impersonation */
@@ -69,6 +75,8 @@ export const HEURISTIC_POINTS = {
   followRatioOver10: 15,
   followRatioOver3: 8,
 } as const;
+
+export const FINANCE_DESTINATION_FLAG = 'Finance/crypto destination pitch';
 
 /**
  * Signals specific enough to hide a red comment for: each names a
@@ -136,6 +144,13 @@ export function analyzeHeuristics(data: ExtractedData): HeuristicResult {
     if (scam.giveaway) fire(P.giveawayHandoff, 'Fake giveaway handoff');
     if (scam.payoutShill) fire(P.payoutShill, 'Payout shill');
     if (scam.adultLure) fire(P.adultLure, 'Adult profile lure');
+
+    if (FINANCE_CUE.test(norm) && !scam.warning && !NEGATED_ACTION.test(norm) && !REFERENCE_CONTEXT.test(norm)) {
+      const destinations = offPlatformDestinations(data).size;
+      if (destinations >= 2 || (destinations === 1 && ACCOUNT_ACTION_OR_SUPPORT.test(norm))) {
+        flags.push(`${FINANCE_DESTINATION_FLAG} (${destinations} destination${destinations === 1 ? '' : 's'})`);
+      }
+    }
   }
 
   // Link targets, read from the anchors: what the visible text doesn't show.
@@ -168,6 +183,60 @@ export function analyzeHeuristics(data: ExtractedData): HeuristicResult {
   }
 
   return { score: Math.min(score, 100), flags };
+}
+
+/** Investment / crypto / banking vocabulary; everyday money words (refund, payment) are not enough. */
+const FINANCE_CUE =
+  /\b(?:crypto(?:currenc(?:y|ies))?|bitcoin|btc|ethereum|eth|usdt|usdc|solana|blockchain|defi|nfts?|forex|invest(?:ing|ments?|ors?)?|trading(?! cards?)|traders?|brokers?|brokerage|portfolios?|wallets?|withdraw(?:al|als|n)?|deposits?|bank accounts?|banking|financ(?:e|ial))\b/;
+const ACCOUNT_ACTION_OR_SUPPORT =
+  /\b(?:(?:verify|validate|secure|unlock|recover|restore|sync|rectify|activate|upgrade|connect|link)\s+(?:your\s+|the\s+)?(?:account|wallet|profile)|(?:account|wallet)\s+(?:verification|validation|recovery|support|help)|(?:contact|message|reach|visit)\s+(?:our\s+|the\s+|official\s+)?(?:support|help\s*desk|customer service)|(?:support|help\s*desk|customer service)(?:\s+team)?\s+(?:can|will)\s+(?:help|assist|recover|restore|verify|validate|unlock))\b/;
+const NEGATED_ACTION =
+  /\b(?:do not|don't|never|no need to|shouldn't|can't|cannot|not asking (?:you )?to)\s+(?:\w+\s+){0,4}(?:click|visit|contact|message|connect|link|verify|validate|recover|send|deposit|invest)\b/;
+const REFERENCE_CONTEXT =
+  /\b(?:for reference|reference links?|sources?|citations?|documentation|docs?|research|paper|article|report|guide|comparison|compare|fee schedule|terms|polic(?:y|ies)|help (?:article|center|page)|support (?:article|documentation|docs?|page))\b/;
+
+/** Sites owned by the platform itself (mentions, timestamps, its shortener): never off-platform. */
+const PLATFORM_SITES: Record<string, readonly string[]> = {
+  youtube: ['youtube.com', 'youtu.be', 'youtube-nocookie.com'],
+  reddit: ['reddit.com', 'redd.it', 'redditmedia.com'],
+  twitter: ['x.com', 'twitter.com', 't.co'],
+  tiktok: ['tiktok.com'],
+  steam: ['steamcommunity.com', 'steampowered.com'],
+};
+/** Government, education and established news sites: citing them is not a pitch. */
+const REFERENCE_HOST = /(?:^|\.)(?:gov|mil|edu)(?:\.[a-z]{2})?$/;
+const REFERENCE_DOMAINS = new Set<string>(PROTECTED_NEWS_DOMAINS);
+
+function ownSites(data: ExtractedData): Set<string> {
+  const ownHost = pageHost(data.url);
+  return new Set([...(PLATFORM_SITES[data.platform] ?? []), ...(ownHost ? [registrableDomain(ownHost)] : [])]);
+}
+
+/** Registrable sites of the given URLs (local redirects unwrapped) outside the page's own platform. */
+function offPlatformSites(urls: readonly string[], own: ReadonlySet<string>, includeReference: boolean): Set<string> {
+  const out = new Set<string>();
+  for (const url of urls) {
+    const host = destinationHost(url);
+    if (!host.includes('.') || (!includeReference && REFERENCE_HOST.test(host))) continue;
+    const domain = registrableDomain(host);
+    if (domain && !own.has(domain) && (includeReference || !REFERENCE_DOMAINS.has(domain))) out.add(domain);
+  }
+  return out;
+}
+
+/** Sites the comment's anchors really open, outside the page's platform (for the tooltip's link count). */
+export function anchorDestinations(data: ExtractedData): Set<string> {
+  return offPlatformSites((data.links ?? []).map((link) => link.href), ownSites(data), true);
+}
+
+/**
+ * Distinct registrable destinations a comment points to (text URLs and real
+ * anchor targets, local redirects unwrapped), excluding the page's own site,
+ * the platform's own domains and reference sites.
+ */
+function offPlatformDestinations(data: ExtractedData): Set<string> {
+  const urls = [...extractUrls(data.content).map((url) => url.normalized), ...(data.links ?? []).map((link) => link.href)];
+  return offPlatformSites(urls, ownSites(data), false);
 }
 
 /** Exactly four trailing digits that read as a birth / graduation year, 1930–2029. */

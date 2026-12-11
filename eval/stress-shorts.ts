@@ -167,6 +167,7 @@ export function formatStressSummary(summary: StressSummary): string {
   const top = summary.rules.slice(0, TOP_RULES);
   return [
     'Shorts stress summary',
+    'Scope: text-only single-comment scoring; anchor destinations and coordination are not tested.',
     `File: ${summary.file}`,
     `Total scored: ${summary.total.toLocaleString('en-US')}`,
     `Red: ${summary.red.toLocaleString('en-US')} (${percent(summary.red, summary.total)})`,

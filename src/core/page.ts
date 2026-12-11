@@ -15,6 +15,7 @@ import {
 import { runDetection } from './engine';
 import { applyImpersonation, creatorFrom, detectImpersonation } from './impersonation';
 import { normalizeUsername } from './normalize';
+import { buildReason, independentTrustOf, isYellowFloorFlag, scoreHeuristics } from './scorer';
 
 /** Per-comment results by author + text; rescans only score what is new. */
 const resultCache = new Map<string, DetectionResult>();
@@ -82,17 +83,44 @@ function selfReplyMonologues(comments: ExtractedData[]): ExtractedData[] {
 }
 
 /**
+ * Add another comment's yellow-floor flags to an account's chosen result, so
+ * the floor applies once per account on top of its independent evidence.
+ */
+function withYellowFloor(result: DetectionResult, source: DetectionResult): DetectionResult {
+  const added = source.flags.filter((flag) => isYellowFloorFlag(flag) && !result.flags.includes(flag));
+  if (added.length === 0 || result.flags.some(isYellowFloorFlag)) return result;
+  const flags = [...result.flags, ...added];
+  const scored = scoreHeuristics({ score: 100 - independentTrustOf(result), flags });
+  const links = Math.max(result.checkSummary?.links ?? 0, source.checkSummary?.links ?? 0);
+  return {
+    ...result,
+    trustScore: scored.trustScore,
+    suspicionLevel: scored.suspicionLevel,
+    recommendation: scored.recommendation,
+    flags,
+    reason: buildReason(flags, scored.trustScore),
+    ...(result.checkSummary
+      ? { checkSummary: { ...result.checkSummary, contentSignals: result.checkSummary.contentSignals + added.length, links } }
+      : {}),
+    details: { ...result.details, heuristicScore: scored.trustScore, independentTrust: scored.independentTrust },
+  };
+}
+
+/**
  * Score EVERY comment and keep, per account, its most suspicious one (lowest
  * trust; ties keep the earlier comment). A bot can't hide spam behind a
  * harmless first comment: the account's badge and tooltip reflect the worst
  * thing it posted on the page. `primary` (page subject) overrides its user's
- * entry.
+ * entry. "Most suspicious" is judged without yellow-floor flags, which are
+ * then applied to that pick, so they can never change which evidence decides
+ * red.
  */
 export function scoreComments(
   comments: ExtractedData[],
   primary?: DetectionResult | null,
 ): Map<string, DetectionResult> {
   const map = new Map<string, DetectionResult>();
+  const floors = new Map<string, DetectionResult>();
   const creator = creatorFrom(primary);
   const scoreCandidate = (data: ExtractedData) => {
     const key = normalizeUsername(data.username);
@@ -102,10 +130,12 @@ export function scoreComments(
     // Accounts named like the page author, in the author's own thread.
     if (creator) result = applyImpersonation(result, detectImpersonation(creator, data.username, data.content));
     const current = map.get(key);
-    if (!current || result.trustScore < current.trustScore) map.set(key, result);
+    if (!current || independentTrustOf(result) < independentTrustOf(current)) map.set(key, result);
+    if (!floors.has(key) && result.flags.some(isYellowFloorFlag)) floors.set(key, result);
   };
   for (const data of comments) scoreCandidate(data);
   for (const monologue of selfReplyMonologues(comments)) scoreCandidate(monologue);
+  for (const [key, source] of floors) map.set(key, withYellowFloor(map.get(key)!, source));
   const primaryKey = normalizeUsername(primary?.data?.username);
   if (primary && !primary.skipped && primaryKey) map.set(primaryKey, primary);
   return map;

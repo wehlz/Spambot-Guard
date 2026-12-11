@@ -1,14 +1,6 @@
+import { REDIRECT_WRAPPERS } from '../../core';
 import type { PageLink } from '../../types';
 import { visibleText } from '../../utils/dom-helpers';
-
-/** Redirectors that carry the real destination in a query parameter. */
-const WRAPPERS: Array<{ host: RegExp; path: RegExp; params: string[] }> = [
-  { host: /(^|\.)youtube\.com$/, path: /^\/redirect/, params: ['q'] },
-  { host: /(^|\.)steamcommunity\.com$/, path: /^\/linkfilter/, params: ['url', 'u'] },
-  { host: /^out\.reddit\.com$/, path: /^\//, params: ['url'] },
-  { host: /(^|\.)google\.[a-z.]+$/, path: /^\/url/, params: ['q', 'url'] },
-  { host: /^l\.facebook\.com$/, path: /^\/l\.php/, params: ['u'] },
-];
 
 const MAX_LINKS = 10;
 
@@ -21,7 +13,7 @@ export function linkTarget(href: string): string | null {
   try {
     url = new URL(href, location.href);
     for (let hop = 0; hop < 3; hop++) {
-      const wrapper = WRAPPERS.find((w) => w.host.test(url.hostname) && w.path.test(url.pathname));
+      const wrapper = REDIRECT_WRAPPERS.find((w) => w.host.test(url.hostname) && w.path.test(url.pathname));
       if (!wrapper) break;
       const inner = wrapper.params.map((p) => url.searchParams.get(p)).find(Boolean);
       if (!inner) return null;

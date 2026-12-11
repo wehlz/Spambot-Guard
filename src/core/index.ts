@@ -8,6 +8,7 @@
 export {
   analyzeHeuristics,
   countEmojis,
+  FINANCE_DESTINATION_FLAG,
   hasRepeatedWordSpam,
   type HeuristicResult,
 } from './heuristics';
@@ -45,8 +46,10 @@ export { detectSpoofedNewsDomain, PROTECTED_NEWS_DOMAINS } from './news-domains'
 export {
   decodePunycodeHost,
   decodePunycodeLabel,
+  destinationHost,
   extractUrls,
   isDelegatedTld,
+  REDIRECT_WRAPPERS,
   registrableDomain,
   type ExtractedUrl,
 } from './urls';

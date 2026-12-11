@@ -109,8 +109,14 @@ fails if either changes or a non-synthetic record is ever committed).
   with Wilson 95% intervals at both account-in-thread and comment level, and
   separates `real-random` from `real-active`. Account-level labels collapse
   a mixed account to bot/scam when any labeled fragment is bot/scam, matching
-  the extension's worst-comment account badge. Keep `raw/`: without it, a record falls back to its
-  ingest-time score and the run says how many did.
+  the extension's worst-comment account badge. Labels join raw comments
+  through their persisted comment key and the page aliases of every merged
+  export, hashed with the frozen identity in `canonical-v1.ts` (never the
+  live detection normalizers), so engine changes and newly merged snapshots
+  can't orphan them. Keep `raw/`: a record that can't be rescored fails the
+  run. `--exploratory-fallback` lets it use its ingest-time score instead,
+  for non-gating exploration only. `--dir <folder>` points at a private
+  folder outside the repo.
 
 ## Faster labeling: fetchers, LLM pre-labels, gold and audit
 

@@ -1,4 +1,5 @@
-import type { HeuristicResult } from './heuristics';
+import type { DetectionResult } from '../types';
+import { FINANCE_DESTINATION_FLAG, type HeuristicResult } from './heuristics';
 
 export type SuspicionLevel = 'low' | 'medium' | 'high';
 
@@ -8,6 +9,8 @@ export interface ScoredResult {
   suspicionLevel: SuspicionLevel;
   recommendation: string;
   flags: string[];
+  /** Trust from every other signal; set only when a yellow-floor flag lowered it. */
+  independentTrust?: number;
 }
 
 /**
@@ -103,6 +106,31 @@ export const SHAPE_ONLY_MAX_SUSPICION = 30;
  */
 export const WEAK_CUE_MAX_SUSPICION = 60;
 
+/**
+ * Flags with a true marginal yellow cap. They add no points; after every
+ * other signal is scored, trust becomes min(trust, 40). An account already
+ * red stays exactly as red, and removing them never turns red into non-red.
+ */
+export const YELLOW_FLOOR_FLAGS = [FINANCE_DESTINATION_FLAG] as const;
+export const YELLOW_FLOOR_TRUST = 100 - WEAK_CUE_MAX_SUSPICION;
+
+export function isYellowFloorFlag(flag: string): boolean {
+  return YELLOW_FLOOR_FLAGS.some((f) => flag.startsWith(f));
+}
+
+/** Trust without yellow-floor flags: what later stages (impersonation, coordination) build on. */
+export function independentTrustOf(result: DetectionResult): number {
+  return result.details.independentTrust ?? result.trustScore;
+}
+
+function cappedSuspicion(score: number, flags: readonly string[]): number {
+  return flags.some(isRedEligibleFlag)
+    ? score
+    : flags.some(isContentCue)
+      ? Math.min(score, WEAK_CUE_MAX_SUSPICION)
+      : Math.min(score, SHAPE_ONLY_MAX_SUSPICION);
+}
+
 export function isRedEligibleFlag(flag: string): boolean {
   return RED_ELIGIBLE_FLAGS.some((f) => flag.startsWith(f));
 }
@@ -117,20 +145,20 @@ const isContentCue = (flag: string) => !isShapeFlag(flag) && !flag.startsWith('P
 /**
  * Trust = 100 − suspicion, clamped to 0–100. Shape-only results stay
  * unflagged, weak cues stop at yellow, red needs a scam or coordination signal.
+ * Yellow-floor flags are applied last (see YELLOW_FLOOR_FLAGS).
  */
 export function scoreHeuristics(heuristic: HeuristicResult): ScoredResult {
-  const suspicion = heuristic.flags.some(isRedEligibleFlag)
-    ? heuristic.score
-    : heuristic.flags.some(isContentCue)
-      ? Math.min(heuristic.score, WEAK_CUE_MAX_SUSPICION)
-      : Math.min(heuristic.score, SHAPE_ONLY_MAX_SUSPICION);
-  const trustScore = Math.max(0, Math.min(100, 100 - suspicion));
+  const scoring = heuristic.flags.filter((flag) => !isYellowFloorFlag(flag));
+  const independentTrust = Math.max(0, Math.min(100, 100 - cappedSuspicion(heuristic.score, scoring)));
+  const floored = scoring.length < heuristic.flags.length;
+  const trustScore = floored ? Math.min(independentTrust, YELLOW_FLOOR_TRUST) : independentTrust;
   const suspicionLevel = suspicionLevelFromTrust(trustScore);
   return {
     trustScore,
     suspicionLevel,
     recommendation: recommend(suspicionLevel, heuristic.flags.length > 0),
     flags: heuristic.flags,
+    ...(floored ? { independentTrust } : {}),
   };
 }
 

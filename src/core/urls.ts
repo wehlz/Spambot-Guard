@@ -160,6 +160,48 @@ export function pageHost(url: string | undefined): string {
   return m ? m[1]!.toLowerCase().replace(/^(?:www\d?|m|mobile)\./, '') : '';
 }
 
+/** Redirectors whose query carries the real destination; unwrapped locally, no request is made. */
+export const REDIRECT_WRAPPERS: ReadonlyArray<{ host: RegExp; path: RegExp; params: readonly string[] }> = [
+  { host: /(^|\.)youtube\.com$/, path: /^\/redirect/, params: ['q'] },
+  { host: /(^|\.)steamcommunity\.com$/, path: /^\/linkfilter/, params: ['url', 'u'] },
+  { host: /^out\.reddit\.com$/, path: /^\//, params: ['url'] },
+  { host: /(^|\.)google\.[a-z.]+$/, path: /^\/url/, params: ['q', 'url'] },
+  { host: /^l\.facebook\.com$/, path: /^\/l\.php/, params: ['u'] },
+];
+
+function queryValue(query: string, names: readonly string[]): string | null {
+  for (const part of query.split('&')) {
+    const [rawName = '', ...rawValue] = part.split('=');
+    let name: string;
+    let value: string;
+    try {
+      name = decodeURIComponent(rawName.replace(/\+/g, ' '));
+      value = decodeURIComponent(rawValue.join('=').replace(/\+/g, ' '));
+    } catch {
+      continue;
+    }
+    if (names.includes(name) && value) return value;
+  }
+  return null;
+}
+
+/** Host after locally unwrapping a known redirect URL (up to three hops). */
+export function destinationHost(value: string): string {
+  let current = value.trim();
+  for (let hop = 0; hop < 3; hop++) {
+    const absolute = /^[a-z]+:\/\//i.test(current) ? current : `https://${current}`;
+    const parsed = absolute.match(/^https?:\/\/([^/:?#]+)([^?#]*)(?:\?([^#]*))?/i);
+    if (!parsed) return '';
+    const host = parsed[1]!.toLowerCase().replace(/^(?:www\d?|m|mobile)\./, '');
+    const wrapper = REDIRECT_WRAPPERS.find((item) => item.host.test(host) && item.path.test(parsed[2] || '/'));
+    if (!wrapper) return host;
+    const inner = queryValue(parsed[3] ?? '', wrapper.params);
+    if (!inner) return '';
+    current = inner;
+  }
+  return '';
+}
+
 // Punycode (RFC 3492) decoding
 
 const BASE = 36;

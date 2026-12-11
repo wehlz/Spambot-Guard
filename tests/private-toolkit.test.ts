@@ -493,12 +493,13 @@ describe('npm run eval -- --dataset', () => {
     expect(t.overall.fp).toBe(0);
   });
 
-  it('falls back to the stored score when a page left raw/', () => {
+  it('gates missing live scores unless exploratory fallback is explicit', () => {
     const labeled = readJsonl<LabeledRecord>(paths.labeled);
     const gone = labeled.find((r) => r.label === 'human')!;
     const file = join(dir, 'orphan.jsonl');
-    writeFileSync(file, `${JSON.stringify({ ...gone, threadId: 't_missing' })}\n`);
-    const { fromStoredScore, report } = evaluatePrivateDataset(file, paths);
+    writeFileSync(file, `${JSON.stringify({ ...gone, ckey: 'missing-comment-key' })}\n`);
+    expect(() => evaluatePrivateDataset(file, paths)).toThrow(/Zero-fallback gate failed/);
+    const { fromStoredScore, report } = evaluatePrivateDataset(file, paths, { exploratoryFallback: true });
     expect(fromStoredScore).toBe(1);
     expect(report.predictions[0]!.trustScore).toBe(gone.score);
   });

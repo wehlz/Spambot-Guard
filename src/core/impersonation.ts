@@ -17,7 +17,7 @@ import type { DetectionResult } from '../types';
 import { HEURISTIC_POINTS } from './heuristics';
 import { normalizeUsername } from './normalize';
 import { analyzeScam, normalizeText, skeleton } from './scam';
-import { buildReason, scoreHeuristics } from './scorer';
+import { buildReason, independentTrustOf, scoreHeuristics } from './scorer';
 
 export const IMPERSONATION_FLAG = 'Creator impersonation';
 export const LOOKALIKE_SCAM_FLAG = 'Creator lookalike with scam signal';
@@ -110,7 +110,7 @@ export function applyImpersonation(result: DetectionResult, level: Impersonation
       : [LOOKALIKE_SCAM_FLAG, HEURISTIC_POINTS.creatorLookalikeWithScam];
   if (result.flags.includes(flag)) return result;
   const flags = [...result.flags, flag];
-  const scored = scoreHeuristics({ score: Math.min(100, 100 - result.trustScore + points), flags });
+  const scored = scoreHeuristics({ score: Math.min(100, 100 - independentTrustOf(result) + points), flags });
   return {
     ...result,
     trustScore: scored.trustScore,
@@ -118,6 +118,6 @@ export function applyImpersonation(result: DetectionResult, level: Impersonation
     recommendation: scored.recommendation,
     flags,
     reason: buildReason(flags, scored.trustScore),
-    details: { ...result.details, heuristicScore: scored.trustScore },
+    details: { ...result.details, heuristicScore: scored.trustScore, independentTrust: scored.independentTrust },
   };
 }

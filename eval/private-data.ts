@@ -27,15 +27,18 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   isPageSnapshot,
-  normalizeText,
-  normalizeUsername,
   snapshotLink,
   type PageLink,
   type PageSnapshot,
   type SnapshotComment,
 } from '../src/core';
-import { isPlatformDefaultHandle } from '../src/core/normalize';
 import type { SuspicionLevel } from '../src/core/scorer';
+import {
+  evalAuthorIdentity,
+  evalCanonicalText,
+  evalCanonicalUsername,
+  evalIsPlatformDefaultHandle,
+} from './canonical-v1';
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const DEFAULT_PRIVATE_DIR = join(ROOT, 'eval', 'datasets', 'private');
@@ -117,10 +120,10 @@ export function saltedHash(salt: string, ...parts: string[]): string {
 }
 
 export const authorHashOf = (salt: string, username: string | null | undefined): string =>
-  saltedHash(salt, 'author', normalizeUsername(username));
+  saltedHash(salt, 'author', evalAuthorIdentity(username));
 
 /** Comment text as compared for deduplication: normalized, whitespace-free. */
-export const dedupText = (text: string): string => normalizeText(text).replace(/\s+/g, '');
+export const dedupText = (text: string): string => evalCanonicalText(text).replace(/\s+/g, '');
 
 // Handle traits (what the labeler and analysis see instead of the handle)
 
@@ -144,7 +147,7 @@ export function handleTraits(username: string | null | undefined, platform: stri
   const latin = /[a-z]/i.test(bare);
   const other = /[^\p{Script=Latin}\p{N}\p{P}\p{S}\s]/u.test(bare);
   return {
-    defaultHandle: isPlatformDefaultHandle(raw, platform),
+    defaultHandle: evalIsPlatformDefaultHandle(raw, platform),
     trailingDigits: bare.match(/\d+$/)?.[0].length ?? 0,
     generic: /^(user|guest|account|player)\d+$/i.test(bare),
     randomHex: /[a-z]+_(?=[a-f0-9]*\d)[a-f0-9]{6,}(?![a-z0-9])/i.test(bare),
@@ -373,6 +376,11 @@ export interface RawComment {
 export interface RawPage {
   platform: string;
   threadId: string;
+  /**
+   * `t_<key>` of every merged export. A label's threadId is always one of
+   * these, and adding snapshots only adds aliases, so it survives merges.
+   */
+  threadAliases: string[];
   primary: SnapshotComment | null;
   comments: RawComment[];
   files: string[];
@@ -427,14 +435,14 @@ export function loadRawPages(paths: PrivatePaths, salt: string): LoadedSnapshots
     const snap = parsed as EvalPageSnapshot;
     const prov = provenanceOf(snap);
     // Pages without subject text (YouTube) merge by their fetched title, if any.
-    const subjectText = normalizeText(snap.primary?.content || prov.pageTitle || '').slice(0, 300);
+    const subjectText = evalCanonicalText(snap.primary?.content || prov.pageTitle || '').slice(0, 300);
     const key = subjectText
-      ? saltedHash(salt, 'subject', snap.platform, normalizeUsername(snap.primary?.username), subjectText)
+      ? saltedHash(salt, 'subject', snap.platform, evalCanonicalUsername(snap.primary?.username), subjectText)
       : saltedHash(salt, 'file', snap.platform, relative(paths.raw, file), snap.exportedAt);
     const fps = new Set(
       snap.comments
         .filter((c) => c.username && (c.content ?? '').length >= FINGERPRINT_MIN_CHARS)
-        .map((c) => saltedHash(salt, 'fp', normalizeUsername(c.username), dedupText(c.content ?? ''))),
+        .map((c) => saltedHash(salt, 'fp', evalCanonicalUsername(c.username), dedupText(c.content ?? ''))),
     );
     snaps.push({ file, snap, prov, key, fps });
   }
@@ -469,7 +477,8 @@ export function loadRawPages(paths: PrivatePaths, salt: string): LoadedSnapshots
     // Browser exports first: on duplicates, the comment (and subject) the extension saw wins.
     const members = [...group].sort((a, b) => Number(b.prov.source === EXTENSION_SOURCE) - Number(a.prov.source === EXTENSION_SOURCE));
     // Deterministic thread id: the smallest member key.
-    const threadId = `t_${[...members.map((m) => m.key)].sort()[0]!}`;
+    const threadAliases = [...new Set(members.map((m) => `t_${m.key}`))].sort();
+    const threadId = threadAliases[0]!;
     const seen = new Set<string>();
     const comments: RawComment[] = [];
     members.forEach((m, k) => {
@@ -477,7 +486,7 @@ export function loadRawPages(paths: PrivatePaths, salt: string): LoadedSnapshots
       const local = (id: string) => `m${k}:${id}`;
       for (const c of m.snap.comments) {
         if (!c.username || !c.content?.trim()) continue;
-        const fp = saltedHash(salt, 'fp', normalizeUsername(c.username), dedupText(c.content));
+        const fp = saltedHash(salt, 'fp', evalCanonicalUsername(c.username), dedupText(c.content));
         if (seen.has(fp)) continue;
         seen.add(fp);
         const links = cleanLinks(c.links);
@@ -500,6 +509,7 @@ export function loadRawPages(paths: PrivatePaths, salt: string): LoadedSnapshots
     pages.push({
       platform: members[0]!.snap.platform,
       threadId,
+      threadAliases,
       primary: members.find((m) => m.snap.primary)?.snap.primary ?? null,
       comments,
       files: members.map((m) => relative(paths.dir, m.file)),

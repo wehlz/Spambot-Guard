@@ -128,6 +128,8 @@ export interface DetectionResult {
     /** Raw suspicion before inversion (0–100, higher = worse) */
     suspicionScore?: number;
     behaviorScore?: number;
+    /** Trust without yellow-floor flags (finance destination); present only when one fired. */
+    independentTrust?: number;
   };
 }
 

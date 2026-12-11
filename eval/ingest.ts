@@ -12,7 +12,6 @@
  * with the current src/core engine, and handles are replaced by a salted
  * hash plus shape traits.
  */
-import { normalizeUsername } from '../src/core';
 import { isRedEligibleFlag } from '../src/core/scorer';
 import {
   authorHashOf,
@@ -95,7 +94,7 @@ export function ingest(paths: PrivatePaths): IngestSummary {
     const seen = new Set<string>();
     for (const c of page.comments) {
       const text = c.content ?? '';
-      const authorHash = authorHashOf(salt, normalizeUsername(c.username));
+      const authorHash = authorHashOf(salt, c.username);
       const norm = dedupText(text);
       const id = saltedHash(salt, 'id', page.platform, page.threadId, authorHash, norm);
       if (seen.has(id)) continue;

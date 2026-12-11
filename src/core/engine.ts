@@ -10,9 +10,9 @@ import {
 } from './coordinator';
 import { getContextLabels } from './context-labels';
 import { hasManipulativeFraming } from './framing';
-import { analyzeHeuristics } from './heuristics';
+import { analyzeHeuristics, anchorDestinations } from './heuristics';
 import { buildReason, scoreHeuristics } from './scorer';
-import { extractUrls } from './urls';
+import { destinationHost, extractUrls, registrableDomain } from './urls';
 
 /**
  * Run full detection pipeline on extracted page data.
@@ -32,9 +32,12 @@ export function runDetection(
     const contextLabels = getContextLabels(data);
     // What was checked (tooltip explainability): computed alongside, never
     // fed back into scoring.
+    const textLinks = extractUrls(data.content);
+    const textSites = new Set(textLinks.map((url) => registrableDomain(destinationHost(url.normalized))));
+    const anchorOnly = [...anchorDestinations(data)].filter((site) => !textSites.has(site)).length;
     const checkSummary: CheckSummary = {
       contentSignals: flags.length,
-      links: extractUrls(data.content).length,
+      links: textLinks.length + anchorOnly,
       spoofedLinks: flags.filter((f) => f.startsWith('Lookalike')).length,
       emphaticFraming: hasManipulativeFraming(data.content),
     };
@@ -52,6 +55,7 @@ export function runDetection(
       details: {
         heuristicScore: scored.trustScore,
         suspicionScore: heuristic.score,
+        ...(scored.independentTrust !== undefined ? { independentTrust: scored.independentTrust } : {}),
       },
     };
 

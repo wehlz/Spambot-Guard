@@ -45,6 +45,10 @@ interface Args {
   quiet: boolean;
   /** A private labeled file (toolkit schema) instead of a dataset folder. */
   dataset: string | null;
+  /** Private toolkit folder (raw/, .salt) for --dataset; defaults to eval/datasets/private. */
+  dir: string | null;
+  /** Allow stored ingest-time scores; such a run is exploratory, never a release gate. */
+  exploratoryFallback: boolean;
 }
 
 function parseArgs(argv: string[]): Args {
@@ -53,6 +57,8 @@ function parseArgs(argv: string[]): Args {
     out: null,
     quiet: false,
     dataset: null,
+    dir: null,
+    exploratoryFallback: false,
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -60,6 +66,8 @@ function parseArgs(argv: string[]): Args {
     else if (a === '--out') args.out = resolve(argv[++i] ?? '');
     else if (a === '--quiet') args.quiet = true;
     else if (a === '--dataset') args.dataset = argv[++i] ?? '';
+    else if (a === '--dir') args.dir = resolve(argv[++i] ?? '');
+    else if (a === '--exploratory-fallback') args.exploratoryFallback = true;
     else throw new Error(`Unknown argument: ${a}`);
   }
   return args;
@@ -341,16 +349,23 @@ async function runPrivate(args: Args): Promise<void> {
   const { privatePaths } = await import('./private-data');
   const file = resolveDataset(args.dataset!);
   if (!existsSync(file)) throw new Error(`${file} not found (run \`npm run eval:split\` first?)`);
-  const paths = privatePaths();
-  const { report, fromStoredScore, uncertain } = evaluatePrivateDataset(file, paths);
+  const paths = privatePaths(args.dir ?? undefined);
+  const { report, fromStoredScore, matchedByCommentOnly, uncertain } = evaluatePrivateDataset(file, paths, {
+    exploratoryFallback: args.exploratoryFallback,
+  });
   writeReport(report, args.out ?? privateResultsDir(paths, file), args.quiet);
   process.stdout.write(
     'Strata: `real-random` is the unbiased everyday estimate; `real-active` is deliberately hard and over-samples borderline cases.\n',
   );
   if (uncertain > 0) process.stdout.write(`${uncertain} record(s) labeled uncertain were left out.\n`);
+  process.stdout.write(
+    `Live rescoring: ${report.dataset.labeled - fromStoredScore}/${report.dataset.labeled} record(s); stored-score fallbacks: ${fromStoredScore}` +
+      (matchedByCommentOnly > 0 ? `; ${matchedByCommentOnly} matched by unique comment identity after their export left raw/` : '') +
+      '.\n',
+  );
   if (fromStoredScore > 0) {
     process.stdout.write(
-      `${fromStoredScore} record(s) used their ingest-time score: their page is no longer in private/raw/, so the current engine could not rescore them.\n`,
+      `EXPLORATORY ONLY (not a release gate): ${fromStoredScore} record(s) used their ingest-time score because no unambiguous raw comment matched.\n`,
     );
   }
 }

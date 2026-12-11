@@ -15,6 +15,7 @@ import { analyzeScam } from './scam';
 import { extractUrls, pageHost, registrableDomain } from './urls';
 import {
   buildReason,
+  independentTrustOf,
   scoreHeuristics,
 } from './scorer';
 
@@ -285,7 +286,7 @@ export function applyCoordinatedFlags(
 function applyEvidence(result: DetectionResult, ue: UserEvidence): DetectionResult {
   const userFlags = ue.signals.map((s) => SIGNAL_FLAGS[s]);
   const mergedFlags = [...new Set([...result.flags, ...userFlags])];
-  const trustScore = Math.max(0, result.trustScore - ue.penalty);
+  const trustScore = Math.max(0, independentTrustOf(result) - ue.penalty);
   const scored = scoreHeuristics({
     score: 100 - trustScore,
     flags: mergedFlags,
@@ -306,6 +307,7 @@ function applyEvidence(result: DetectionResult, ue: UserEvidence): DetectionResu
       ...result.details,
       heuristicScore: scored.trustScore,
       behaviorScore: 100 - ue.penalty,
+      independentTrust: scored.independentTrust,
     },
   };
 }
