@@ -42,6 +42,7 @@ Seeing a badge on a real person?
 > comment it read on the page, and **Flagged** stays at 0 on a clean thread.
 
 **Contents:**
+[What's new in v1.2.0](#whats-new-in-v120) ·
 [What it detects](#what-it-detects) ·
 [How to use it](#how-to-use-it) ·
 [Privacy & security](#privacy--security) ·
@@ -50,6 +51,61 @@ Seeing a badge on a real person?
 [Build from source](#build-from-source--reproducibility) ·
 [Fix a selector](#fix-a-broken-selector-in-5-minutes) ·
 [Development](#development)
+
+## What's new in v1.2.0
+
+Release notes for every version are in [CHANGELOG.md](CHANGELOG.md).
+
+**Protection on the page**
+
+- **Likely scams are hidden by default.** A red account with a concrete scam
+  mechanism (lookalike domain, disguised link, off-platform contact handoff,
+  wallet drainer or fake-support threat) is folded behind **Likely scam
+  hidden**, with **Show anyway** and **Not a scam** buttons. Nothing is
+  removed from the page, other flagged comments stay visible with their
+  badge, and **Collapse likely scams** in the popup turns folding off.
+- **Click-Guard.** Clicking a link inside a red or scam-pattern comment opens
+  an inline **Check this link** bar first. It names the real destination,
+  and the lookalike or the text-vs-destination mismatch when that is the
+  evidence, with **Open anyway** and **Cancel**. Links in those comments get
+  a faint amber outline.
+- **Copy notices.** Copying a handle or link out of such a comment shows
+  "Copied from a flagged comment — verify handles and links first." for a
+  few seconds. Copying is never blocked or changed.
+- **Evidence UI.** The details panel lists the **Matched evidence** (every
+  flag that fired), and folded comments and the Click-Guard bar carry a
+  one-line evidence summary.
+- **Local allow / hide controls.** **Not a scam (trust account)** and **Hide
+  this account** in the details panel, plus **Not a scam** on a folded
+  comment. The choice is kept only in this browser, changes only what you
+  see (never the scoring), and can be cleared under **Advanced → Local
+  account choices**.
+- **Monthly counters.** The popup shows this month's local totals (comments
+  checked, scams flagged, comments hidden) with a **Reset** button. They hold
+  no usernames or page details and never leave the device.
+
+**Detection**
+
+- **Self-reply monologues.** A top-level comment and its author's own
+  follow-up replies are also scored together, so a scam pitch split across
+  a story, a mentor recommendation and a handoff is judged as one message.
+  Replies addressed to another person in the thread are not joined.
+- **3-cue reply-chain handoffs.** A coordinated reply chain is flagged only
+  when three different accounts split the roles: one makes a profit claim,
+  another vouches for a mentor or expert, and a third gives an off-platform
+  app plus a concrete handle, phone number or messaging link. Only the
+  accounts that play a role are flagged.
+- **Hard-capped finance destination rule.** A finance pitch pointing to two
+  or more off-platform destinations, or to one alongside account or support
+  language, is flagged, but this flag can at most make an account yellow. It
+  never makes anything red and never decides which comment represents an
+  account. Warnings, negations, platform links and reference sites
+  (government, education, major news) don't count.
+
+**Zero new permissions.** v1.2.0 requests exactly what v1.1.5 did:
+`storage` plus host access to the same seven domains, enforced by
+`tests/manifest-permissions.test.ts`. Results on labeled real comments are in
+[Labeled results](#labeled-results-v120).
 
 ## What it detects
 
@@ -188,13 +244,15 @@ Below that:
 
 - **Checked / Flagged:** comments read on this page and how many accounts are
   flagged, with a "likely automated · caution" breakdown when any are.
+- **This month:** local totals of comments checked, scams flagged and
+  comments hidden, with a **Reset** button.
 - A one-line privacy note linking to [PRIVACY.md](PRIVACY.md).
 
 | Setting | What it does |
 |---|---|
 | **Spambot Guard on** | Main switch. Off pauses checks on every site |
 | **Badges: Flagged / All / Off** | **Flagged** (default) badges only yellow and red accounts; **All** also puts a neutral ✓ or grey score on everyone checked; **Off** hides badges and the page pill |
-| **Collapse likely scams** | Off by default. Folds comments with a lookalike domain, disguised link, off-platform contact handoff, wallet drainer or fake-support pattern behind one line with a **Show anyway** button. Score-only signals (digits in a name, emoji) never fold anything |
+| **Collapse likely scams** | On by default. Folds red accounts with a lookalike domain, disguised link, off-platform contact handoff, wallet drainer or fake-support pattern behind one line with **Show anyway** and **Not a scam** buttons. Score-only signals (digits in a name, emoji) never fold anything |
 | **Coordination checks** | Reply swarms and copy-paste bot rings across accounts on the page |
 | **Source context labels** | The neutral **ℹ State media** / **ℹ Satire** pills. Never scored |
 | **Appearance: System / Light / Dark** | Theme for the popup and on-page badges. **System** follows each site's own light or dark theme |
@@ -207,6 +265,8 @@ Below that:
 - **Selector rules:** **Built-in**, or **Hotfix revision N** when a selector
   fix from this repository is active. **Check for fixes** fetches it now
   instead of waiting for the daily check.
+- **Local account choices:** how many accounts you trusted or hid, with
+  **Clear trusted** and **Clear hidden**.
 - **Version:** the installed version.
 
 ### FAQ and troubleshooting
@@ -241,8 +301,9 @@ will sometimes be wrong. If you see one on a real person, please
 
 ## Privacy & security
 
-Comments are read and scored in memory on your device. Usernames, comment text
-and URLs are never stored, logged or sent anywhere, and there are no analytics,
+Comments are read and scored in memory on your device. Comment text and URLs
+are never stored, logged or sent anywhere, and a username is stored, locally
+only, just when you choose to trust or hide that account. There are no analytics,
 crash reports or ads. The only thing the extension downloads is a small JSON
 file of CSS selectors (see below), which is passed to `querySelector` and never
 executed. Every store package can be rebuilt byte-for-byte from this source
@@ -251,7 +312,7 @@ executed. Every store package can be rebuilt byte-for-byte from this source
 
 | Permission | Why |
 |---|---|
-| `storage` | Saves your settings and the cached selector hotfixes, locally only. |
+| `storage` | Saves your settings, your trust / hide choices, the monthly counters and the cached selector hotfixes, locally only. |
 | Host access to `youtube.com`, `reddit.com`, `twitter.com`, `x.com`, `tiktok.com`, `steamcommunity.com`, `steampowered.com` | Runs the content script that reads comments and draws badges, on these sites only (never `<all_urls>`). |
 
 No other permissions are requested: there's no `tabs`, `activeTab`, `scripting`,
@@ -288,8 +349,8 @@ and it's never uploaded.
 
 The number Spambot Guard is tuned for first is **how often it flags a real
 person**, with recall second. That's why red needs a concrete scam mechanism
-or coordination and weak cues stop at yellow. The full threat model, data provenance, train/serving-skew controls, labeling protocol
-and model ship gate are in **[docs/METHODOLOGY.md](docs/METHODOLOGY.md)**.
+or coordination and weak cues stop at yellow. The full threat model, data provenance, train/serving-skew controls, labeling protocol,
+frozen eval identity, zero-fallback release gate and model ship gate are in **[docs/METHODOLOGY.md](docs/METHODOLOGY.md)**.
 
 ### Real-world results
 
@@ -306,10 +367,33 @@ trading threads):
 stacking, never red) and a Telegram "mentor" scam ring, three of whose
 accomplice accounts slipped below the duplicate minimums. This is an audit of
 false positives: flagged accounts were checked by hand, and the other authors
-are presumed human rather than individually labeled. Measured recall on real
-data, and any future model, are gated on a thread-grouped, frozen holdout
-with a blind gold set. Both are described in the
-[methodology](docs/METHODOLOGY.md).
+are presumed human rather than individually labeled. The labeled results
+below replace that presumption with human labels.
+
+### Labeled results (v1.2.0)
+
+530 hand-labeled real comments (YouTube and Reddit, 477 accounts-in-thread,
+110 of them labeled blind) were rescored from their raw pages with both
+v1.1.5 and v1.2.0. Every record was rescored live, with no fallback to stored
+scores. The holdout (92 comments, 84 accounts, 11 threads) is frozen by
+SHA-256. Bounds are exact 95% Clopper–Pearson.
+
+| | v1.1.5 | v1.2.0 |
+|---|---|---|
+| **Red humans, frozen holdout** | 0 of 84 accounts | **0 of 84** (one-sided bound 3.5%) |
+| **Red humans, random stratum, all labels** | 0 of 303 accounts | **0 of 303** (one-sided bound 0.98%) |
+| Yellow-or-red humans, all labels | 9 of 470 accounts (1.9%) | 7 of 470 (1.5%) |
+| Scam accounts flagged red / yellow or red | 0 / 1 of 7 | 1 / 2 of 7 |
+| 50,000 YouTube Shorts comments, text only, red / yellow | 16 / 0 | **0 / 0** |
+
+Read these with their limits. The holdout has no scam labels, so it measures
+false positives only, and 0 of 84 bounds the red rate below 3.5%, not 1%. The
+sub-1% bound comes from the full labeled set, which includes the data v1.2
+was developed on. With 7 scam accounts, recall is not measured: 2 of 7 has a
+95% interval of 3.7–71%. The Shorts run scores text alone, so it doesn't test
+link destinations or multi-account coordination. Details, per-split tables
+and the comment-level numbers are in
+[methodology section 5](docs/METHODOLOGY.md#5-labeled-evaluation-v115-vs-v120).
 
 ### Regression test suite
 

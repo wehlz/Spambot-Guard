@@ -100,8 +100,11 @@ fails if either changes or a non-synthetic record is ever committed).
   site × label as far as threads allow). The holdout is **frozen** once
   written: later runs keep it and re-split train / val only, holding back new
   labels from holdout threads. It refuses to create a holdout from fewer than
-  1,000 human / bot labels (`--allow-small` for a throwaway split, `--force`
-  to rebuild everything). `--train-threads id,id` pins inspected source-video
+  1,000 human / bot labels (`--min-labels N` lowers that floor for a real,
+  frozen holdout, `--allow-small` makes a throwaway split, `--force`
+  rebuilds everything). The v1.2.0 holdout was frozen with
+  `--min-labels 495`; its counts and SHA-256 are in
+  [docs/METHODOLOGY.md](../docs/METHODOLOGY.md#frozen-holdout). `--train-threads id,id` pins inspected source-video
   ids or exact pool thread ids to train. The two videos used to design the
   v1.2 self-reply rule are pinned by default.
 - **Evaluate** rescores the split's pages from `raw/` with the current engine
