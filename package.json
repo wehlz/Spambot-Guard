@@ -30,6 +30,7 @@
     "eval:prelabel:export": "tsx eval/prelabel.ts export",
     "eval:prelabel:import": "tsx eval/prelabel.ts import",
     "eval:kappa": "tsx eval/kappa.ts",
+    "eval:stress:shorts": "tsx eval/stress-shorts.ts",
     "eval:readme": "tsx eval/readme-block.ts",
     "analytics:export": "tsx analytics/export_bi_tables.ts"
   },
