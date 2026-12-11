@@ -39,6 +39,8 @@ function restore(comment: HTMLElement): void {
 
 export interface CollapseInfo {
   reason: string;
+  /** Defaults to "Likely scam hidden". */
+  label?: string;
   /** Undo a false positive without first revealing the comment. */
   trust?: () => void;
 }
@@ -53,11 +55,11 @@ function fold(comment: HTMLElement, info: CollapseInfo): void {
   mark.className = 'icon';
   mark.append(icon('shield', 14));
   const label = document.createElement('b');
-  label.textContent = 'Likely scam hidden';
+  label.textContent = info.label ?? 'Likely scam hidden';
   const why = document.createElement('span');
   why.className = 'why';
   why.textContent = info.reason;
-  why.title = `Matched evidence: ${info.reason}`;
+  if (info.reason) why.title = `Matched evidence: ${info.reason}`;
   const show = document.createElement('button');
   show.type = 'button';
   show.textContent = 'Show anyway';
@@ -96,6 +98,11 @@ export function syncCollapsed(targets: Map<HTMLElement, string | CollapseInfo>):
   for (const [comment, info] of targets) {
     if (!collapsed.has(comment) && !revealed.has(comment)) fold(comment, collapseInfo(info));
   }
+}
+
+/** An explicit "Hide this account" outranks an earlier "Show anyway" on the same comments. */
+export function unreveal(comments: Iterable<HTMLElement>): void {
+  for (const comment of comments) revealed.delete(comment);
 }
 
 /** The placeholder standing in for a folded comment (a jump target). */

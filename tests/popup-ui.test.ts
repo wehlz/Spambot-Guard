@@ -89,7 +89,7 @@ describe('Checked / Flagged figures', () => {
     for (const id of ['stat-safe', 'stat-caution', 'stat-bot']) expect(doc.getElementById(id)).toBeNull();
     expect(doc.getElementById('stat-checked')).not.toBeNull();
     expect(doc.getElementById('stat-flagged')).not.toBeNull();
-    expect([...doc.querySelectorAll('.figure span')].map((s) => s.textContent)).toEqual(['Checked', 'Flagged']);
+    expect([...doc.querySelectorAll('.figure span')].map((s) => s.textContent)).toEqual(['Accounts checked', 'Flagged']);
     expect(doc.body.textContent).not.toMatch(/\bSafe\b/);
     const hexes = html.match(/#[0-9a-f]{6}\b/gi) ?? [];
     expect(hexes.length).toBeGreaterThan(0);

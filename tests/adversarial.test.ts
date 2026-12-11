@@ -148,10 +148,7 @@ describe('scam families need two cues, never a keyword', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 // Coordination: cap, OP retention and stacking
-// ---------------------------------------------------------------------------
-
 const T0 = Date.UTC(2026, 10, 30, 12);
 const WORDS = 'camera lighting editing music ending intro recipe garden workshop bench saw glue wood finish stain sanding clamp joint table shelf drawer router chisel plane grain oak walnut maple pine budget tools beginner advice mistake lesson weekend project garage coffee morning tutorial voice pace detail patience skill honest favorite channel series episode tip trick cost price store brand quality'.split(' ');
 const SYL = 'ka lo mi ra ten bo vi sun dar el an jo ma ri ko lu ze pa ny ce'.split(' ');

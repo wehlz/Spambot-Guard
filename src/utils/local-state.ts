@@ -1,5 +1,6 @@
 import { browser } from 'wxt/browser';
-import { normalizeUsername } from '../core';
+// Not the core barrel: the background worker imports this file too.
+import { normalizeUsername } from '../core/normalize';
 
 export const ACCOUNT_CHOICES_KEY = 'accountChoices';
 export const MONTHLY_STATS_KEY = 'monthlyStats';
@@ -97,19 +98,31 @@ export async function loadMonthlyStats(now = new Date()): Promise<MonthlyStats> 
   }
 }
 
-export async function addMonthlyStats(
-  delta: Partial<Pick<MonthlyStats, 'checked' | 'scamsFlagged' | 'hidden'>>,
-  now = new Date(),
-): Promise<MonthlyStats> {
-  const current = await loadMonthlyStats(now);
-  const next: MonthlyStats = {
-    ...current,
-    checked: current.checked + Math.max(0, Math.floor(delta.checked ?? 0)),
-    scamsFlagged: current.scamsFlagged + Math.max(0, Math.floor(delta.scamsFlagged ?? 0)),
-    hidden: current.hidden + Math.max(0, Math.floor(delta.hidden ?? 0)),
-  };
-  await browser.storage.local.set({ [MONTHLY_STATS_KEY]: next });
-  return next;
+export type MonthlyDelta = Partial<Pick<MonthlyStats, 'checked' | 'scamsFlagged' | 'hidden'>>;
+
+const increment = (value: unknown) => typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0;
+
+let monthlyWrites: Promise<unknown> = Promise.resolve();
+
+/**
+ * Read-modify-write, queued so overlapping calls can't drop each other's
+ * increments. Content scripts send their deltas to the background worker,
+ * which makes this the only writer across tabs.
+ */
+export function addMonthlyStats(delta: MonthlyDelta, now = new Date()): Promise<MonthlyStats> {
+  const write = monthlyWrites.then(async () => {
+    const current = await loadMonthlyStats(now);
+    const next: MonthlyStats = {
+      ...current,
+      checked: current.checked + increment(delta.checked),
+      scamsFlagged: current.scamsFlagged + increment(delta.scamsFlagged),
+      hidden: current.hidden + increment(delta.hidden),
+    };
+    await browser.storage.local.set({ [MONTHLY_STATS_KEY]: next });
+    return next;
+  });
+  monthlyWrites = write.catch(() => undefined);
+  return write;
 }
 
 export async function resetMonthlyStats(now = new Date()): Promise<MonthlyStats> {

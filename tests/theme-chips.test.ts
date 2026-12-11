@@ -5,7 +5,7 @@ import { createHost } from '../src/content/ui/shadow';
 import { removeSummary, renderSummary, SUMMARY_ID } from '../src/content/ui/summary';
 import { classifyBackground, currentTheme, fontNear, refreshTheme, resolveTheme, setThemePreference, THEME_CSS } from '../src/content/ui/theme';
 import { hideTooltip, showTooltip, TOOLTIP_ID } from '../src/content/ui/tooltip';
-import { runDetection } from '../src/core';
+import { COORDINATION_SIGNALS, FINANCE_DESTINATION_FLAG, runDetection, SCAM_FAMILY_FLAGS } from '../src/core';
 
 afterEach(() => {
   document.documentElement.removeAttribute('style');
@@ -114,6 +114,15 @@ describe('reason chips', () => {
     expect(reasonChips(['Coordinated domain push (multiple accounts linking same site)'])).toEqual(['Scam link']);
     expect(reasonChips(['Reply swarm detected', 'Coordinated manipulative / shock framing'])).toEqual(['Bot swarm']);
     expect(reasonChips(['Wallet drainer or airdrop phishing', 'Creator impersonation'])).toEqual(['Crypto / money scam', 'Impersonator']);
+  });
+
+  it('every coordination and scam-family flag has a specific chip, never the generic fallback', () => {
+    for (const flag of [...COORDINATION_SIGNALS.map((s) => s.flag), ...SCAM_FAMILY_FLAGS, FINANCE_DESTINATION_FLAG]) {
+      expect(reasonChips([flag]), flag).not.toContain('Bot-like account');
+    }
+    expect(reasonChips(['Cross-account vouching handoff chain'])).toEqual(['Bot swarm']);
+    expect(reasonChips(['Repeated-advisor testimonial ring'])).toEqual(['Crypto / money scam']);
+    expect(reasonChips([`${FINANCE_DESTINATION_FLAG} (2 destinations)`])).toEqual(['Crypto / money scam']);
   });
 
   it('an unflagged account with minor signals wears no category chip', () => {

@@ -1,14 +1,17 @@
 import type { DetectionResult, ExtractedData } from '../types';
 import { accountKey, type AccountChoices } from '../utils/local-state';
+import { TRUSTED_TEXT } from './ui/details';
 
 function locallyTrusted(result: DetectionResult): DetectionResult {
+  // The check summary describes the original verdict ("0 signals"), which would be false here.
+  const { checkSummary: _omitted, ...rest } = result;
   return {
-    ...result,
+    ...rest,
     trustScore: 100,
     suspicionLevel: 'low',
     flags: [],
-    recommendation: 'Trusted locally by you.',
-    reason: 'Trusted locally by you.',
+    recommendation: TRUSTED_TEXT,
+    reason: TRUSTED_TEXT,
     coordinated: false,
     details: { ...result.details, heuristicScore: 100, suspicionScore: 0, behaviorScore: 0 },
   };

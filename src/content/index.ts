@@ -25,7 +25,6 @@ import { loadSettings, mergeSettings } from '../utils/settings';
 import {
   ACCOUNT_CHOICES_KEY,
   accountKey,
-  addMonthlyStats,
   emptyAccountChoices,
   loadAccountChoices,
   mergeAccountChoices,
@@ -37,8 +36,9 @@ import { isMessage, MESSAGE, type PageStatsResponse } from '../utils/messages';
 import { watchCommentsArea } from './comments-area';
 import { applyTrustedAccounts, isHiddenAccount } from './account-choices';
 import { configManager } from './config-manager';
+import { monthlyCounter } from './monthly-counter';
 import { extractSubject } from './subject';
-import { placeholderFor, restoreAll, syncCollapsed, type CollapseInfo } from './ui/collapse';
+import { placeholderFor, restoreAll, syncCollapsed, unreveal, type CollapseInfo } from './ui/collapse';
 import { evidenceSummary, isFlagged } from './ui/details';
 import { clearInlineBadges, renderInlineBadges, setAccountActionHandler, setBadgeOptions } from './ui/inline-badge';
 import { clearProtection, syncProtection } from './ui/protection';
@@ -146,10 +146,26 @@ async function chooseAccount(choice: AccountChoice, result: DetectionResult): Pr
   if (!key) return;
   try {
     accountChoices = await saveAccountChoice(key, choice);
+    if (choice === 'hide' && lastPage) {
+      const user = normalizeUsername(result.data.username);
+      unreveal(lastPage.entries.filter((entry) => normalizeUsername(entry.data.username) === user).map((entry) => entry.root));
+    }
     void scan();
   } catch (error) {
     debug('Failed to save local account choice:', error);
   }
+}
+
+const monthly = monthlyCounter();
+
+function countMonthly(page: PageScanResult, hiddenRoots: Set<HTMLElement>): void {
+  const delta = monthly.count(page.entries.map((entry) => ({
+    data: entry.data,
+    scam: !!scamFamily(page.map.get(normalizeUsername(entry.data.username))),
+    hidden: hiddenRoots.has(entry.root),
+  })));
+  if (delta.checked + delta.scamsFlagged + delta.hidden === 0) return;
+  browser.runtime.sendMessage({ type: MESSAGE.monthlyStats, ...delta }).catch(() => {});
 }
 
 function render(page: PageScanResult, subject: DetectionResult | null): Set<HTMLElement> {
@@ -165,7 +181,8 @@ function render(page: PageScanResult, subject: DetectionResult | null): Set<HTML
     const family = settings.collapseScams ? scamFamily(result) : undefined;
     if (!hiddenByUser && !family) continue;
     folds.set(entry.root, {
-      reason: hiddenByUser ? `Hidden by you${result.flags.length ? ` · ${evidenceSummary(result)}` : ''}` : evidenceSummary(result),
+      reason: hiddenByUser && result.flags.length === 0 ? '' : evidenceSummary(result),
+      ...(hiddenByUser ? { label: 'Hidden by you' } : {}),
       trust: () => void chooseAccount('trust', result),
     });
   }
@@ -269,14 +286,7 @@ const scan = serialTask(async () => {
   }
 
   const hiddenRoots = render(displayPage, display);
-  if (fresh.length > 0) {
-    const freshSet = new Set(fresh);
-    const firstTime = displayPage.entries.filter((entry) => freshSet.has(entry.data));
-    const scamsFlagged = firstTime.filter((entry) => scamFamily(displayPage.map.get(normalizeUsername(entry.data.username)))).length;
-    const hidden = firstTime.filter((entry) => hiddenRoots.has(entry.root)).length;
-    void addMonthlyStats({ checked: firstTime.length, scamsFlagged, hidden }).catch((error) =>
-      debug('Failed to update local monthly stats:', error));
-  }
+  countMonthly(displayPage, hiddenRoots);
   debug(`scan: ${page.comments.length} comments, ${page.map.size} authors, ${(performance.now() - started).toFixed(1)} ms`);
 });
 
@@ -287,6 +297,7 @@ function resetPage(): void {
   lastPage = null;
   stats = EMPTY_STATS;
   coordination = null;
+  monthly.reset();
   resetScan();
   takeDown();
 }

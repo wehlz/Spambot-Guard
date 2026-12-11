@@ -9,10 +9,18 @@
 <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-22c55e.svg" alt="License: MIT"></a>
 </p>
 
-**Spambot Guard is a browser extension that marks comment scams, creator
-impersonators and coordinated reply swarms on YouTube, Reddit, X, TikTok and
-Steam.** All of the checking happens inside your browser, and nothing you read
-is sent anywhere.
+**Spambot Guard hides scam comments on YouTube, Reddit, X, TikTok and Steam
+before you read them.** It catches the crypto "mentor" testimonials, Telegram
+and WhatsApp handoffs, fake support accounts, creator impersonators and
+copy-paste reply rings that platform filters let through.
+
+- **It explains every badge.** Click one to see exactly which checks fired.
+- **It slows you down at the risky moment.** A link in a scam comment asks
+  before it opens, and copying a handle or link out of one shows a reminder.
+- **It stays on your device.** No account, no tracking, no data sent
+  anywhere. It asks only for local storage and access to these five sites.
+- **It's measured on real people.** 0 of 303 randomly sampled real commenters
+  were marked red ([95% upper bound under 1%](#labeled-results-v120)).
 
 **Install:** **[Chrome Web Store](https://chromewebstore.google.com/detail/spambot-guard/jfnnooglobhfkaoglmagoklebmlmhhbi)**
 (Chrome, Edge, Brave) or **[Firefox Add-ons](https://addons.mozilla.org/firefox/addon/spambot-guard/)**.
@@ -38,8 +46,9 @@ Seeing a badge on a real person?
 > coordination check: on a real 5,045-comment run across 33 threads that
 > was 18 comments from 4 accounts. Expect badges under crypto, trading and
 > giveaway content and in Steam trading threads, not on every video. To see
-> that it is working, open the toolbar popup: **Checked** counts every
-> comment it read on the page, and **Flagged** stays at 0 on a clean thread.
+> that it is working, open the toolbar popup: **Accounts checked** counts
+> every commenter it read on the page, and **Flagged** stays at 0 on a clean
+> thread.
 
 **Contents:**
 [What's new in v1.2.0](#whats-new-in-v120) ·
@@ -64,11 +73,13 @@ Release notes for every version are in [CHANGELOG.md](CHANGELOG.md).
   hidden**, with **Show anyway** and **Not a scam** buttons. Nothing is
   removed from the page, other flagged comments stay visible with their
   badge, and **Collapse likely scams** in the popup turns folding off.
-- **Click-Guard.** Clicking a link inside a red or scam-pattern comment opens
-  an inline **Check this link** bar first. It names the real destination,
-  and the lookalike or the text-vs-destination mismatch when that is the
-  evidence, with **Open anyway** and **Cancel**. Links in those comments get
-  a faint amber outline.
+- **Click-Guard.** Clicking a link that leaves the site from inside a red or
+  scam-pattern comment (middle-click and Ctrl / Cmd-click included) opens an
+  inline **Check this link** bar first. It names the real destination,
+  redirectors unwrapped, and the lookalike or text-vs-destination mismatch
+  when that is the evidence, with **Open anyway** and **Cancel**. Those links
+  get a faint amber outline. The commenter's name, timestamps and in-site
+  mentions behave as usual.
 - **Copy notices.** Copying a handle or link out of such a comment shows
   "Copied from a flagged comment — verify handles and links first." for a
   few seconds. Copying is never blocked or changed.
@@ -242,8 +253,9 @@ Click the toolbar icon to open the popup. The header shows whether it is
 active on the current site, with a switch to turn it off for that site only.
 Below that:
 
-- **Checked / Flagged:** comments read on this page and how many accounts are
-  flagged, with a "likely automated · caution" breakdown when any are.
+- **Accounts checked / Flagged:** commenters read on this page and how many
+  of them are flagged, with a "likely automated · caution" breakdown when any
+  are.
 - **This month:** local totals of comments checked, scams flagged and
   comments hidden, with a **Reset** button.
 - A one-line privacy note linking to [PRIVACY.md](PRIVACY.md).
@@ -273,14 +285,14 @@ Below that:
 
 **Why does every page say 0 Flagged?** That's expected. Most threads are
 clean, and Spambot Guard only flags strong signals, never just because a
-handle has digits or a comment uses emoji. If **Checked** is above 0, it is
+handle has digits or a comment uses emoji. If **Accounts checked** is above 0, it is
 working. Set **Badges** to **All** to see a ✓ on every account it checked.
 
 **The popup says "Not active on this page" or "Reload the tab to start
 scanning".** Either the tab isn't one of the five supported sites, or it was
 already open when you installed the extension. Reload the tab.
 
-**Checked stays at 0 on a supported site.** Scroll down until the comments
+**Accounts checked stays at 0 on a supported site.** Scroll down until the comments
 load: most sites only load them when you reach them. On X, sign in, because
 logged-out X hides most replies. If it still shows 0, the site may have
 changed its page layout. Open **Advanced → Check for fixes** and reload the

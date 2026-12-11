@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const store: Record<string, unknown> = {};
@@ -25,6 +26,8 @@ const {
 } = await import('../src/utils/local-state');
 const { applyTrustedAccounts, isHiddenAccount } = await import('../src/content/account-choices');
 const { runDetection } = await import('../src/core');
+const { renderDetails, TRUSTED_TEXT } = await import('../src/content/ui/details');
+const { monthlyCounter } = await import('../src/content/monthly-counter');
 
 beforeEach(() => {
   for (const key of Object.keys(store)) delete store[key];
@@ -60,6 +63,23 @@ describe('local account choices', () => {
     expect(map.get('helper')!.trustScore).toBeLessThan(70);
   });
 
+  it("a trusted account's details say it is trusted, never that its checks found nothing", () => {
+    const raw = runDetection({
+      username: '@helper',
+      content: 'Verify paypal.com',
+      links: [{ text: 'paypal.com', href: 'https://evil.example/login' }],
+      platform: 'youtube',
+      url: 'x',
+    });
+    const trusted = applyTrustedAccounts(new Map([['helper', raw]]), { trusted: ['youtube:helper'], hidden: [] }).get('helper')!;
+    expect(trusted.checkSummary).toBeUndefined();
+    const box = document.createElement('div');
+    box.append(renderDetails(trusted, { showSourceContext: false }));
+    expect(box.textContent).toContain(TRUSTED_TEXT);
+    expect(box.textContent).not.toContain('0 signals');
+    expect(box.textContent).not.toContain('No scam or bot signals detected');
+  });
+
   it('hidden choices remain platform-scoped', () => {
     const choices = { trusted: [], hidden: ['reddit:helper'] };
     expect(isHiddenAccount({ platform: 'reddit', username: '@Helper' }, choices)).toBe(true);
@@ -75,6 +95,36 @@ describe('monthly local counters', () => {
     await addMonthlyStats({ checked: 12, scamsFlagged: 2, hidden: 1 }, december);
     await addMonthlyStats({ checked: 3, scamsFlagged: 1, hidden: 2 }, december);
     expect(store[MONTHLY_STATS_KEY]).toEqual({ month: '2026-12', checked: 15, scamsFlagged: 3, hidden: 3 });
+  });
+
+  it('overlapping updates never drop an increment', async () => {
+    await Promise.all([
+      addMonthlyStats({ checked: 5, scamsFlagged: 1 }, december),
+      addMonthlyStats({ checked: 7, hidden: 2 }, december),
+      addMonthlyStats({ checked: 1 }, december),
+    ]);
+    expect(store[MONTHLY_STATS_KEY]).toEqual({ month: '2026-12', checked: 13, scamsFlagged: 1, hidden: 2 });
+  });
+
+  it('a failed write does not block later updates', async () => {
+    const storage = (await import('wxt/browser')).browser.storage.local;
+    const set = vi.spyOn(storage, 'set').mockRejectedValueOnce(new Error('quota'));
+    await expect(addMonthlyStats({ checked: 1 }, december)).rejects.toThrow('quota');
+    await addMonthlyStats({ checked: 2 }, december);
+    expect(store[MONTHLY_STATS_KEY]).toMatchObject({ checked: 2 });
+    set.mockRestore();
+  });
+
+  it('counts each comment once per page, however often the scanner re-reads it', () => {
+    const counter = monthlyCounter();
+    const comment = (username: string, content: string, scam = false, hidden = false) => ({ data: { username, content }, scam, hidden });
+    expect(counter.count([comment('a', 'hi'), comment('b', 'scam', true, true)])).toEqual({ checked: 2, scamsFlagged: 1, hidden: 1 });
+    // Same comments re-read after replies expanded, plus one new comment.
+    expect(counter.count([comment('a', 'hi'), comment('b', 'scam', true, true), comment('c', 'new')])).toEqual({ checked: 1, scamsFlagged: 0, hidden: 0 });
+    // A comment that only later became a hidden scam (coordination found it) counts for those then.
+    expect(counter.count([comment('a', 'hi', true, true)])).toEqual({ checked: 0, scamsFlagged: 1, hidden: 1 });
+    counter.reset();
+    expect(counter.count([comment('a', 'hi')])).toEqual({ checked: 1, scamsFlagged: 0, hidden: 0 });
   });
 
   it('starts clean at the next local calendar month', async () => {

@@ -252,29 +252,33 @@ function init(): void {
   $('refresh-btn').addEventListener('click', async () => {
     const button = $<HTMLButtonElement>('refresh-btn');
     button.disabled = true;
-    await configManager.refreshConfig();
-    await showConfigStatus();
-    button.disabled = false;
+    try {
+      await configManager.refreshConfig();
+      await showConfigStatus();
+    } catch (error) {
+      warn('Selector refresh failed:', error);
+    } finally {
+      button.disabled = false;
+    }
   });
-  $('monthly-reset').addEventListener('click', async () => {
+  const updateLocalState = (change: () => Promise<void>) => () =>
+    void change().then(renderLocalState, (error) => warn('Failed to update local data:', error));
+  $('monthly-reset').addEventListener('click', updateLocalState(async () => {
     monthly = await resetMonthlyStats();
-    renderLocalState();
-  });
-  $('clear-trusted').addEventListener('click', async () => {
+  }));
+  $('clear-trusted').addEventListener('click', updateLocalState(async () => {
     accountChoices = await clearAccountChoices('trusted');
-    renderLocalState();
-  });
-  $('clear-hidden').addEventListener('click', async () => {
+  }));
+  $('clear-hidden').addEventListener('click', updateLocalState(async () => {
     accountChoices = await clearAccountChoices('hidden');
-    renderLocalState();
-  });
+  }));
 
   void (async () => {
     [settings, monthly, accountChoices] = await Promise.all([loadSettings(), loadMonthlyStats(), loadAccountChoices()]);
     await themeReady;
     render();
     await Promise.all([loadStats(), prepareSnapshot(), showConfigStatus()]);
-  })();
+  })().catch((error) => warn('Popup failed to load:', error));
 }
 
 init();

@@ -618,8 +618,8 @@ function detectBurstActivity(
 /**
  * Similarity checks one account's comments may cost. Pairs are visited
  * nearest-first, so every pair of an account with up to ~60 comments is
- * still checked; a page where one account posts hundreds of distinct
- * comments can no longer stall the tab.
+ * still checked, and one account posting hundreds of distinct comments
+ * can't stall the tab.
  */
 export const MAX_PAIR_CHECKS_PER_AUTHOR = 2_000;
 

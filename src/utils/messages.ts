@@ -8,6 +8,8 @@ export const MESSAGE = {
   pageSnapshot: 'spambotGuard:getPageSnapshot',
   /** tab → background: flagged accounts on the page and their worst level ("high" | "medium"), for the toolbar badge. */
   flaggedCount: 'spambotGuard:flaggedCount',
+  /** tab → background: newly counted comments for this month's local totals. */
+  monthlyStats: 'spambotGuard:monthlyStats',
 } as const;
 
 export type MessageType = (typeof MESSAGE)[keyof typeof MESSAGE];

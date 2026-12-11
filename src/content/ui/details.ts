@@ -9,14 +9,16 @@ import { icon } from './icons';
 
 /** Unflagged accounts get a neutral ✓ icon, never a "100" that reads as a vouch. */
 export const CLEAR_TOOLTIP_TEXT = 'No scam or bot signals detected';
+/** A trusted account's flags are hidden, not absent, so it never gets the clear text. */
+export const TRUSTED_TEXT = 'Trusted by you. Its signals are hidden on this browser.';
 
 /** Plain-language categories over flag prefixes, most severe first. */
 const CATEGORIES: Array<[string, string[]]> = [
   ['Scam link', ['Lookalike', 'Disguised link', 'Coordinated domain push', 'Coordinated link sharing']],
-  ['Crypto / money scam', ['Wallet drainer', 'Investment testimonial', 'Payout shill', 'Recovery scam']],
+  ['Crypto / money scam', ['Wallet drainer', 'Investment testimonial', 'Payout shill', 'Recovery scam', 'Repeated-advisor', 'Finance/crypto destination']],
   ['Impersonator', ['Creator impersonation', 'Creator lookalike', 'Fake support account']],
   ['Off-platform contact', ['Contact handoff', 'Link-in-bio lure', 'Fake giveaway handoff', 'Adult profile lure']],
-  ['Bot swarm', ['Near-identical', 'Reply swarm', 'Vouching reply chain', 'Burst activity', 'Suspicious username clustering', 'Coordinated']],
+  ['Bot swarm', ['Near-identical', 'Reply swarm', 'Cross-account vouching', 'Burst activity', 'Suspicious username clustering', 'Coordinated']],
 ];
 const FALLBACK_CATEGORY = 'Bot-like account';
 const MAX_CHIPS = 3;
@@ -143,7 +145,7 @@ export function renderDetails(result: DetectionResult, options: DetailsOptions):
   const pageFlags = options.pageContext ? result.flags.filter(isPageFlag).map((f) => f.slice(6)) : [];
 
   if (isClearResult({ ...result, flags: own })) {
-    out.append(el('div', 'muted', CLEAR_TOOLTIP_TEXT));
+    out.append(el('div', 'muted', result.reason === TRUSTED_TEXT ? TRUSTED_TEXT : CLEAR_TOOLTIP_TEXT));
     const checks = checkSummaryLines(result);
     if (checks.length > 0) {
       out.append(el('div', 'heading', 'CHECKS EVALUATED'));

@@ -1,11 +1,15 @@
 /**
  * Local interaction guardrails for comments the engine already flagged.
- * Link clicks get an explicit confirmation; copy is never prevented or
- * modified, only followed by a short notice. No new detection happens here.
+ * Clicks on links that leave the site get an explicit confirmation; copy is
+ * never prevented or modified, only followed by a short notice. No new
+ * detection happens here.
  */
 import { SCAM_FAMILY_FLAGS } from '../../core';
+import { PLATFORMS } from '../../platforms';
 import type { DetectionResult } from '../../types';
+import { getPlatform, matchesHost } from '../../utils/dom-helpers';
 import { evidenceSummary, isFlagged } from './details';
+import { linkTarget } from './links';
 import { createHost } from './shadow';
 import { THEME_CSS } from './theme';
 
@@ -62,11 +66,25 @@ function restoreHighlight(link: HTMLElement): void {
   highlighted.delete(link);
 }
 
+/**
+ * Only links that leave the site are guarded. A flagged comment's author
+ * name, timestamp, hashtags and @mentions point back at the platform itself.
+ * X's t.co wrapper is not one of X's hosts, so its links stay guarded.
+ */
+export function leavesSite(anchor: HTMLAnchorElement): boolean {
+  const target = linkTarget(anchor.getAttribute('href') ?? '');
+  if (!target) return false;
+  const platform = getPlatform(location.href);
+  const own = platform === 'unknown' ? [location.hostname] : PLATFORMS[platform].hosts;
+  return !matchesHost(target, own.filter(Boolean));
+}
+
 /** Link cues are safe to highlight with inline styles: no host text or DOM structure changes. */
 function syncHighlights(): void {
   const wanted = new Set<HTMLElement>();
   for (const root of protectedComments.keys()) {
-    for (const link of root.querySelectorAll<HTMLElement>('a[href]')) {
+    for (const link of root.querySelectorAll<HTMLAnchorElement>('a[href]')) {
+      if (!leavesSite(link)) continue;
       wanted.add(link);
       if (highlighted.has(link)) continue;
       highlighted.set(link, {
@@ -86,11 +104,13 @@ export function protectsLinks(result: DetectionResult): boolean {
   return result.suspicionLevel === 'high' || result.flags.some((flag) => SCAM_FAMILY_FLAGS.some((family) => flag.startsWith(family)));
 }
 
+/** The real destination host, with redirectors (youtube.com/redirect…) unwrapped. */
 function hostOf(href: string): string {
+  const target = linkTarget(href) ?? href;
   try {
-    return new URL(href, location.href).hostname || href;
+    return new URL(target, location.href).hostname.replace(/^www\./, '') || target;
   } catch {
-    return href;
+    return target;
   }
 }
 
@@ -100,11 +120,15 @@ export function linkRisk(result: DetectionResult, href: string): string {
   const disguised = result.flags.find((flag) => flag.startsWith('Disguised link'))?.match(/shows ([^,]+), opens ([^)]+)/);
   if (disguised) return `Link text says ${disguised[1]}, but the real destination is ${disguised[2]}.`;
   const lookalike = result.flags.find((flag) => flag.startsWith('Lookalike'))?.match(/\(([^)]+)\)/);
-  if (lookalike) return `Possible lookalike domain: ${lookalike[1]}. Real destination: ${destination}.`;
-  if (result.flags.some((flag) => /Contact handoff|Link-in-bio|giveaway|Adult profile lure/.test(flag))) {
-    return `Off-platform lure in a flagged comment. Destination: ${destination}.`;
+  if (lookalike) {
+    return lookalike[1] === destination
+      ? `Possible lookalike domain: ${destination}.`
+      : `Possible lookalike domain: ${lookalike[1]}. This link opens ${destination}.`;
   }
-  return `Link inside a high-risk flagged comment. Destination: ${destination}.`;
+  if (result.flags.some((flag) => /Contact handoff|Link-in-bio|giveaway|Adult profile lure/.test(flag))) {
+    return `This comment tries to move people off-site. The link opens ${destination}.`;
+  }
+  return `This comment was flagged as high risk. The link opens ${destination}.`;
 }
 
 function entryFor(node: Node | null): [HTMLElement, DetectionResult] | undefined {
@@ -123,7 +147,7 @@ function removeConfirmation(root: HTMLElement): void {
   confirmations.delete(root);
 }
 
-function confirmLink(root: HTMLElement, result: DetectionResult, anchor: HTMLAnchorElement): void {
+function confirmLink(root: HTMLElement, result: DetectionResult, anchor: HTMLAnchorElement, newTab: boolean): void {
   removeConfirmation(root);
   const { host, root: shadow } = createHost(PROTECTION_TAG, CSS);
   const row = document.createElement('div');
@@ -140,6 +164,11 @@ function confirmLink(root: HTMLElement, result: DetectionResult, anchor: HTMLAnc
   open.addEventListener('click', (event) => {
     event.stopPropagation();
     removeConfirmation(root);
+    // A synthetic click drops Ctrl / Cmd / Shift / middle-button, so new-tab intent is replayed explicitly.
+    if (newTab) {
+      window.open(anchor.href, '_blank', 'noopener,noreferrer');
+      return;
+    }
     if (!anchor.isConnected) return;
     bypassOnce.add(anchor);
     anchor.click();
@@ -179,16 +208,21 @@ function showCopyNotice(root: HTMLElement, result: DetectionResult): void {
 function listen(): void {
   if (listening) return;
   listening = true;
-  addEventListener('click', (event) => {
+  const guard = (event: MouseEvent) => {
+    if (event.type === 'auxclick' && event.button !== 1) return;
     const anchor = anchorFrom(event);
     if (!anchor) return;
     if (bypassOnce.delete(anchor)) return;
     const entry = entryFor(anchor);
-    if (!entry) return;
+    if (!entry || !leavesSite(anchor)) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    confirmLink(entry[0], entry[1], anchor);
-  }, true);
+    const newTab = event.button === 1 || event.ctrlKey || event.metaKey || event.shiftKey;
+    confirmLink(entry[0], entry[1], anchor, newTab);
+  };
+  addEventListener('click', guard, true);
+  // Middle-click opens a tab without ever firing `click`.
+  addEventListener('auxclick', guard, true);
   document.addEventListener('copy', () => {
     const selection = getSelection();
     const copied = selection?.toString() ?? '';

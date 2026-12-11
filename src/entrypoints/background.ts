@@ -1,5 +1,6 @@
 import { browser } from 'wxt/browser';
 import { defineBackground } from 'wxt/sandbox';
+import { addMonthlyStats } from '../utils/local-state';
 import { debug, warn } from '../utils/logger';
 import { isMessage, MESSAGE } from '../utils/messages';
 import { fetchRemoteConfigDirect, isFetchConfigRequest, RemoteConfigFetchError, type FetchConfigResponse } from '../utils/remote-config';
@@ -31,6 +32,11 @@ export default defineBackground(() => {
         if (count > 0) action.setBadgeBackgroundColor({ tabId, color }).catch(() => {});
         action.setBadgeText({ tabId, text: count > 0 ? String(count) : '' }).catch(() => {});
       }
+      return undefined;
+    }
+    if (isMessage(message, MESSAGE.monthlyStats)) {
+      const { checked, scamsFlagged, hidden } = message;
+      addMonthlyStats({ checked: Number(checked), scamsFlagged: Number(scamsFlagged), hidden: Number(hidden) }).catch((error) => warn('Failed to update monthly counters:', error));
       return undefined;
     }
     // Content scripts fetch through here: they inherit the host page's CORS

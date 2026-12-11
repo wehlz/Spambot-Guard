@@ -34,8 +34,7 @@ function scorePage(batch: ExtractedData[], platform: string, primary?: Detection
 
 const trust = (map: Map<string, DetectionResult>, user: string) => map.get(user)!.trustScore;
 
-// ---------------------------------------------------------------------------
-describe('Area 1 — timing never flags normal humans', () => {
+describe('timing never flags normal humans', () => {
   it('busy X thread: 6 distinct humans replying within 50 s all stay green', () => {
     const texts = [
       'Congrats on the launch, the onboarding flow is really smooth.',
@@ -94,8 +93,7 @@ describe('Area 1 — timing never flags normal humans', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-describe('Area 2 — normalization', () => {
+describe('normalization', () => {
   it('folds stylized letters, homoglyphs and zero-width characters', () => {
     expect(normalizeText('𝐂𝐡𝐞𝐜𝐤 𝓂𝓎 ｂｉｏ')).toBe('check my bio');
     expect(normalizeText('сhеck mу bіo')).toBe('check my bio'); // Cyrillic с е у і
@@ -110,7 +108,7 @@ describe('Area 2 — normalization', () => {
   });
 });
 
-describe('Area 2 — modern scams turn red', () => {
+describe('modern scams turn red', () => {
   it('YouTube Telegram investment reply chain: scammers are red, cue-free replies stay untouched', () => {
     const thread = { threadId: 't1' };
     const batch = [
@@ -177,8 +175,7 @@ describe('Area 2 — modern scams turn red', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-describe('Area 2 — hard negatives stay green', () => {
+describe('hard negatives stay green', () => {
   it.each([
     'Telegram just rolled out stories, kind of copying Instagram again.',
     'I moved my family chat from WhatsApp to Signal last year, way better.',

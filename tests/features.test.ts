@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { restoreAll, syncCollapsed } from '../src/content/ui/collapse';
+import { restoreAll, syncCollapsed, unreveal } from '../src/content/ui/collapse';
 import { renderDetails } from '../src/content/ui/details';
 import { renderInlineBadges, setBadgeOptions } from '../src/content/ui/inline-badge';
 import { linkTarget } from '../src/content/ui/links';
@@ -108,6 +108,19 @@ describe('collapse likely scams', () => {
     expect(comment.style.getPropertyValue('display')).toBe(''); // revealed stays revealed
   });
 
+  it('an explicit hide folds a comment the user had revealed, labeled as their choice', () => {
+    document.body.innerHTML = '<div id="c">scam</div>';
+    const comment = document.getElementById('c')!;
+    syncCollapsed(new Map([[comment, 'Contact handoff']]));
+    shadow(comment.previousElementSibling!)!.querySelector('button')!.click();
+    unreveal([comment]);
+    syncCollapsed(new Map([[comment, { reason: '', label: 'Hidden by you' }]]));
+    expect(comment.style.getPropertyValue('display')).toBe('none');
+    const bar = shadow(comment.previousElementSibling!)!;
+    expect(bar.querySelector('b')!.textContent).toBe('Hidden by you');
+    expect(bar.textContent).not.toContain('Likely scam');
+  });
+
   it('unfolds when the comment no longer qualifies (setting off, comment edited)', () => {
     document.body.innerHTML = '<div id="c">scam</div>';
     const comment = document.getElementById('c')!;
@@ -190,9 +203,86 @@ describe('flagged-comment interaction protection', () => {
 
   it('plainly names lookalike risk and the actual destination', () => {
     const result = runDetection({ username: '@trader', content: 'steamcomrnunity.com/trade', platform: 'steam', url: 'x' });
-    expect(linkRisk(result, 'https://steamcomrnunity.com/trade')).toBe(
-      'Possible lookalike domain: steamcomrnunity.com. Real destination: steamcomrnunity.com.',
+    expect(linkRisk(result, 'https://steamcomrnunity.com/trade')).toBe('Possible lookalike domain: steamcomrnunity.com.');
+    expect(linkRisk(result, 'https://www.steamcomrnunity.com/trade')).toBe('Possible lookalike domain: steamcomrnunity.com.');
+    expect(linkRisk(result, 'https://other.example/x')).toBe(
+      'Possible lookalike domain: steamcomrnunity.com. This link opens other.example.',
     );
+  });
+
+  it('names the real destination behind a redirector, not the redirector', () => {
+    const result = { flags: ['Contact handoff (telegram)'] } as unknown as ReturnType<typeof runDetection>;
+    expect(linkRisk(result, 'https://www.youtube.com/redirect?q=https%3A%2F%2Ft.me%2Fhelpdesk_real')).toBe(
+      'This comment tries to move people off-site. The link opens t.me.',
+    );
+  });
+
+  describe('only links that leave the site are guarded', () => {
+    const page = `
+      <ytd-comment-thread-renderer id="comment">
+        <a id="author-text" href="/@helper">@helper</a>
+        <a id="time" href="/watch?v=abc&lc=1">2 hours ago</a>
+        <yt-formatted-string id="content-text">
+          see <a id="mention" href="/@friend">@friend</a> at <a id="seek" href="/watch?v=abc&t=91">1:31</a>
+          then <a id="out" href="https://www.youtube.com/redirect?q=https%3A%2F%2Fevil.example%2Flogin">paypal.com</a>
+        </yt-formatted-string>
+      </ytd-comment-thread-renderer>`;
+    const setup = () => {
+      setUrl('https://www.youtube.com/watch?v=abc');
+      document.body.innerHTML = page;
+      const root = document.getElementById('comment')!;
+      syncProtection([{ root, result: disguised() }]);
+      return root;
+    };
+    const press = (id: string, init: MouseEventInit = {}, type = 'click') => {
+      const event = new MouseEvent(type, { bubbles: true, cancelable: true, ...init });
+      document.getElementById(id)!.dispatchEvent(event);
+      return event;
+    };
+
+    it.each(['author-text', 'time', 'mention', 'seek'])('same-site link #%s is left alone', (id) => {
+      setup();
+      expect(press(id).defaultPrevented).toBe(false);
+      expect(document.getElementById(id)!.hasAttribute('data-spambot-guard-evidence')).toBe(false);
+      expect(document.querySelector('sg-protection')).toBeNull();
+    });
+
+    it('an off-site link behind a redirector is outlined and guarded', () => {
+      setup();
+      expect(document.getElementById('out')!.hasAttribute('data-spambot-guard-evidence')).toBe(true);
+      expect(press('out').defaultPrevented).toBe(true);
+      expect(document.querySelector('sg-protection')).not.toBeNull();
+    });
+
+    it('middle-click is guarded too, and Open anyway keeps the new-tab intent', () => {
+      setup();
+      const open = vi.spyOn(window, 'open').mockReturnValue(null);
+      expect(press('out', { button: 1 }, 'auxclick').defaultPrevented).toBe(true);
+      shadow(document.querySelector('sg-protection')!)!.querySelector('button')!.click();
+      expect(open).toHaveBeenCalledWith(
+        'https://www.youtube.com/redirect?q=https%3A%2F%2Fevil.example%2Flogin',
+        '_blank',
+        'noopener,noreferrer',
+      );
+      open.mockRestore();
+    });
+
+    it('Ctrl / Cmd-click opens a new tab after confirmation instead of navigating this one', () => {
+      setup();
+      const open = vi.spyOn(window, 'open').mockReturnValue(null);
+      const followed = vi.fn((event: Event) => event.preventDefault());
+      document.getElementById('out')!.addEventListener('click', followed);
+      expect(press('out', { ctrlKey: true }).defaultPrevented).toBe(true);
+      shadow(document.querySelector('sg-protection')!)!.querySelector('button')!.click();
+      expect(open).toHaveBeenCalledOnce();
+      expect(followed).not.toHaveBeenCalled();
+      open.mockRestore();
+    });
+
+    it('a right-button auxclick is ignored', () => {
+      setup();
+      expect(press('out', { button: 2 }, 'auxclick').defaultPrevented).toBe(false);
+    });
   });
 });
 

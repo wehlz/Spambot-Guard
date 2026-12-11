@@ -20,7 +20,6 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-// ---------------------------------------------------------------------------
 describe('serialTask: scans requested mid-scan are queued, not dropped', () => {
   it('a burst of requests during a run collapses into exactly one follow-up', async () => {
     let calls = 0;
@@ -60,7 +59,6 @@ describe('serialTask: scans requested mid-scan are queued, not dropped', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
 function ytThread(i: number, replies: string[] = []): string {
   const reply = (r: string, j: number) => `
     <ytd-comment-view-model>

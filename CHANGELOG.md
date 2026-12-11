@@ -15,25 +15,34 @@ stays `1.1.5` on this branch until the release is cut.
   off-platform contact handoff, wallet drainer or fake-support threat) is
   folded behind **Likely scam hidden** with **Show anyway** and **Not a
   scam**. Other flagged comments stay visible with their badge.
-- **Click-Guard.** A link click inside a red or scam-pattern comment first
-  shows an inline **Check this link** bar naming the real destination (and
-  the lookalike or text-vs-destination mismatch when that is the evidence),
-  with **Open anyway** and **Cancel**. Links in those comments get a faint
-  amber outline.
+- **Click-Guard.** Clicking a link that leaves the site from inside a red or
+  scam-pattern comment first shows an inline **Check this link** bar naming
+  the real destination, with redirectors unwrapped (and the lookalike or
+  text-vs-destination mismatch when that is the evidence), with **Open
+  anyway** and **Cancel**. Middle-click and Ctrl / Cmd / Shift-click are
+  guarded too, and **Open anyway** keeps the new-tab intent. Those links get
+  a faint amber outline; author names, timestamps and in-site mentions are
+  left alone.
 - **Copy notices.** Copying a handle or link from such a comment shows
   "Copied from a flagged comment — verify handles and links first." for 3.5
   seconds. Copying is never blocked or modified.
 - **Evidence UI.** The details panel lists **Matched evidence** (every flag
   that fired); folded comments and the Click-Guard bar show a one-line
-  evidence summary.
+  evidence summary. Cross-account vouching, repeated-advisor and finance
+  destination flags get their proper reason chip instead of "Bot-like
+  account".
 - **Local allow / hide controls.** **Not a scam (trust account)** and **Hide
   this account** in the details panel, and **Not a scam** on folded comments.
   Choices are stored in `storage.local` only, change what you see but never
   the scoring, and can be cleared in the popup under **Advanced → Local
-  account choices**.
+  account choices**. Hiding an account also folds comments you had revealed
+  with **Show anyway**, labelled **Hidden by you**; a trusted account's
+  details say so instead of claiming nothing was found.
 - **Monthly counters.** The popup shows this month's local totals (comments
-  checked, scams flagged, comments hidden) with **Reset**. No usernames or
-  page details are stored with them.
+  checked, scams flagged, comments hidden) with **Reset**. Each comment is
+  counted once per page view, and updates from several tabs are serialized
+  in the background worker so none are lost. No usernames or page details
+  are stored with them.
 
 ### Detection
 
