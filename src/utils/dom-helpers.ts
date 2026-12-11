@@ -1,13 +1,5 @@
+import { PLATFORMS, PLATFORM_IDS } from '../platforms';
 import type { SupportedPlatform } from '../types';
-
-/** Registrable domains per platform (subdomains match too). */
-export const PLATFORM_HOSTS: Record<Exclude<SupportedPlatform, 'unknown'>, string[]> = {
-  youtube: ['youtube.com', 'youtu.be'],
-  reddit: ['reddit.com'],
-  twitter: ['twitter.com', 'x.com'],
-  tiktok: ['tiktok.com'],
-  steam: ['steamcommunity.com', 'steampowered.com'],
-};
 
 /**
  * True when the URL's hostname is one of `hosts` or a subdomain of one.
@@ -24,8 +16,8 @@ export function matchesHost(url: string, hosts: readonly string[]): boolean {
 }
 
 export function getPlatform(url: string): SupportedPlatform {
-  for (const [platform, hosts] of Object.entries(PLATFORM_HOSTS)) {
-    if (matchesHost(url, hosts)) return platform as SupportedPlatform;
+  for (const platform of PLATFORM_IDS) {
+    if (matchesHost(url, PLATFORMS[platform].hosts)) return platform;
   }
   return 'unknown';
 }

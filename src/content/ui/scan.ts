@@ -5,78 +5,11 @@
  * only reads comments that are new or changed.
  */
 import { normalizeUsername, scoreComments } from '../../core';
-import type { DetectionResult, ExtractedData, InlineScanRule } from '../../types';
+import { PLATFORMS } from '../../platforms';
+import type { DetectionResult, ExtractedData, InlineScanRule, Platform } from '../../types';
 import { isStaleNode, ownQuery, visibleText } from '../../utils/dom-helpers';
-import { AUTHOR_HEADER as X_AUTHOR_HEADER, xHandle } from '../subject/twitter';
+import { xHandle } from '../subject/twitter';
 import { commentLinks } from './links';
-
-/**
- * Built-in comment rules per platform, tried in order. Remote hotfix rules
- * are only a fallback, used when these find no comments at all.
- */
-export const COMMENT_SCAN_RULES: Record<string, InlineScanRule[]> = {
-  youtube: [
-    {
-      // ytd-comment-renderer: the legacy DOM some logged-out sessions still get.
-      root: 'ytd-comment-thread-renderer, ytd-comment-view-model, ytd-comment-renderer',
-      username: '#author-text, a#author-text, #author-text span, h3 a[href*="/@"], a[href*="/@"]',
-      content: '#content-text, yt-formatted-string#content-text',
-      timestamp: '#published-time-text a, #published-time-text, .published-time-text a',
-    },
-  ],
-  reddit: [
-    {
-      root: 'shreddit-comment',
-      username: 'a[href^="/user/"], a[href*="/user/"], [slot="commentMeta"] a, faceplate-tracker a',
-      usernameAttr: 'author',
-      content: '[slot="comment"], [id$="-comment-rtjson-content"], [id*="-post-rtjson-content"], .md',
-      timestamp: 'time, faceplate-timeago',
-    },
-    { root: '.comment', username: 'a.author', content: '.usertext-body .md, .usertext-body', timestamp: 'time' },
-    {
-      root: '.Comment, [data-testid="comment"]',
-      username: 'a.author, a[href*="/user/"]',
-      content: '.md, [data-testid="comment"] p, .RichTextJSON-root',
-      timestamp: 'time, a time',
-    },
-  ],
-  twitter: [
-    {
-      root: 'article[data-testid="tweet"]',
-      // The first profile link shows the display name; its href is /handle.
-      username: '[data-testid="User-Name"] a[href^="/"]',
-      usernameFromHref: true,
-      content: '[data-testid="tweetText"]',
-      timestamp: 'time',
-      authorHeader: X_AUTHOR_HEADER,
-    },
-  ],
-  tiktok: [
-    {
-      root: '[data-e2e="comment-item"], [class*="CommentItem"]',
-      username: '[data-e2e="comment-username"], [data-e2e="comment-username-1"], a[href^="/@"]',
-      content: '[data-e2e="comment-level-1"], [data-e2e="comment-text"]',
-      timestamp: '[data-e2e="comment-time"], span[data-e2e*="time"]',
-    },
-  ],
-  steam: [
-    {
-      root: '.commentthread_comment, .commentthread_comment_container',
-      username: '.commentthread_author_link, a.commentthread_author_link',
-      content: '.commentthread_comment_text, .commenttext',
-      timestamp: '.commentthread_comment_timestamp, .comment_date',
-    },
-  ],
-};
-
-/** Username nodes outside comment roots (video owner, profile name). */
-export const USERNAME_FALLBACKS: Record<string, string[]> = {
-  youtube: ['#owner-name a', 'ytd-video-owner-renderer ytd-channel-name a', 'ytd-channel-name a', '#channel-name a'],
-  reddit: ['a.author'],
-  twitter: ['[data-testid="User-Name"] a'],
-  tiktok: ['[data-e2e="browse-username"]', '[data-e2e="channel-title"]'],
-  steam: ['.profile_actual_name', '.actual_persona_name'],
-};
 
 /** Guards against pathological pages; real threads are scanned in full. */
 const SAFETY_LIMIT = 5_000;
@@ -101,7 +34,7 @@ export function resetScan(): void {
 }
 
 export function usernameFallbacks(platform: string): string[] {
-  return [...(USERNAME_FALLBACKS[platform] ?? []), ...remoteFallbacks];
+  return [...(PLATFORMS[platform as Platform]?.usernameFallbacks ?? []), ...remoteFallbacks];
 }
 
 export interface ScanEntry {
@@ -155,7 +88,7 @@ export function invalidateScan(nodes: Iterable<Node>): void {
 export function scanPage(platform: string): ScanEntry[] {
   const out: ScanEntry[] = [];
   const url = location.href;
-  for (const rule of [...(COMMENT_SCAN_RULES[platform] ?? []), ...remoteRules]) {
+  for (const rule of [...(PLATFORMS[platform as Platform]?.commentRules ?? []), ...remoteRules]) {
     let roots: NodeListOf<Element>;
     try {
       roots = document.querySelectorAll(rule.root);

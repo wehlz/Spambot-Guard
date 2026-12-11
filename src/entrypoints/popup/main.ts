@@ -6,7 +6,8 @@ import { browser } from 'wxt/browser';
 import { configManager } from '../../content/config-manager';
 import { HIGH_SUSPICION_LABEL } from '../../core/scorer';
 import { isPageSnapshot } from '../../core/snapshot';
-import type { ExtensionSettings } from '../../types';
+import { PLATFORMS, PLATFORM_IDS } from '../../platforms';
+import type { ExtensionSettings, Platform } from '../../types';
 import { getPlatform } from '../../utils/dom-helpers';
 import { DONATION_LINKS } from '../../utils/donations';
 import { warn } from '../../utils/logger';
@@ -49,8 +50,9 @@ const themeReady = (async () => {
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const toggles = ['enabled', 'collapseScams', 'showSourceContext', 'coordinatedDetection'] as const;
-const SITE_NAMES: Record<string, string> = { youtube: 'YouTube', reddit: 'Reddit', twitter: 'X', tiktok: 'TikTok', steam: 'Steam' };
-const SUPPORTED = 'YouTube, Reddit, X, TikTok or Steam';
+const siteName = (id: string): string => PLATFORMS[id as Platform]?.displayName ?? id;
+const supportedNames = PLATFORM_IDS.map((id) => PLATFORMS[id].displayName);
+const SUPPORTED = `${supportedNames.slice(0, -1).join(', ')} or ${supportedNames.at(-1)}`;
 
 let settings: ExtensionSettings;
 let platform = '';
@@ -91,7 +93,7 @@ function render(): void {
   for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="badges"]')) radio.checked = radio.value === badges;
   for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="appearance"]')) radio.checked = radio.value === settings.appearance;
   applyAppearance(settings.appearance);
-  const site = SITE_NAMES[platform] ?? platform;
+  const site = siteName(platform);
   const siteOn = !settings.disabledSites.includes(platform);
   if (platform) {
     $('site-row').hidden = false;
@@ -135,7 +137,7 @@ function renderMetrics(): void {
       : needsReload
         ? 'Tabs opened before Spambot Guard was installed need one refresh.'
         : platform
-          ? `Off on ${SITE_NAMES[platform] ?? platform}. Use the switch above to check this site.`
+          ? `Off on ${siteName(platform)}. Use the switch above to check this site.`
           : `Open a comment thread on ${SUPPORTED} to see results here.`;
     return;
   }

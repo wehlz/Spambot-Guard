@@ -46,6 +46,21 @@ jobs:
       - name: Build Firefox (MV2)
         run: npm run build:firefox
 
+      - name: Manifest permission lock (v1.1.5)
+        if: matrix.node == 22
+        run: npx vitest run tests/manifest-permissions.test.ts
+
+      # The unpacked Chrome tree must be identical across two production builds.
+      - name: Chrome reproducible build parity
+        if: matrix.node == 22
+        run: |
+          FIRST="$RUNNER_TEMP/chrome-first"
+          rm -rf "$FIRST"
+          cp -a dist/chrome-mv3 "$FIRST"
+          npm run build
+          diff -r "$FIRST" dist/chrome-mv3
+          echo "second Chrome build matches dist/chrome-mv3"
+
       # The same validator AMO runs on upload. Any error, warning or notice fails.
       - name: Lint Firefox build (web-ext)
         run: npm run lint:firefox

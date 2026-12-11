@@ -17,7 +17,7 @@ import {
   scoreComments,
   type CoordinatedResult,
 } from '../core';
-import type { DetectionResult, ExtensionSettings, ExtractedData, PageStats, SupportedPlatform } from '../types';
+import type { DetectionResult, ExtensionSettings, ExtractedData, PageStats, Platform } from '../types';
 import { debounce, getPlatform, INJECTED_SELECTOR } from '../utils/dom-helpers';
 import { debug } from '../utils/logger';
 import { serialTask } from '../utils/serial-task';
@@ -46,8 +46,6 @@ import { disarmKeys, removeSummary, renderSummary } from './ui/summary';
 import { clearStaleInstance } from './ui/stale';
 import { refreshTheme, setThemePreference, watchTheme } from './ui/theme';
 import { invalidateScan, resetScan, scanPage, setInlineScanOverrides, type PageScanResult } from './ui/scan';
-
-type Platform = Exclude<SupportedPlatform, 'unknown'>;
 
 const SCAN_DELAY_MS = 300;
 const SCAN_MAX_WAIT_MS = 1_500;

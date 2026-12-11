@@ -1,4 +1,5 @@
 import { defineConfig } from 'wxt';
+import { PLATFORMS, PLATFORM_IDS } from './src/platforms';
 
 /**
  * Firefox add-on settings. Emitted ONLY in Firefox builds (Chrome warns on
@@ -44,15 +45,7 @@ export default defineConfig({
     // The five supported platforms only. Keep this narrow: broad host access
     // triggers scary install warnings and slow store review. The hotfix fetch
     // needs no host permission (src/utils/remote-config.ts).
-    host_permissions: [
-      '*://*.youtube.com/*',
-      '*://*.reddit.com/*',
-      '*://*.twitter.com/*',
-      '*://*.x.com/*',
-      '*://*.tiktok.com/*',
-      '*://*.steamcommunity.com/*',
-      '*://*.steampowered.com/*',
-    ],
+    host_permissions: PLATFORM_IDS.flatMap((platform) => PLATFORMS[platform].hostPermissions),
     // WXT builds src/entrypoints/popup/ → popup.html and adds default_popup.
     // Firefox (MV2) gets browser_action directly: WXT writes the popup into
     // browser_action before converting `action`, so a converted action would

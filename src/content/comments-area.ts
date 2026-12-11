@@ -9,22 +9,9 @@
  * a dormant one (YouTube's desktop engagement panel) never mutates, so
  * binding to it would leave the new page's comments unscanned.
  */
-import type { SupportedPlatform } from '../types';
+import { PLATFORMS } from '../platforms';
+import type { Platform } from '../types';
 import { isStaleNode } from '../utils/dom-helpers';
-
-type Platform = Exclude<SupportedPlatform, 'unknown'>;
-
-/**
- * The element holding a platform's comments. Alternatives in one entry are
- * layouts of the same page (new / old Reddit), never a secondary panel.
- */
-export const COMMENTS_AREA: Record<Platform, string> = {
-  youtube: 'ytd-comments#comments',
-  reddit: 'shreddit-comment-tree, .commentarea',
-  twitter: '[data-testid="primaryColumn"]',
-  tiktok: '[class*="CommentListContainer"], [data-e2e="comment-list"]',
-  steam: '.commentthread_area, #AppHubContent',
-};
 
 const AREA_OPTIONS: MutationObserverInit = { childList: true, subtree: true, characterData: true };
 /** Catches the watched container being removed or hidden: structure and `hidden` only. */
@@ -32,7 +19,7 @@ const WATCHDOG_OPTIONS: MutationObserverInit = { childList: true, subtree: true,
 
 /** The comments container on screen, or null when it is missing or hidden. */
 export function commentsArea(platform: string): Element | null {
-  const selector = COMMENTS_AREA[platform as Platform];
+  const selector = PLATFORMS[platform as Platform]?.commentsArea;
   if (!selector) return null;
   for (const el of document.querySelectorAll(selector)) {
     if (!isStaleNode(el, platform)) return el;

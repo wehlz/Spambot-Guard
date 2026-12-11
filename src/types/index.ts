@@ -132,13 +132,14 @@ export interface DetectionResult {
 }
 
 // Type guard for platform detection
-export type SupportedPlatform =
+export type Platform =
   | 'youtube'
   | 'reddit'
   | 'twitter'
   | 'tiktok'
-  | 'steam'
-  | 'unknown';
+  | 'steam';
+
+export type SupportedPlatform = Platform | 'unknown';
 
 /** Extension settings persisted in storage. */
 export interface ExtensionSettings {
