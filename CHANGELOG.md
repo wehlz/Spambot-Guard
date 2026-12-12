@@ -3,14 +3,13 @@
 All notable changes to Spambot Guard. Releases up to v1.1.5 are described on
 the [GitHub releases page](https://github.com/wehlz/Spambot-Guard/releases).
 
-## v1.2.0 (unreleased)
+## v1.2.0 (2026-12-12)
 
-Detection is frozen at `f1f3ddb` on the `v1.2` branch. The manifest version
-stays `1.1.5` on this branch until the release is cut.
+Detection rules and thresholds are unchanged since `f1f3ddb`.
 
 ### Protection on the page
 
-- **Likely scams are hidden by default.** `collapseScams` is now on: a red
+- **Likely scams are collapsed by default.** `collapseScams` is now on: a red
   account with a concrete scam mechanism (lookalike domain, disguised link,
   off-platform contact handoff, wallet drainer or fake-support threat) is
   folded behind **Likely scam hidden** with **Show anyway** and **Not a
@@ -69,9 +68,10 @@ stays `1.1.5` on this branch until the release is cut.
   runs only).
 - Frozen holdout: 92 comments, 84 accounts, 11 threads, SHA-256
   `48c4a112810873752c9a6da09f9acad6bc5d78f15dcccc703323b2c002152f55`.
-  Red human accounts: 0/84 for v1.1.5 and v1.2.0. Across all 530 labels,
-  random-stratum red humans are 0/303 for both, a one-sided 95%
-  Clopper–Pearson upper bound of 0.984%. Recall is not established (7 scam
+  Red human accounts: 0/84 for v1.1.5 and v1.2.0, a one-sided 95%
+  Clopper–Pearson upper bound of 3.5%. Across all 530 labels,
+  random-stratum red humans are 0/303 for both (bound 0.984%), but that pool
+  includes the training data. Recall is not established (7 scam
   accounts). Full tables: [docs/METHODOLOGY.md](docs/METHODOLOGY.md#5-labeled-evaluation-v115-vs-v120).
 - 50,000-comment YouTube Shorts stress test (text only, single comments):
   0 red and 0 yellow, down from 16 red for v1.1.5.

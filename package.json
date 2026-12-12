@@ -1,6 +1,6 @@
 {
   "name": "spambot-guard",
-  "version": "1.1.5",
+  "version": "1.2.0",
   "description": "Local-only detector for comment scams, creator impersonators, and coordinated bot swarms—built to avoid flagging real people.",
   "license": "MIT",
   "type": "module",

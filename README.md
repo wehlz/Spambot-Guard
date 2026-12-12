@@ -9,18 +9,28 @@
 <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-22c55e.svg" alt="License: MIT"></a>
 </p>
 
-**Spambot Guard hides scam comments on YouTube, Reddit, X, TikTok and Steam
-before you read them.** It catches the crypto "mentor" testimonials, Telegram
-and WhatsApp handoffs, fake support accounts, creator impersonators and
-copy-paste reply rings that platform filters let through.
+**Spambot Guard flags scam comments on YouTube, Reddit, X, TikTok and
+Steam.** It looks for crypto "mentor" testimonials, Telegram and WhatsApp
+handoffs, fake support accounts, creator impersonators and copy-paste reply
+rings. In the default mode it collapses red, high-confidence scams behind
+**Show anyway**, and Click-Guard asks for confirmation before a link in a
+red or scam-pattern comment takes you off the site. Other flagged comments
+stay visible with a yellow or red badge, and nothing is removed from the
+page.
 
 - **It explains every badge.** Click one to see exactly which checks fired.
 - **It slows you down at the risky moment.** A link in a scam comment asks
   before it opens, and copying a handle or link out of one shows a reminder.
-- **It stays on your device.** No account, no tracking, no data sent
-  anywhere. It asks only for local storage and access to these five sites.
-- **It's measured on real people.** 0 of 303 randomly sampled real commenters
-  were marked red ([95% upper bound under 1%](#labeled-results-v120)).
+- **It keeps your data in the browser.** Comment text and browsing data
+  never leave it, and there is no account or tracking. The background worker
+  makes one network request: an optional selector-config update from
+  `raw.githubusercontent.com` ([details](#privacy--security)). It asks only
+  for local storage and access to these five sites.
+- **It's measured on real people.** 0 of 84 real commenters in the frozen
+  holdout were marked red (95% upper bound 3.5%). Across all 303 randomly
+  sampled real commenters it is also 0, an upper bound under 1%, but that
+  pool includes the data v1.2 was developed on
+  ([details](#labeled-results-v120)).
 
 **Install:** **[Chrome Web Store](https://chromewebstore.google.com/detail/spambot-guard/jfnnooglobhfkaoglmagoklebmlmhhbi)**
 (Chrome, Edge, Brave) or **[Firefox Add-ons](https://addons.mozilla.org/firefox/addon/spambot-guard/)**.
@@ -67,7 +77,7 @@ Release notes for every version are in [CHANGELOG.md](CHANGELOG.md).
 
 **Protection on the page**
 
-- **Likely scams are hidden by default.** A red account with a concrete scam
+- **Likely scams are collapsed by default.** A red account with a concrete scam
   mechanism (lookalike domain, disguised link, off-platform contact handoff,
   wallet drainer or fake-support threat) is folded behind **Likely scam
   hidden**, with **Show anyway** and **Not a scam** buttons. Nothing is
@@ -313,11 +323,13 @@ will sometimes be wrong. If you see one on a real person, please
 
 ## Privacy & security
 
-Comments are read and scored in memory on your device. Comment text and URLs
-are never stored, logged or sent anywhere, and a username is stored, locally
-only, just when you choose to trust or hide that account. There are no analytics,
-crash reports or ads. The only thing the extension downloads is a small JSON
-file of CSS selectors (see below), which is passed to `querySelector` and never
+Comments are read and scored in memory on your device. Comment text and
+browsing data never leave the browser: they are never stored, logged or
+sent anywhere, and a username is stored, locally only, just when you choose to
+trust or hide that account. There are no analytics, crash reports or ads. The
+only network traffic is the background worker fetching an optional
+selector-config update from `raw.githubusercontent.com` (see below), a small
+JSON file of CSS selectors that is passed to `querySelector` and never
 executed. Every store package can be rebuilt byte-for-byte from this source
 ([how](#build-from-source--reproducibility)). The full policy is in
 [PRIVACY.md](PRIVACY.md).
@@ -332,8 +344,9 @@ No other permissions are requested: there's no `tabs`, `activeTab`, `scripting`,
 tab only by sending a message to Spambot Guard's own content script.
 
 **The one network request:** the background worker fetches `config.json`
-from this repo's `config` branch, without cookies. It sends nothing about you
-or the page you're on, though GitHub sees your IP address as with any request.
+from this repo's `config` branch on `raw.githubusercontent.com`, without
+cookies. It sends nothing about you or the page you're on, though GitHub
+sees your IP address as with any request.
 A valid response is cached for **24 hours**. If the fetch fails (404, offline,
 invalid document), the extension keeps using its built-in selectors and
 **waits 6 hours** before trying again.
@@ -393,7 +406,7 @@ SHA-256. Bounds are exact 95% Clopper–Pearson.
 | | v1.1.5 | v1.2.0 |
 |---|---|---|
 | **Red humans, frozen holdout** | 0 of 84 accounts | **0 of 84** (one-sided bound 3.5%) |
-| **Red humans, random stratum, all labels** | 0 of 303 accounts | **0 of 303** (one-sided bound 0.98%) |
+| **Red humans, random stratum, all labels (includes training data)** | 0 of 303 accounts | **0 of 303** (one-sided bound 0.98%; holdout alone: 0 of 84, 3.5%) |
 | Yellow-or-red humans, all labels | 9 of 470 accounts (1.9%) | 7 of 470 (1.5%) |
 | Scam accounts flagged red / yellow or red | 0 / 1 of 7 | 1 / 2 of 7 |
 | 50,000 YouTube Shorts comments, text only, red / yellow | 16 / 0 | **0 / 0** |

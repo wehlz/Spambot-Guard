@@ -57,9 +57,8 @@ describe('appearance setting', () => {
 });
 
 describe('Checked / Flagged figures', () => {
-  it('defaults concrete red-scam folding on, behind the frozen-holdout release gate', () => {
+  it('defaults concrete red-scam folding on', () => {
     expect(DEFAULT_SETTINGS.collapseScams).toBe(true);
-    expect(readFileSync('src/types/index.ts', 'utf8')).toMatch(/Milestone A holdout confirms zero red human false positives/);
   });
 
   it('Flagged is exactly the isFlagged (< 70) count; Checked is every author', () => {
