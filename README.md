@@ -77,19 +77,23 @@ Release notes for every version are in [CHANGELOG.md](CHANGELOG.md).
 
 **Protection on the page**
 
-- **Likely scams are collapsed by default.** A red account with a concrete scam
-  mechanism (lookalike domain, disguised link, off-platform contact handoff,
-  wallet drainer or fake-support threat) is folded behind **Likely scam
-  hidden**, with **Show anyway** and **Not a scam** buttons. Nothing is
-  removed from the page, other flagged comments stay visible with their
-  badge, and **Collapse likely scams** in the popup turns folding off.
+- **Likely scams are collapsed by default on new installs.** A red account
+  with a concrete scam mechanism (lookalike domain, disguised link,
+  off-platform contact handoff, wallet drainer or fake-support threat) is
+  folded behind **Likely scam hidden**, with **Show anyway** and **Not a
+  scam** buttons. Nothing is removed from the page, other flagged comments
+  stay visible with their badge, and **Collapse likely scams** in the popup
+  turns folding on or off. Updating from v1.1.x keeps your saved setting,
+  which is off unless you turned it on, so most existing users turn it on in
+  the popup.
 - **Click-Guard.** Clicking a link that leaves the site from inside a red or
   scam-pattern comment (middle-click and Ctrl / Cmd-click included) opens an
   inline **Check this link** bar first. It names the real destination,
   redirectors unwrapped, and the lookalike or text-vs-destination mismatch
-  when that is the evidence, with **Open anyway** and **Cancel**. Those links
-  get a faint amber outline. The commenter's name, timestamps and in-site
-  mentions behave as usual.
+  when that is the evidence, with **Open anyway** and **Cancel**. Shorteners
+  such as `t.co` and `bit.ly` can't be resolved offline, so for those the bar
+  names the shortener. Those links get a faint amber outline. The
+  commenter's name, timestamps and in-site mentions behave as usual.
 - **Copy notices.** Copying a handle or link out of such a comment shows
   "Copied from a flagged comment — verify handles and links first." for a
   few seconds. Copying is never blocked or changed.
@@ -182,7 +186,7 @@ from a single account with no shared script or link can get through.
 **[Chrome Web Store](https://chromewebstore.google.com/detail/spambot-guard/jfnnooglobhfkaoglmagoklebmlmhhbi)**.
 It updates itself.
 
-**Firefox:** install from
+**Firefox (142 or newer, desktop):** install from
 **[Firefox Add-ons](https://addons.mozilla.org/firefox/addon/spambot-guard/)**.
 It updates itself.
 
@@ -274,7 +278,7 @@ Below that:
 |---|---|
 | **Spambot Guard on** | Main switch. Off pauses checks on every site |
 | **Badges: Flagged / All / Off** | **Flagged** (default) badges only yellow and red accounts; **All** also puts a neutral ✓ or grey score on everyone checked; **Off** hides badges and the page pill |
-| **Collapse likely scams** | On by default. Folds red accounts with a lookalike domain, disguised link, off-platform contact handoff, wallet drainer or fake-support pattern behind one line with **Show anyway** and **Not a scam** buttons. Score-only signals (digits in a name, emoji) never fold anything |
+| **Collapse likely scams** | On by default for new installs (updates from v1.1.x keep the saved setting, off unless you turned it on). Folds red accounts with a lookalike domain, disguised link, off-platform contact handoff, wallet drainer or fake-support pattern behind one line with **Show anyway** and **Not a scam** buttons. Score-only signals (digits in a name, emoji) never fold anything |
 | **Coordination checks** | Reply swarms and copy-paste bot rings across accounts on the page |
 | **Source context labels** | The neutral **ℹ State media** / **ℹ Satire** pills. Never scored |
 | **Appearance: System / Light / Dark** | Theme for the popup and on-page badges. **System** follows each site's own light or dark theme |
@@ -381,7 +385,7 @@ frozen eval identity, zero-fallback release gate and model ship gate are in **[d
 
 On a real December 2026 audit of **5,045 comments from 4,147 accounts across
 33 threads** (YouTube, Reddit and Steam, deliberately including crypto and
-trading threads):
+trading threads), scored with **v1.1.0**:
 
 | | Human accounts flagged | 95% upper bound (one-sided Clopper–Pearson) |
 |---|---:|---:|
@@ -389,11 +393,14 @@ trading threads):
 | **Yellow** ("Caution") | **3** of ≈4,143 (0.072%) | 0.19% |
 
 18 comments from 4 accounts were flagged, all yellow: three humans (weak cues
-stacking, never red) and a Telegram "mentor" scam ring, three of whose
-accomplice accounts slipped below the duplicate minimums. This is an audit of
-false positives: flagged accounts were checked by hand, and the other authors
-are presumed human rather than individually labeled. The labeled results
-below replace that presumption with human labels.
+stacking, never red) and one account running a Telegram "mentor" script.
+Three more accounts ran the same script as replies to their own comments and
+went unflagged, under every duplicate minimum; v1.2.0's self-reply monologue
+check targets that pattern, but its recall on them isn't measured. This is an
+audit of false positives: flagged accounts were checked by hand, and the
+other authors are presumed human rather than individually labeled. The
+labeled results below replace that presumption with human labels and score
+v1.2.0.
 
 ### Labeled results (v1.2.0)
 
