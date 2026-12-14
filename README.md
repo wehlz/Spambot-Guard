@@ -34,6 +34,9 @@ page.
 
 **Install:** **[Chrome Web Store](https://chromewebstore.google.com/detail/spambot-guard/jfnnooglobhfkaoglmagoklebmlmhhbi)**
 (Chrome, Edge, Brave) or **[Firefox Add-ons](https://addons.mozilla.org/firefox/addon/spambot-guard/)**.
+v1.2.0 is live on Firefox Add-ons; the Chrome Web Store update is in review,
+so Chrome, Edge and Brave stay on v1.1.5 until it's approved and then update
+automatically.
 Seeing a badge on a real person?
 [Report it](https://github.com/wehlz/Spambot-Guard/issues/new/choose).
 
@@ -184,7 +187,11 @@ from a single account with no shared script or link can get through.
 
 **Chrome, Edge, Brave:** install from the
 **[Chrome Web Store](https://chromewebstore.google.com/detail/spambot-guard/jfnnooglobhfkaoglmagoklebmlmhhbi)**.
-It updates itself.
+It updates itself. v1.2.0 is in Chrome Web Store review; until it's
+approved the store serves v1.1.5. To try v1.2.0 in Chrome now, load the
+`spambot-guard-1.2.0-chrome.zip` from the
+[v1.2.0 release](https://github.com/wehlz/Spambot-Guard/releases/tag/v1.2.0)
+unpacked (see below).
 
 **Firefox (142 or newer, desktop):** install from
 **[Firefox Add-ons](https://addons.mozilla.org/firefox/addon/spambot-guard/)**.
